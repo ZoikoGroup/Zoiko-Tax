@@ -35,21 +35,21 @@ Owner: Architecture + Product. Source: [`docs/register.yaml`](../register.yaml).
 | `ZTAX-STR-003` | — | EFFECTIVE | no | no | no | — | Not held: retrieve signed copy | ZTAX-EXC-2026-0002 |
 | `ZTAX-STR-002` | — | SUPERSEDED | no | no | no | — | Retained (superseded) | — |
 | `ZTAX-ARCH-001` | 2.0 | EFFECTIVE | no | no | no | — | Not held: retrieve signed copy | ZTAX-EXC-2026-0002, ZTAX-EXC-2026-0003 |
-| `ZTAX-GOV-001` | 3.0 | DRAFT | no | yes | yes | source has no requirement register | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0001, ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0019 |
-| `ZTAX-PRD-000` | 1.0 | DRAFT | no | yes | yes | 50 in source / 50 in registry / 50 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008 |
-| `ZTAX-DOM-001` | 1.0 | DRAFT | no | yes | yes | 70 in source / 70 in registry / 70 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008 |
-| `ZTAX-CONT-001` | 1.0 | DRAFT | no | yes | yes | 93 in source / 93 in registry / 93 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008 |
-| `ZTAX-EVID-001` | 1.0 | DRAFT | no | yes | yes | 131 in source / 131 in registry / 131 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008 |
-| `ZTAX-LEG-001` | 1.0 | DRAFT | no | yes | yes | 104 in source / 104 in registry / 104 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008 |
-| `ZTAX-SRC-001` | 1.0 | DRAFT | no | yes | yes | 107 in source / 107 in registry / 107 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008 |
-| `ZTAX-SEC-001` | 1.0 | DRAFT | no | yes | yes | 135 in source / 136 in registry / 135 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0016 |
-| `ZTAX-PRIV-001` | 1.0 | DRAFT | no | yes | yes | 121 in source / 121 in registry / 121 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008 |
-| `ZTAX-AIGOV-001` | 1.0 | DRAFT | no | yes | yes | 108 in source / 108 in registry / 108 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008 |
-| `ZTAX-CLS-001` | 1.0 | DRAFT | no | yes | yes | 124 in source / 124 in registry / 124 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008 |
+| `ZTAX-GOV-001` | 3.0 | DRAFT | no | yes | yes | source has no requirement register | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0001, ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0019, ZTAX-EXC-2026-0021 |
+| `ZTAX-PRD-000` | 1.0 | DRAFT | no | yes | yes | 50 in source / 50 in registry / 50 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021 |
+| `ZTAX-DOM-001` | 1.0 | DRAFT | no | yes | yes | 70 in source / 70 in registry / 70 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021 |
+| `ZTAX-CONT-001` | 1.0 | DRAFT | no | yes | yes | 93 in source / 93 in registry / 93 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021 |
+| `ZTAX-EVID-001` | 1.0 | DRAFT | no | yes | yes | 131 in source / 131 in registry / 131 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021 |
+| `ZTAX-LEG-001` | 1.0 | DRAFT | no | yes | yes | 104 in source / 104 in registry / 104 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021 |
+| `ZTAX-SRC-001` | 1.0 | DRAFT | no | yes | yes | 107 in source / 107 in registry / 107 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021 |
+| `ZTAX-SEC-001` | 1.0 | DRAFT | no | yes | yes | 135 in source / 136 in registry / 135 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0016, ZTAX-EXC-2026-0021 |
+| `ZTAX-PRIV-001` | 1.0 | DRAFT | no | yes | yes | 121 in source / 121 in registry / 121 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021 |
+| `ZTAX-AIGOV-001` | 1.0 | DRAFT | no | yes | yes | 108 in source / 108 in registry / 108 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021 |
+| `ZTAX-CLS-001` | 1.0 | DRAFT | no | yes | yes | 124 in source / 124 in registry / 124 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021 |
 | `ZTAX-DET-001` | 1.0.0-draft | DRAFT | no | yes | yes | 38 in source / 38 in registry / 38 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0007, ZTAX-EXC-2026-0010 |
 | `ZTAX-JUR-001` | 1.0.0-draft | DRAFT | no | yes | yes | 27 in source / 27 in registry / 27 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0007, ZTAX-EXC-2026-0013 |
-| `ZTAX-OBL-001` | 1.0 | DRAFT | no | yes | yes | 142 in source / 142 in registry / 142 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008 |
-| `ZTAX-FIN-001` | 1.0 | DRAFT | no | yes | yes | 123 in source / 123 in registry / 123 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0010 |
+| `ZTAX-OBL-001` | 1.0 | DRAFT | no | yes | yes | 142 in source / 142 in registry / 142 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021 |
+| `ZTAX-FIN-001` | 1.0 | DRAFT | no | yes | yes | 123 in source / 123 in registry / 123 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0010, ZTAX-EXC-2026-0021 |
 | `ZTAX-INT-001` | — | PROPOSED | no | no | no | — | No source: retrieve or exclude | — |
 | `ZTAX-NFR-001` | — | PROPOSED | no | no | no | — | No source: coverage exception | ZTAX-EXC-2026-0020 |
 | `ZTAX-QA-001` | — | PROPOSED | no | no | no | — | No source: retrieve or exclude | ZTAX-EXC-2026-0001, ZTAX-EXC-2026-0005, ZTAX-EXC-2026-0019 |
@@ -161,3 +161,4 @@ Owner: Lead Engineer + domain owners. Source, with findings, evidence and propos
 | `ZTAX-EXC-2026-0018` | P0 | CONTROL_GAP | Filing and remittance: the authority adapter maps 2xx to ACCEPTED; no payment mandate gate | Head of Global Compliance | CFO + Reg Ops + General Counsel | 2026-12-11 | OPEN |
 | `ZTAX-EXC-2026-0019` | P0 | MISSING_EVIDENCE | 1,589 requirements have no verification reference, and none has execution evidence | Head of Quality Engineering | Independent QA | 2026-12-11 | OPEN |
 | `ZTAX-EXC-2026-0020` | P1 | COVERAGE | NFR, DEVOPS, CTC, UX and COM have no registered requirements | Product + SRE | CTO + CPO | 2026-12-11 | OPEN |
+| `ZTAX-EXC-2026-0021` | P1 | MISSING_EVIDENCE | Thirteen mandatory document reviews lapsed on 2026-11-29 and were re-dated, not held | Lead Engineer | CTO + document owners | 2026-12-11 | OPEN |

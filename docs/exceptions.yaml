@@ -519,3 +519,25 @@ exceptions:
     decided_at: null
     signed_off_by: []
     resubmission_commit: null
+
+  - exception_id: ZTAX-EXC-2026-0021
+    title: "Thirteen mandatory document reviews lapsed on 2026-11-29 and were re-dated, not held"
+    kind: MISSING_EVIDENCE
+    severity: P1
+    raised_by: "Register gate, run 2026-11-30"
+    affects: [ZTAX-GOV-001, ZTAX-PRD-000, ZTAX-DOM-001, ZTAX-CONT-001, ZTAX-EVID-001, ZTAX-LEG-001, ZTAX-SRC-001, ZTAX-SEC-001, ZTAX-PRIV-001, ZTAX-AIGOV-001, ZTAX-CLS-001, ZTAX-OBL-001, ZTAX-FIN-001]
+    finding: >-
+      All thirteen documents were registered with review_due 2026-11-29 (fac1824). No review of any of them is
+      recorded, and the register gate went red on 2026-11-30. Re-dated on 2026-11-30 to 2026-12-11, the
+      reconciliation resubmission date, so the gate can run at all; the re-dating is not a review and is
+      escalated here.
+    impact: "Every live primary document's mandatory review is outstanding. No document may be promoted past DRAFT on the strength of a review that has not happened."
+    owner: "Lead Engineer"
+    proposed_resolution: "Each owner holds the review and registers its outcome (a new review date, a new version, or a status change); or the CTO sets a review cadence that the register records instead of a single shared date."
+    target_date: "2026-12-11"
+    decision_authority: "CTO + document owners"
+    status: OPEN
+    outcome: null
+    decided_at: null
+    signed_off_by: []
+    resubmission_commit: null
