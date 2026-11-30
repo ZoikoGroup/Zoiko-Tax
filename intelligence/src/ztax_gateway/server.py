@@ -1067,6 +1067,9 @@ def _runtime() -> ModelRuntime:
       calling any real provider.  Allowed **only** when
       ``ZTAX_ENVIRONMENT == "development"``; any other environment exits with
       a non-zero code because a fake runtime must never run in production.
+    * ``"hosted"`` — ``HostedRuntime``, backed by a hosted OpenAI-compatible
+      provider (Groq).  Allowed **only** for synthetic data and when several
+      guards are met; see the checks below.
 
     Any other value is also refused with a non-zero exit, so a typo in the
     env var fails loudly rather than silently falling back to an unsafe state.
@@ -1083,9 +1086,50 @@ def _runtime() -> ModelRuntime:
             )
             raise SystemExit(2)
         return FakeRuntime(canned=BASE_STACK_CANNED)
+    if runtime_name == "hosted":
+        # Lazy import: keeps the hosted module out of the module-level import path so
+        # that importing server or gateway_factory alone does not trigger the full
+        # hosted dependency chain (preserving isolation checks).
+        from .hosted_runtime import (
+            ENV_SYNTHETIC_ONLY as _HR_SYNTHETIC_ONLY,
+        )
+        from .hosted_runtime import (
+            HostedRuntime,
+            HostedRuntimeConfigError,
+        )
+        # Guard 1: explicit synthetic-only acknowledgement
+        if _env(_HR_SYNTHETIC_ONLY) != "true":
+            print(
+                f"gateway: {_HR_SYNTHETIC_ONLY}=true is required for hosted runtime",
+                file=sys.stderr,
+            )
+            raise SystemExit(2)
+        # Guard 2: environment must be set and must not be "production"
+        env_name = _env("ZTAX_ENVIRONMENT")
+        if not env_name or env_name == "production":
+            print(
+                "gateway: ZTAX_ENVIRONMENT must be set and must not be 'production' "
+                "for hosted runtime",
+                file=sys.stderr,
+            )
+            raise SystemExit(2)
+        # Guard 3: prompt profiles must be set (build_gateway requires it)
+        from .gateway_factory import ENV_PROMPT_PROFILES
+        if not _env(ENV_PROMPT_PROFILES):
+            print(
+                f"gateway: {ENV_PROMPT_PROFILES} is required for hosted runtime",
+                file=sys.stderr,
+            )
+            raise SystemExit(2)
+        # Guard 4: key and model must be present (HostedRuntime.from_env validates)
+        try:
+            return HostedRuntime.from_env()
+        except HostedRuntimeConfigError as exc:
+            print(f"gateway: {exc}", file=sys.stderr)
+            raise SystemExit(2) from None
     print(
         f"gateway: unknown ZTAX_GATEWAY_RUNTIME value {runtime_name!r}; "
-        "expected 'unconfigured' or 'fake'",
+        "expected 'unconfigured', 'fake' or 'hosted'",
         file=sys.stderr,
     )
     raise SystemExit(2)
@@ -1105,8 +1149,72 @@ def main() -> int:
             file=sys.stderr,
         )
         return 2
-    registry, routes = load_config(Path(config))
-    gateway = Gateway(registry, routes, _runtime(), region, train, kill_state_path=Path(config))
+
+    runtime_name = _env("ZTAX_GATEWAY_RUNTIME", "unconfigured")
+    from .gateway_factory import ENV_PROMPT_PROFILES, GatewayFactoryError, build_gateway
+
+    if runtime_name == "hosted":
+        # Gateway timeout: must be strictly between the runtime 3 s and Go caller 5 s.
+        timeout_raw = _env("ZTAX_GATEWAY_RUNTIME_TIMEOUT_SECONDS", "4.0")
+        try:
+            gateway_timeout = float(timeout_raw)
+        except ValueError:
+            print(
+                "gateway: ZTAX_GATEWAY_RUNTIME_TIMEOUT_SECONDS must be a number",
+                file=sys.stderr,
+            )
+            return 2
+        if not (3.0 < gateway_timeout < 5.0):
+            print(
+                "gateway: ZTAX_GATEWAY_RUNTIME_TIMEOUT_SECONDS must be strictly between "
+                "3.0 and 5.0 (exclusive)",
+                file=sys.stderr,
+            )
+            return 2
+        # _runtime() validates all hosted guards and exits 2 on failure.
+        runtime = _runtime()
+        from .hosted_runtime import hosted_route_transform
+
+        hosted_model = _env("ZTAX_HOSTED_MODEL")
+        try:
+            gateway = build_gateway(
+                Path(config),
+                region,
+                train,
+                runtime_factory=lambda _profiles: runtime,
+                route_transform=hosted_route_transform(hosted_model),
+                runtime_timeout_seconds=gateway_timeout,
+            )
+        except GatewayFactoryError as exc:
+            print(f"gateway: {exc}", file=sys.stderr)
+            return 2
+    elif _env(ENV_PROMPT_PROFILES):
+        # Fake or unconfigured WITH prompt profiles: use build_gateway for consistency.
+        runtime = _runtime()
+        try:
+            gateway = build_gateway(
+                Path(config),
+                region,
+                train,
+                runtime_factory=lambda _profiles: runtime,
+            )
+        except GatewayFactoryError as exc:
+            print(f"gateway: {exc}", file=sys.stderr)
+            return 2
+    else:
+        # Fake or unconfigured WITHOUT prompt profiles: keep the direct construction
+        # unchanged so the base stack works with no new settings.
+        log.warning(
+            "gateway: ZTAX_GATEWAY_PROMPT_PROFILES is not set; "
+            "the evidence file, prompt profiles and runtime timeout are off"
+        )
+        gateway = Gateway(
+            *load_config(Path(config)),
+            _runtime(),
+            region,
+            train,
+            kill_state_path=Path(config),
+        )
 
     cert, key, ca = (
         _env("ZTAX_GATEWAY_TLS_CERT"),
