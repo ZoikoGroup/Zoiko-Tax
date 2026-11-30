@@ -208,6 +208,14 @@ describe('the card', () => {
     assert.match(card().replace(/\s+/g, ' '), /Saving a decision does not change the item&apos;s classification\./)
   })
 
+  test('the audit line claims only that a record of the call is kept, and says what is not shown', () => {
+    const src = card().replace(/\s+/g, ' ')
+    assert.match(src, /<p>A record that this AI call happened is kept\. The request and the answer text are not shown here\.<\/p>/)
+    // The old claim is gone, and no sentence says where a record is kept or that it is whole.
+    assert.ok(!src.includes('The full audit record is kept by the AI service'))
+    assert.ok(!/full audit record|complete (audit )?record|kept by the AI service/i.test(src))
+  })
+
   test('the ontology sentence says the approved list is checked only when one is configured', () => {
     const src = card().replace(/\s+/g, ' ')
     assert.match(src, /checked for ontology format; whether it is an approved ontology node is checked only when an approved list is configured\./)

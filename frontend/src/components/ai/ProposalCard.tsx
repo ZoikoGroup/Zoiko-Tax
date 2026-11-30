@@ -273,7 +273,7 @@ export const ProposalCard = ({ proposal, onAccept, elapsed }: { proposal: Propos
         <p>
           The code is checked for ontology format; whether it is an approved ontology node is checked only when an approved list is configured.
         </p>
-        <p>The full audit record is kept by the AI service and is not shown on this page.</p>
+        <p>A record that this AI call happened is kept. The request and the answer text are not shown here.</p>
       </details>
     </div>
   )

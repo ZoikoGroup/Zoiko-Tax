@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
 import { AI_LABEL } from '../src/components/ai/aiLabel.ts'
+import { TEST_RUNTIME_TEXT, UNKNOWN_SOURCE_TEXT } from '../src/components/ai/provenanceNote.ts'
 
 import { SLOW_AFTER_MS } from '../src/pages/intelligence/viewOfProposal.ts'
 import { viewOfExplanation, viewOfExplanationWaiting } from '../src/pages/obligations/viewOfExplanation.ts'
@@ -163,6 +164,73 @@ describe('what the screen may show', () => {
   })
 })
 
+describe('the note about where an answer came from', () => {
+  const FAKE = { modelProfile: 'model:fake-v1', providerProfile: 'provider:fake', invocationId: 'call-id-1' }
+  const LIVE = { modelProfile: 'model:groq-live-demo:some-model', providerProfile: 'provider:groq-demo', invocationId: 'call-id-1' }
+  const OTHER = { modelProfile: 'model:other-v2', providerProfile: 'provider:other', invocationId: 'call-id-1' }
+
+  test('a fake runtime id shows the test-runtime badge note', () => {
+    const v = view(reply({ provenance: FAKE }))
+    assert.equal(v.state, 'answered')
+    assert.deepEqual(v.sourceNote, { tone: 'badge', text: TEST_RUNTIME_TEXT })
+    assert.equal(v.sourceNote.text, 'Test runtime: not a real AI answer')
+  })
+
+  test('a fake provider alone is enough, as on the Intelligence page', () => {
+    const v = view(reply({ provenance: { modelProfile: 'model:other-v2', providerProfile: 'provider:fake' } }))
+    assert.equal(v.sourceNote.tone, 'badge')
+  })
+
+  test('a real model id shows no note', () => {
+    const v = view(reply({ provenance: LIVE }))
+    assert.equal(v.state, 'answered')
+    assert.equal(v.sourceNote, null)
+  })
+
+  test('an id nobody recognises, or none at all, shows the quiet note', () => {
+    for (const provenance of [OTHER, { invocationId: 'call-id-1' }, {}, null, undefined, 'text', 7,
+      { modelProfile: 7, providerProfile: ['provider:fake'] }]) {
+      const v = view(reply({ provenance }))
+      assert.equal(v.state, 'answered', String(JSON.stringify(provenance)))
+      assert.deepEqual(v.sourceNote, { tone: 'quiet', text: UNKNOWN_SOURCE_TEXT }, String(JSON.stringify(provenance)))
+    }
+  })
+
+  test('an unusable reply shows no explanation text and no note about a model', () => {
+    const broken = [
+      { explanation: '' }, { explanation: '   ' }, { explanation: undefined }, { citedIds: [] }, { citedIds: undefined },
+      { citedIds: ['01920a4d-1b2c-7d3e-8f40-5a6b7c8d9e02'] },
+    ]
+    for (const over of broken) {
+      const v = view(reply({ provenance: FAKE, ...over }))
+      assert.equal(v.state, 'review', JSON.stringify(over))
+      assert.equal(v.explanation, null)
+      assert.equal(v.sourceNote, null, JSON.stringify(over))
+      assert.ok(!JSON.stringify(v).includes(TEST_RUNTIME_TEXT))
+      assert.ok(!JSON.stringify(v).includes(UNKNOWN_SOURCE_TEXT))
+    }
+  })
+
+  test('no other ending carries a note, even when the reply carries fake ids', () => {
+    const endings = [
+      { kind: 'reply', reply: { status: 'ABSTAINED', provenance: FAKE } },
+      { kind: 'reply', reply: { status: 'REVIEW_REQUIRED', reviewReason: 'AI_GATEWAY_UNAVAILABLE', provenance: FAKE } },
+      { kind: 'reply', reply: { status: 'PASSED', provenance: FAKE } },
+      { kind: 'reply', reply: null },
+      reply({ status: 'REFUSED', provenance: FAKE }),
+      apiError(403, 'AI_KILL_SWITCH_ENGAGED'), apiError(500, 'INTERNAL_ERROR'), transport({}),
+    ]
+    for (const ending of endings) assert.equal(view(ending).sourceNote, null, JSON.stringify(ending).slice(0, 80))
+    assert.equal(viewOfExplanationWaiting(9000).sourceNote, null)
+  })
+
+  test('the note is the same text the Intelligence page shows, never a reason code', () => {
+    const shown = [view(reply({ provenance: FAKE })), view(reply({ provenance: OTHER }))].map((v) => v.sourceNote.text).join(' ')
+    assert.ok(!/[A-Z]{2,}_[A-Z_]+/.test(shown), shown)
+    assert.ok(!shown.includes('model:') && !shown.includes('provider:'), shown)
+  })
+})
+
 describe('the panel and the page', () => {
   const read = (...parts) => readFileSync(join(process.cwd(), 'src', ...parts), 'utf8')
   const code = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
@@ -232,5 +300,15 @@ describe('the panel and the page', () => {
     const src = panel()
     assert.match(src, /\{AI_LABEL\}/)
     assert.match(src, /view\.explanation === null \? null/)
+  })
+
+  test('the panel shows the source note only from the view, badge or quiet, inside the answer', () => {
+    const src = panel()
+    assert.match(src, /view\.sourceNote === null \? null : view\.sourceNote\.tone === 'badge'/)
+    assert.match(src, /\{view\.sourceNote\.text\}/)
+    // It sits inside the block that only an answer reaches, after the label and before the text.
+    assert.ok(src.indexOf('{AI_LABEL}') < src.indexOf('view.sourceNote') && src.indexOf('view.sourceNote') < src.indexOf('{view.explanation}'))
+    // The panel does not read the ids itself.
+    assert.ok(!/provenanceKind|provenanceNote|modelProfile|providerProfile/.test(src))
   })
 })

@@ -100,6 +100,11 @@ export const ObligationExplainPanel = ({ obligationId, onClose }: { obligationId
       {view === null || view.explanation === null ? null : (
         <>
           <p className="ztax-note" role="note" style={{ fontWeight: 600 }}>{AI_LABEL}</p>
+          {view.sourceNote === null ? null : view.sourceNote.tone === 'badge' ? (
+            <p className="ztax-error-note" role="note" style={{ marginTop: 8, marginBottom: 0 }}><strong>{view.sourceNote.text}</strong></p>
+          ) : (
+            <p className="ztax-note muted" style={{ marginTop: 8, marginBottom: 0 }}>{view.sourceNote.text}</p>
+          )}
           <p style={{ margin: '8px 0' }}>{view.explanation}</p>
           <dl className="ztax-kv">
             <dt>Cited row</dt>
