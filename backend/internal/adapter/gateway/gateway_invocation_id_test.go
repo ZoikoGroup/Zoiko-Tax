@@ -12,8 +12,9 @@ import (
 )
 
 // A reply that carries an id is one success to the breaker, the same as a reply
-// without one; and the id does not reach the transfer record.
-func TestAnInvocationIDDoesNotChangeBreakerCountingOrTheRecords(t *testing.T) {
+// without one; and the id is on the transfer record of a completed call, and of
+// no other: the error path does not carry one.
+func TestAnInvocationIDDoesNotChangeBreakerCountingAndIsOnCompletedRecordsOnly(t *testing.T) {
 	h := newHarness(t, func(c *gateway.Config) { c.Breaker = gateway.NewBreaker(2, time.Minute) })
 	r := goodReply()
 	r.InvocationID = "call-id-1"
@@ -34,10 +35,21 @@ func TestAnInvocationIDDoesNotChangeBreakerCountingOrTheRecords(t *testing.T) {
 	if n := len(h.transport.Calls()); n != 6 {
 		t.Fatalf("calls = %d, want 6 (the breaker must not have opened)", n)
 	}
+	completed := 0
 	for _, tr := range h.recorder.Transfers() {
-		if containsID(fmt.Sprintf("%+v", tr), r.InvocationID) {
-			t.Fatalf("the id reached the transfer record: %+v", tr)
+		has := containsID(fmt.Sprintf("%+v", tr), r.InvocationID)
+		switch {
+		case tr.Outcome == gateway.OutcomeCompleted && (!has || tr.InvocationID != r.InvocationID):
+			t.Fatalf("a completed transfer record has no invocation id: %+v", tr)
+		case tr.Outcome != gateway.OutcomeCompleted && has:
+			t.Fatalf("the id reached a record of a call that did not complete: %+v", tr)
 		}
+		if tr.Outcome == gateway.OutcomeCompleted {
+			completed++
+		}
+	}
+	if completed != 3 {
+		t.Fatalf("completed records = %d, want 3", completed)
 	}
 	// Two failures in a row still open it.
 	h.transport.Err = errors.New("connection refused")

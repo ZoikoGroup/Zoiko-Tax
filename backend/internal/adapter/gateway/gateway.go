@@ -371,6 +371,7 @@ func (c *Client) invoke(ctx context.Context, kind Kind, inv ai.Invocation) (Repl
 			"The AI Gateway returned a result without its provenance. The result was discarded.")
 		return Reply{}, ai.Provenance{}, c.settle(ctx, t, OutcomeDiscarded, ReasonGatewayReplyUnevidenced, err)
 	}
+	t.InvocationID = reply.InvocationID
 	prov := ai.Provenance{
 		UseCase:          g.UseCase,
 		ModelProfile:     reply.ModelProfile,
