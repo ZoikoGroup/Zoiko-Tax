@@ -235,25 +235,31 @@ def test_successful_call_leaves_no_sentinel_in_records_events_or_logs(
     # The answer is in the reply to the caller, and only there.
     assert SENTINEL_ANSWER in reply.decode("utf-8")
 
-    assert len(rig.records) == 1 and len(rig.events) == 1
+    assert len(rig.records) == 1 and len(rig.events) == 2
     record = rig.records[0]
-    event = rig.events[0]
+    guard_events = [e for e in rig.events if e.validator_version == "explanation_guard@1"]
+    gateway_events = [e for e in rig.events if e.validator_version == "gateway_checks@1"]
+    assert len(guard_events) == 1 and len(gateway_events) == 1
+    event = guard_events[0]
     _assert_clean("evidence record dict", _json(record.as_dict()))
     _assert_clean("evidence record repr", repr(record))
-    _assert_clean("check event dict", _json(event.to_dict()))
-    _assert_clean("check event repr", repr(event))
+    for ev in rig.events:
+        _assert_clean("check event dict", _json(ev.to_dict()))
+        _assert_clean("check event repr", repr(ev))
 
     blob = _log_blob(debug_logs)
     _assert_clean("log output (DEBUG, all loggers)", blob)
 
-    # The two logging sinks really wrote a line each, so the check is not vacuous.
+    # The logging sinks really wrote their lines, so the check is not vacuous.
     evidence_lines = [r for r in debug_logs.records if r.name == "ztax_gateway.evidence"]
     check_lines = [r for r in debug_logs.records if r.name == "ztax_gateway.evidence.check"]
     assert len(evidence_lines) == 1
-    assert len(check_lines) == 1
+    assert len(check_lines) == 2
     _assert_clean("LoggingEvidenceSink line", evidence_lines[0].getMessage())
-    _assert_clean("LoggingCheckEventSink line", check_lines[0].getMessage())
+    for check_line in check_lines:
+        _assert_clean("LoggingCheckEventSink line", check_line.getMessage())
     assert json.loads(evidence_lines[0].getMessage())["ai_invocation_id"] == invocation_id
+    assert event.evidence_id == invocation_id
 
 
 def test_invoke_without_id_also_leaves_no_sentinel(
@@ -505,10 +511,14 @@ def test_a_guard_failure_leaks_the_answer_into_no_event_record_or_log(
     assert out["outcome"] == "ABSTAINED"
 
     events = rig.checks.events
-    assert len(events) == 1
-    assert events[0].verdict is Verdict.ABSTAIN
-    assert events[0].reason_code is CheckReason.GUARD_NUMBER_NOT_IN_ROWS
-    _assert_clean("check event", _json(events[0].to_dict()), allow=())
+    assert len(events) == 2
+    guard_events = [e for e in events if e.validator_version == "explanation_guard@1"]
+    assert len(guard_events) == 1
+    guard_event = guard_events[0]
+    assert guard_event.verdict is Verdict.ABSTAIN
+    assert guard_event.reason_code is CheckReason.GUARD_NUMBER_NOT_IN_ROWS
+    for ev in events:
+        _assert_clean("check event", _json(ev.to_dict()), allow=())
     _assert_clean("evidence records", _json([r.as_dict() for r in rig.evidence.records]))
     _assert_clean("log output", _log_blob(debug_logs))
 
