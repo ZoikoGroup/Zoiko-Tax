@@ -29,7 +29,6 @@ import (
 	"github.com/zoikogroup/zoikotax/backend/internal/adapter/mailer"
 	"github.com/zoikogroup/zoikotax/backend/internal/adapter/postgres"
 	"github.com/zoikogroup/zoikotax/backend/internal/app"
-	"github.com/zoikogroup/zoikotax/backend/internal/domain/ai"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/errs"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/evidence"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/legal"
@@ -45,6 +44,7 @@ import (
 	"github.com/zoikogroup/zoikotax/backend/internal/platform/secretbox"
 	"github.com/zoikogroup/zoikotax/backend/internal/platform/secrets"
 	"github.com/zoikogroup/zoikotax/backend/internal/platform/telemetry"
+	"github.com/zoikogroup/zoikotax/backend/internal/port"
 	ztaxhttp "github.com/zoikogroup/zoikotax/backend/internal/transport/http"
 )
 
@@ -228,7 +228,7 @@ func run() error {
 	// reports, and change none of it; usage is counted from the store.
 	router.Entitlements = app.NewEntitlementService(store.Entitlements(), store.Usage(), store.LegalEntities(), store, clk, ids).
 		WithCoverage(catalogue, contentInForce(content), cfg.Authoritative, matrix, store.Authorizations())
-	models, closeModels, err := wireModelGateway(cfg, clk, ids, log)
+	models, closeModels, err := wireModelGateway(cfg, store.AITransfers(), clk, ids, log)
 	if err != nil {
 		return err
 	}
@@ -772,13 +772,17 @@ func wireMail(cfg config.Config, store *postgres.Store, clk clock.Clock, ids idg
 // unaffected, and the cell starts. A configured target is dialled lazily, so
 // a Gateway that is down at start-up degrades AI assistance rather than
 // stopping the cell.
-func wireModelGateway(cfg config.Config, clk clock.Clock, ids idgen.Generator, log *slog.Logger) (*gateway.Client, func(), error) {
+func wireModelGateway(cfg config.Config, transfers port.AITransferLog, clk clock.Clock, ids idgen.Generator, log *slog.Logger) (*gateway.Client, func(), error) {
 	transport := gateway.Transport(gateway.Unconfigured{})
 	closeFn := func() {}
-	var policy ai.Policy
+	// With no Gateway the policy is the zero one, which refuses everything. With
+	// one, the registry file is loaded strictly now (a bad file stops the
+	// process) and its kill switch is then followed on every call, with no
+	// restart, failing closed if the file cannot be read.
+	var policy gateway.PolicySource = gateway.StaticPolicy{}
 	if cfg.AIGatewayTarget != "" {
 		var err error
-		if policy, err = gateway.LoadPolicy(cfg.AIPolicyFile); err != nil {
+		if policy, err = gateway.NewFilePolicy(cfg.AIPolicyFile, log); err != nil {
 			return nil, nil, err
 		}
 		gc := gateway.GRPCConfig{Target: cfg.AIGatewayTarget, InsecureLocal: cfg.AIGatewayInsecure}
@@ -797,9 +801,17 @@ func wireModelGateway(cfg config.Config, clk clock.Clock, ids idgen.Generator, l
 	} else {
 		log.Warn("no ai gateway configured; AI assistance will answer " + string(gateway.ReasonGatewayNotConfigured))
 	}
+	// With a Gateway, every crossing is written to the database before the
+	// caller is answered, and a completed call whose record cannot be written
+	// is not returned (ADR-0006 §2.7). With none, nothing crosses and the log
+	// line is all there is, as before.
+	var recorder gateway.TransferRecorder = gateway.SlogRecorder{Logger: log}
+	if cfg.AIGatewayTarget != "" && transfers != nil {
+		recorder = gateway.StoreRecorder{Log: transfers, IDs: ids, Logger: log}
+	}
 	client, err := gateway.New(gateway.Config{
-		Transport: transport, Policy: gateway.StaticPolicy{P: policy},
-		Recorder: gateway.SlogRecorder{Logger: log}, Clock: clk, IDs: ids,
+		Transport: transport, Policy: policy,
+		Recorder: recorder, Clock: clk, IDs: ids,
 		Region: cfg.Region, Deadline: cfg.AIGatewayDeadline,
 	})
 	if err != nil {

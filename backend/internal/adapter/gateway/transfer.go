@@ -62,6 +62,12 @@ type Transfer struct {
 	// Reason is the refusal or failure code; empty when completed.
 	Reason errs.ReasonCode
 	At     time.Time
+
+	// InvocationID is the Gateway's ai_invocation_id for the call, the
+	// ztax-invocation-id trailer: the key that puts this record beside the
+	// Gateway's own evidence record. Set only on a completed call, because the
+	// error path does not carry one (grpc.go); empty otherwise.
+	InvocationID string
 }
 
 // TransferRecorder writes evidenced-transfer records. The Client refuses to
@@ -98,6 +104,7 @@ func (r SlogRecorder) RecordTransfer(ctx context.Context, t Transfer) error {
 		slog.String("provider_profile", t.ProviderProfile),
 		slog.String("prompt_profile", t.PromptProfile),
 		slog.String("ai_train_version", t.AiTrainVersion),
+		slog.String("invocation_id", t.InvocationID),
 		slog.String("outcome", string(t.Outcome)),
 		slog.String("reason", string(t.Reason)),
 		slog.Time("at", t.At),
