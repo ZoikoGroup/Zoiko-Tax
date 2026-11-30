@@ -70,7 +70,28 @@ def base_register() -> dict:
             {"document_id": "ZTAX-EXT-001", "kind": "VERIFY", "issue": "hash not held here",
              "owner": "CTO", "due": "2026-10-09"},
         ],
+        "adrs": [
+            {"adr_id": "ADR-0001", "status": "UNVERIFIED", "cited_subject": "numbers", "owner": "CTO",
+             "approvers": [], "source_path": None, "publication_hash": None, "superseded_by": None},
+        ],
+        "instruments": [
+            {"instrument_id": "ZTAX-CTO-RECON-001", "title": "Directive", "kind": "DIRECTIVE",
+             "version": "1.0", "issued": "2026-09-01", "stated_status": "For issue", "owner": "CTO",
+             "source_path": None, "publication_hash": None},
+        ],
     }
+
+
+def exception(**overrides: object) -> dict:
+    e = {
+        "exception_id": "ZTAX-EXC-2026-0001", "title": "A conflict", "kind": "AUTHORITY_CONFLICT",
+        "severity": "P0", "raised_by": "review", "affects": ["ZTAX-TST-REQ-0001"], "finding": "two sources disagree",
+        "impact": "blocks baseline", "owner": "Head of Testing", "proposed_resolution": "decide",
+        "target_date": "2026-10-01", "decision_authority": "CTO", "status": "OPEN", "outcome": None,
+        "decided_at": None, "signed_off_by": [], "resubmission_commit": None,
+    }
+    e.update(overrides)
+    return e
 
 
 def base_requirements() -> dict:
@@ -92,12 +113,14 @@ class Fixture:
     def __init__(self) -> None:
         self.dir = Path(tempfile.mkdtemp(prefix="ztax-register-"))
         (self.dir / "docs" / "schema").mkdir(parents=True)
-        for name in ("register.schema.json", "requirements.schema.json", "waivers.schema.json"):
+        for name in ("register.schema.json", "requirements.schema.json", "waivers.schema.json",
+                     "exceptions.schema.json"):
             shutil.copy(REPO / "docs" / "schema" / name, self.dir / "docs" / "schema" / name)
         (self.dir / "docs" / "spec.md").write_text(SPEC, encoding="utf-8", newline="\n")
         self.register = base_register()
         self.requirements = base_requirements()
         self.waivers: dict = {"waivers": []}
+        self.exceptions: dict = {"exceptions": []}
 
     def write(self, path: str, text: str) -> None:
         p = self.dir / path
@@ -106,7 +129,7 @@ class Fixture:
 
     def run(self, today: dt.date = TODAY, now: dt.datetime = NOW) -> list[str]:
         for name, data in (("register", self.register), ("requirements", self.requirements),
-                           ("waivers", self.waivers)):
+                           ("waivers", self.waivers), ("exceptions", self.exceptions)):
             self.write(f"docs/{name}.yaml", yaml.safe_dump(data, sort_keys=False, allow_unicode=True))
         # Generate the index first, so a case fails for its own reason and not
         # for a stale index.
@@ -285,6 +308,226 @@ class RegisterGate(unittest.TestCase):
         index.write_text(index.read_text(encoding="utf-8") + "\nA hand edit.\n", encoding="utf-8")
         errors = check_registry.run(self.fx.dir, TODAY, NOW, write_index=False).errors
         self.assertTrue(any("ESTATE.md" in e for e in errors), errors)
+
+    # ---- ZTAX-CTO-REQ-REVIEW-001 §05: duplicate keys -------------------------
+
+    def test_duplicate_yaml_key_is_refused_not_last_one_wins(self) -> None:
+        self.fx.run()
+        path = self.fx.dir / "docs" / "requirements.yaml"
+        text = path.read_text(encoding="utf-8").replace("  status: PROPOSED\n",
+                                                        "  status: PROPOSED\n  status: EFFECTIVE\n", 1)
+        path.write_text(text, encoding="utf-8")
+        errors = check_registry.run(self.fx.dir, TODAY, NOW, write_index=False).errors
+        self.assertTrue(any("docs/requirements.yaml: yaml:" in e and "duplicate key 'status'" in e
+                            for e in errors), errors)
+
+    def test_duplicate_key_in_the_register_is_refused(self) -> None:
+        self.fx.run()
+        path = self.fx.dir / "docs" / "register.yaml"
+        text = path.read_text(encoding="utf-8").replace("  owner: Head of Testing\n",
+                                                        "  owner: Head of Testing\n  owner: Someone else\n", 1)
+        path.write_text(text, encoding="utf-8")
+        errors = check_registry.run(self.fx.dir, TODAY, NOW, write_index=False).errors
+        self.assertTrue(any("duplicate key 'owner'" in e for e in errors), errors)
+
+    # ---- unknown sources: ADRs and instruments ------------------------------
+
+    def test_registered_adr_citation_is_green(self) -> None:
+        self.fx.write("backend/thing.go", "// rounding is ADR-0001 §2.2\n")
+        self.assertEqual(self.fx.run(), [])
+
+    def test_unregistered_adr_citation(self) -> None:
+        self.fx.write("backend/thing.go", "// see ADR-0099 §1\n")
+        self.assertFinding("backend/thing.go:1: ADR-0099 is not a registered ADR")
+
+    def test_registered_instrument_citation_is_green(self) -> None:
+        self.fx.write("docs/note.md", "Per ZTAX-CTO-RECON-001 §02.\n")
+        self.assertEqual(self.fx.run(), [])
+
+    def test_duplicate_adr(self) -> None:
+        self.fx.register["adrs"].append(copy.deepcopy(self.fx.register["adrs"][0]))
+        self.assertFinding("ADR-0001 is registered twice")
+
+    def test_accepted_adr_needs_its_signed_copy(self) -> None:
+        self.fx.register["adrs"][0]["status"] = "ACCEPTED"
+        self.assertFinding("ADR-0001 is ACCEPTED but no signed copy is registered")
+
+    def test_adr_superseded_by_an_unregistered_adr(self) -> None:
+        a = self.fx.register["adrs"][0]
+        a["status"], a["superseded_by"] = "SUPERSEDED", "ADR-0002"
+        self.assertFinding("ADR-0001 is superseded by ADR-0002, which is not registered")
+
+    def test_instrument_hash_must_match(self) -> None:
+        i = self.fx.register["instruments"][0]
+        i["source_path"], i["publication_hash"] = "docs/spec.md", sha("something else")
+        self.assertFinding("ZTAX-CTO-RECON-001 publication_hash does not match docs/spec.md")
+
+    def test_gap_may_name_an_adr(self) -> None:
+        self.fx.register["gaps"].append({"document_id": "ADR-0001", "kind": "MISSING_SOURCE",
+                                         "issue": "not held", "owner": "CTO", "due": "2026-10-09"})
+        self.assertEqual(self.fx.run(), [])
+
+    def test_gap_naming_an_unregistered_adr(self) -> None:
+        self.fx.register["gaps"].append({"document_id": "ADR-0042", "kind": "MISSING_SOURCE",
+                                         "issue": "not held", "owner": "CTO", "due": "2026-10-09"})
+        self.assertFinding("gap names ADR-0042, which is not registered")
+
+    # ---- broken references: named tests -------------------------------------
+
+    def test_named_test_that_exists_is_green(self) -> None:
+        self.fx.write("backend/x_test.go", "package x\n\nfunc TestThing(t *testing.T) {}\n")
+        self.fx.requirements["requirements"][0]["verification_ref"] = "backend/x_test.go::TestThing"
+        self.assertEqual(self.fx.run(), [])
+
+    def test_named_python_method_that_exists_is_green(self) -> None:
+        self.fx.write("tests/test_x.py", "class TestX:\n    def test_thing(self):\n        pass\n")
+        self.fx.requirements["requirements"][0]["verification_ref"] = "tests/test_x.py::TestX::test_thing"
+        self.assertEqual(self.fx.run(), [])
+
+    def test_named_test_that_does_not_exist(self) -> None:
+        self.fx.write("backend/x_test.go", "package x\n\nfunc TestOther(t *testing.T) {}\n")
+        self.fx.requirements["requirements"][0]["verification_ref"] = "backend/x_test.go::TestThing"
+        self.assertFinding("verification_ref names TestThing, which backend/x_test.go does not define")
+
+    # ---- what past PROPOSED requires ----------------------------------------
+
+    def approve_doc(self) -> None:
+        d = self.fx.register["documents"][0]
+        d["status"], d["approvers"] = "BASELINED-FOR-BUILD", ["CTO"]
+
+    def test_baselined_requirement_without_source_section(self) -> None:
+        self.approve_doc()
+        self.fx.requirements["requirements"][0]["status"] = "BASELINED"
+        self.assertFinding("ZTAX-TST-REQ-0001 is BASELINED with no source_section")
+
+    def test_baselined_requirement_with_source_section_is_green(self) -> None:
+        self.approve_doc()
+        r = self.fx.requirements["requirements"][0]
+        r["status"], r["source_section"] = "BASELINED", "§4.2"
+        self.assertEqual(self.fx.run(), [])
+
+    def test_approved_document_at_a_prerelease_version(self) -> None:
+        self.approve_doc()
+        self.fx.register["documents"][0]["version"] = "1.0.0-draft"
+        self.fx.requirements["requirements"][0]["version"] = "1.0.0-draft"
+        self.assertFinding("ZTAX-TST-001 is BASELINED-FOR-BUILD at prerelease version 1.0.0-draft")
+
+    def test_baselined_requirement_against_a_draft_version(self) -> None:
+        self.approve_doc()
+        self.fx.register["documents"][0]["version"] = "1.0.0-draft"
+        r = self.fx.requirements["requirements"][0]
+        r["status"], r["version"], r["source_section"] = "BASELINED", "1.0.0-draft", "§1"
+        self.assertFinding("ZTAX-TST-REQ-0001 is BASELINED against prerelease version 1.0.0-draft")
+
+    def test_proposed_requirement_with_an_effective_date(self) -> None:
+        self.fx.requirements["requirements"][0]["effective_from"] = "2026-01-01"
+        self.assertFinding("ZTAX-TST-REQ-0001 is PROPOSED but carries effective_from 2026-01-01")
+
+    def test_effective_requirement_without_effective_from(self) -> None:
+        r = self.fx.requirements["requirements"][0]
+        r["status"], r["verification_ref"] = "EFFECTIVE", "CTRL-1"
+        self.assertFinding("ZTAX-TST-REQ-0001 is EFFECTIVE with no effective_from")
+
+    def test_effective_test_requirement_with_an_opaque_ref(self) -> None:
+        r = self.fx.requirements["requirements"][0]
+        r["status"], r["verification_ref"] = "EFFECTIVE", "CTRL-1"
+        self.assertFinding("is EFFECTIVE by TEST but its verification_ref is not a repository path")
+
+    # ---- status transitions --------------------------------------------------
+
+    def transitions(self, base_status: str, head_status: str | None) -> list[str]:
+        base = copy.deepcopy(self.fx.requirements)
+        base["requirements"][0]["status"] = base_status
+        out = check_registry.Findings()
+        head = {} if head_status is None else {
+            "ZTAX-TST-REQ-0001": {**self.fx.requirements["requirements"][0], "status": head_status}}
+        check_registry.check_transitions(base, head, out)
+        return out.errors
+
+    def test_valid_transitions(self) -> None:
+        for before, after in [("PROPOSED", "PROPOSED"), ("PROPOSED", "BASELINED"), ("BASELINED", "EFFECTIVE"),
+                              ("PROPOSED", "RETIRED"), ("EFFECTIVE", "RETIRED")]:
+            self.assertEqual(self.transitions(before, after), [], f"{before} -> {after}")
+
+    def test_skipping_a_step(self) -> None:
+        self.assertIn("skipping a step", self.transitions("PROPOSED", "EFFECTIVE")[0])
+
+    def test_moving_back(self) -> None:
+        self.assertIn("status never moves back", self.transitions("EFFECTIVE", "PROPOSED")[0])
+
+    def test_unretiring(self) -> None:
+        self.assertIn("a retired requirement does not return", self.transitions("RETIRED", "PROPOSED")[0])
+
+    def test_deleting_an_id(self) -> None:
+        self.assertIn("retire a requirement, never delete it", self.transitions("PROPOSED", None)[0])
+
+    def test_run_judges_transitions_against_a_base(self) -> None:
+        base = copy.deepcopy(self.fx.requirements)
+        self.fx.requirements["requirements"] = [copy.deepcopy(base["requirements"][0])]
+        self.fx.requirements["requirements"][0]["id"] = "ZTAX-TST-REQ-0002"
+        for name, data in (("register", self.fx.register), ("requirements", self.fx.requirements),
+                           ("waivers", self.fx.waivers), ("exceptions", self.fx.exceptions)):
+            self.fx.write(f"docs/{name}.yaml", yaml.safe_dump(data, sort_keys=False))
+        check_registry.run(self.fx.dir, TODAY, NOW, write_index=True)
+        errors = check_registry.run(self.fx.dir, TODAY, NOW, write_index=False, base=base).errors
+        self.assertTrue(any("ZTAX-TST-REQ-0001 was removed" in e for e in errors), errors)
+
+    def test_id_level_diff(self) -> None:
+        base = copy.deepcopy(self.fx.requirements)
+        head = copy.deepcopy(base)
+        head["requirements"][0]["statement"] = "The thing MUST NOT fail."
+        added = copy.deepcopy(head["requirements"][0])
+        added["id"] = "ZTAX-TST-REQ-0002"
+        head["requirements"].append(added)
+        self.assertEqual(check_registry.diff_requirements(base, head), [
+            ("ZTAX-TST-REQ-0001", "MODIFIED", "statement"),
+            ("ZTAX-TST-REQ-0002", "ADDED", "PROPOSED"),
+        ])
+
+    # ---- the exceptions and decision log --------------------------------------
+
+    def test_open_exception_is_green(self) -> None:
+        self.fx.exceptions["exceptions"].append(exception())
+        self.assertEqual(self.fx.run(), [])
+
+    def test_exception_affecting_an_unregistered_subject(self) -> None:
+        self.fx.exceptions["exceptions"].append(exception(affects=["ADR-0077"]))
+        self.assertFinding("ZTAX-EXC-2026-0001 affects ADR-0077, which is not registered")
+
+    def test_duplicate_exception(self) -> None:
+        self.fx.exceptions["exceptions"] += [exception(), exception()]
+        self.assertFinding("ZTAX-EXC-2026-0001 is registered twice")
+
+    def test_open_exception_past_its_date(self) -> None:
+        self.fx.exceptions["exceptions"].append(exception(target_date="2026-09-01"))
+        self.assertFinding("ZTAX-EXC-2026-0001 was due 2026-09-01 and is still OPEN")
+
+    def test_decided_exception_without_outcome(self) -> None:
+        self.fx.exceptions["exceptions"].append(exception(status="DECIDED", decided_at="2026-09-20",
+                                                          signed_off_by=["CTO"]))
+        self.assertFinding("ZTAX-EXC-2026-0001 is DECIDED with no outcome")
+
+    def test_decided_without_its_authority(self) -> None:
+        self.fx.exceptions["exceptions"].append(exception(status="DECIDED", outcome="Go stands",
+                                                          decided_at="2026-09-20", signed_off_by=["CPO"]))
+        self.assertFinding("without sign-off by its decision authority (CTO)")
+
+    def test_decided_by_its_own_owner_only(self) -> None:
+        self.fx.exceptions["exceptions"].append(exception(status="DECIDED", outcome="fine", decided_at="2026-09-20",
+                                                          decision_authority="Head of Testing",
+                                                          signed_off_by=["Head of Testing"]))
+        self.assertFinding("is signed off only by its own owner")
+
+    def test_closed_without_commit(self) -> None:
+        self.fx.exceptions["exceptions"].append(exception(status="CLOSED", outcome="Go stands",
+                                                          decided_at="2026-09-20", signed_off_by=["CTO"]))
+        self.assertFinding("ZTAX-EXC-2026-0001 is CLOSED with no resubmission_commit")
+
+    def test_decided_and_signed_is_green(self) -> None:
+        self.fx.exceptions["exceptions"].append(exception(status="CLOSED", outcome="Go stands",
+                                                          decided_at="2026-09-20", signed_off_by=["CTO"],
+                                                          resubmission_commit="5c2cecb"))
+        self.assertEqual(self.fx.run(), [])
 
     # ---- helpers -----------------------------------------------------------
 

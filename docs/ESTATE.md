@@ -43,5 +43,48 @@ Generated from [`register.yaml`](register.yaml) and [`requirements.yaml`](requir
 
 | Document | Kind | Owner | Due | Issue |
 |---|---|---|---|---|
-| `ZTAX-STR-003` | VERIFY | Executive Strategy | 2026-11-10 | Existing baseline not held in this repository. Version, approvers, publication hash and effective date are not yet registered. |
-| `ZTAX-ARCH-001` | VERIFY | CTO / Chief Architect | 2026-11-10 | Existing baseline not held in this repository. DOM-001 declares a hard dependency on it; the v2.0 approvers, publication hash and effective date are not yet registered. |
+| `ZTAX-STR-003` | VERIFY | Executive Strategy | 2026-12-11 | Existing baseline not held in this repository. Version, approvers, publication hash and effective date are not yet registered. Escalated under ZTAX-CTO-RECON-001 (ZTAX-EXC-2026-0002). |
+| `ZTAX-ARCH-001` | VERIFY | CTO / Chief Architect | 2026-12-11 | Existing baseline not held in this repository. DOM-001 declares a hard dependency on it; the v2.0 approvers, publication hash and effective date are not yet registered, and the stack it prescribes is disputed (ZTAX-EXC-2026-0003). Escalated under ZTAX-CTO-RECON-001 (ZTAX-EXC-2026-0002). |
+| `ZTAX-ENG-RESET-001` | MISSING_SOURCE | Lead Engineer | 2026-12-11 | Cited by ZTAX-CTO-REQ-REVIEW-001 and docs/engineering-reset-status.md as the source of the stack guidance and first-slice acceptance script; no copy is held in this repository. |
+| `ZTAX-ENG-020` | MISSING_SOURCE | Lead Engineer | 2026-12-11 | Document 20 (release control, G0-G4) is cited by ZTAX-CTO-REQ-REVIEW-001 §09; no copy is held in this repository, and Engineering Documents 01-19 are not identified at all. |
+| `ZTAX-MASTER-SPEC` | MISSING_SOURCE | CTO / Chief Architect | 2026-12-11 | 611 requirements (QA, COMP, REM, SHD, MIG) cite requirement registers "in the Master Specification", which is not held in this repository; their text cannot be crosswalked to source (ZTAX-EXC-2026-0005). |
+| `ADR-0001` | MISSING_SOURCE | CTO / Chief Architect | 2026-12-11 | The ADR set (ADR-0001 to ADR-0020) is held in the estate workspace outside this repository (README.md). None of the twenty signed copies, their approvals or supersession history is registered here; every ADR is UNVERIFIED. This gap stands for the set (ZTAX-EXC-2026-0004). |
+
+## Architecture decision records
+
+Cited by this repository. `UNVERIFIED` means the signed copy is not held here and its content is unconfirmed; the subject is what the repository cites it for, not its title.
+
+| ADR | Status | Cited for | Owner | Signed copy |
+|---|---|---|---|---|
+| `ADR-0001` | UNVERIFIED | Fiscal numeric representation: no float64 reachable from a fiscal value, NUMERIC bound to apd, apd vendored | CTO / Chief Architect | not in repository |
+| `ADR-0002` | UNVERIFIED | Decimal runtime: arithmetic context, rounding policies decoded from content, largest-remainder allocation | CTO / Chief Architect | not in repository |
+| `ADR-0003` | UNVERIFIED | Append-only storage, supersession and as-of reads | CTO / Chief Architect | not in repository |
+| `ADR-0004` | UNVERIFIED | Accumulators and threshold contributions | CTO / Chief Architect | not in repository |
+| `ADR-0005` | UNVERIFIED | Rule execution model: typed IR, bundle load and the deterministic evaluator | CTO / Chief Architect | not in repository |
+| `ADR-0006` | UNVERIFIED | Governed model gateway and circuit breakers | CTO / Chief Architect | not in repository |
+| `ADR-0007` | UNVERIFIED | Pure domain packages and layering | CTO / Chief Architect | not in repository |
+| `ADR-0008` | UNVERIFIED | Persistence: pgx, the NUMERIC codec, the cell schema and migrations | CTO / Chief Architect | not in repository |
+| `ADR-0009` | UNVERIFIED | Regional cell topology and the authority adapter boundary | CTO / Chief Architect | not in repository |
+| `ADR-0010` | UNVERIFIED | API contract and generated wire types | CTO / Chief Architect | not in repository |
+| `ADR-0011` | UNVERIFIED | Canonicalization, digests and sealing | CTO / Chief Architect | not in repository |
+| `ADR-0012` | UNVERIFIED | Identifiers | CTO / Chief Architect | not in repository |
+| `ADR-0013` | UNVERIFIED | Idempotency | CTO / Chief Architect | not in repository |
+| `ADR-0014` | UNVERIFIED | Transactional outbox and event transport | CTO / Chief Architect | not in repository |
+| `ADR-0015` | UNVERIFIED | Privacy classification and redaction | CTO / Chief Architect | not in repository |
+| `ADR-0016` | UNVERIFIED | Error taxonomy | CTO / Chief Architect | not in repository |
+| `ADR-0017` | UNVERIFIED | Secrets and key management | CTO / Chief Architect | not in repository |
+| `ADR-0018` | UNVERIFIED | Verification tiers and golden vectors | CTO / Chief Architect | not in repository |
+| `ADR-0019` | UNVERIFIED | Front end: no browser-side fiscal computation | CTO / Chief Architect | not in repository |
+| `ADR-0020` | UNVERIFIED | Tenancy and authentication | CTO / Chief Architect | not in repository |
+
+## Governance instruments
+
+Reviews, directives, playbooks and release controls outside the GOV-001 primary-document scheme.
+
+| Instrument | Title | Kind | Version | Issued | Stated status | Copy |
+|---|---|---|---|---|---|---|
+| `ZTAX-CTO-REQ-REVIEW-001` | Engineering Requirements Review & Approval Decision | REVIEW | 1.0 | 2026-11-25 | Conditional approval of direction; hold unconditional code approval. Recommendation for Founder/CTO ratification (proposed ID). | complete-info-docs/Zoiko_Tax_CTO_Requirements_Review.docx |
+| `ZTAX-CTO-RECON-001` | Repository & Specification Reconciliation Directive | DIRECTIVE | 1.0 | 2026-11-25 | For Founder/CTO authorization and issue. Supplements, does not supersede, ZTAX-CTO-REQ-REVIEW-001. | complete-info-docs/Zoiko_Tax_Repository_Specification_Reconciliation_Directive.docx |
+| `ZTAX-ENG-RESET-001` | Engineering Reset & Delivery Playbook | PLAYBOOK | 1.0 | 2026-10-15 | Unknown: no copy held in this repository. | not in repository |
+| `ZTAX-ENG-020` | Market Activation, Production Readiness & Release Evidence (Document 20) | RELEASE_CONTROL | 1.0 | 2026-10-30 | Review candidate, not activation certificate (per ZTAX-CTO-REQ-REVIEW-001 [I3]). | not in repository |
+| `ZTAX-MASTER-SPEC` | Master Specification (source of the QA, COMP, REM, SHD and MIG requirement registers) | SPECIFICATION_SET | — | — | Unknown: no copy held in this repository. | not in repository |

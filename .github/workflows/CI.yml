@@ -194,17 +194,73 @@ jobs:
       - name: no secrets in deployment manifests
         run: python docs/tools/check_secrets_manifest.py
 
+  # ZTAX-GOV-001 §9.4 and ZTAX-CTO-REQ-REVIEW-001 §05 (GOV-REQ-0001): the
+  # register, requirements, waivers, exceptions, quarantine and defects agree,
+  # and the reconciliation package (ZTAX-CTO-RECON-001) is current. Removed with
+  # the old ci.yml on 2026-11-04 and restored here (ZTAX-EXC-2026-0001).
+  #
+  # Date-sensitive by design: a review date, gap or exception target passing
+  # turns this red with no commit, because an expired review is a fact about the
+  # calendar, not about the diff.
+  governance:
+    name: governance · the register gate and reconciliation package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The status-transition check reads the base branch's registry, and
+          # the package verifies the frozen commit's.
+          fetch-depth: 0
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - run: python -m pip install -r docs/tools/requirements.txt
+
+      # Every rule has a case that must fail; a rule with no failing case may
+      # never fire.
+      - name: the gates' own suites
+        run: python -m unittest discover -s docs/tools/tests
+
+      - name: the register, requirements, waivers and exceptions agree; status transitions are valid
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+        run: python docs/tools/check_registry.py --base "$BASE_REF"
+
+      - name: quarantine register (ADR-0018 control 6)
+        run: python docs/tools/check_quarantine.py
+
+      - name: defects register (QA-REQ-0099, 0100)
+        run: python docs/tools/check_defects.py
+
+      - name: the reconciliation package is current and its freeze holds
+        run: python docs/tools/reconcile_estate.py --check
+
   all:
     name: all checks
     if: always()
-    needs: [backend, backend-integration, contracts, frontend, secrets]
+    needs: [backend, backend-integration, contracts, frontend, secrets, governance]
     runs-on: ubuntu-latest
     steps:
+      # toJSON(needs) goes through the environment, not inlined into the
+      # script: inlined, its quotes break the shell quoting. Each job that did
+      # not succeed is named, so a red run says which gate broke.
       - name: every check passed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          NEEDS_JSON: ${{ toJSON(needs) }}
         run: |
-          echo "results: $RESULTS"
-          for r in $RESULTS; do
-            [ "$r" = "success" ] || exit 1
-          done
+          python3 - <<'PY'
+          import json
+          import os
+
+          needs = json.loads(os.environ["NEEDS_JSON"])
+          failed = [(name, info.get("result")) for name, info in needs.items()
+                    if info.get("result") != "success"]
+          for name, info in needs.items():
+              print(f"{name}: {info.get('result')}")
+          if failed:
+              names = ", ".join(f"{name}={result}" for name, result in failed)
+              print(f"::error::a gate did not pass: {names}")
+              raise SystemExit(1)
+          PY

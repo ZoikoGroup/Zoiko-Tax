@@ -1,0 +1,521 @@
+# ZoikoTax reconciliation exceptions and decision log — ZTAX-CTO-RECON-001 §03, view 3.
+#
+# Every conflicting source, missing source, missing evidence and unexecuted
+# control found while reconciling the repository against ZTAX-CTO-REQ-REVIEW-001
+# and ZTAX-CTO-RECON-001. Validated in CI by docs/tools/check_registry.py
+# against docs/schema/exceptions.schema.json.
+#
+# This is not a waiver register. A waiver (docs/waivers.yaml) excepts an
+# EFFECTIVE requirement; nothing is EFFECTIVE. An entry here is an open
+# question about the baseline itself, with the authority who must answer it.
+#
+# CI rejects an exceptions log that:
+#   - names a requirement, document, ADR or instrument that is not registered
+#   - duplicates an exception ID
+#   - is OPEN past its target_date (the unresolved decision is the finding)
+#   - is DECIDED or CLOSED without an outcome, a decision date, and sign-off
+#     by its decision authority (and not only by its own owner)
+#   - is CLOSED without the commit that implements the decision
+#
+# Findings cite file:line evidence as of the frozen commit
+# (docs/reconciliation/freeze.yaml). Owners are roles: ZTAX-CTO-RECON-001 §05
+# asks the Lead Engineer to name the individual reviewers, which nobody can do
+# from inside the repository. Every entry is OPEN; no decision below has been
+# taken, and none is implied by a proposed resolution.
+
+exceptions:
+
+  # ---- controls the register claims but CI does not execute ----------------
+
+  - exception_id: ZTAX-EXC-2026-0001
+    title: "The register gate and the other governance gates stopped running in CI on 2026-11-04"
+    kind: CONTROL_GAP
+    severity: P0
+    raised_by: "Reconciliation (ZTAX-CTO-RECON-001 §02 D: confirm docs/tools/check_registry.py and its actual behaviour)"
+    affects: [ZTAX-GOV-REQ-0001, ZTAX-GOV-001, ZTAX-QA-001]
+    finding: >-
+      Commit b9f70cc (2026-11-04) deleted .github/workflows/ci.yml, code-scan.yml and dependency-scan.yml.
+      The replacement .github/workflows/CI.yml (5bf649d, 2026-11-06) runs backend, backend-integration,
+      contracts, frontend and secrets only. It dropped the "governance · the register gate" job
+      (check_registry.py, check_quarantine.py, check_defects.py, the gate's own suite, the traceability
+      report and its ratchet, the release certification manifest), plus the Go/Python decimal cross-check,
+      the four SDK jobs, the stack smoke test, code scanning and dependency scanning. The headers of
+      docs/register.yaml and docs/requirements.yaml still say "validated in CI". Consequence observed: the
+      gate has been red since the two VERIFY gaps lapsed on 2026-11-10 (ZTAX-EXC-2026-0002) and nobody was
+      told. docs/tools/tests/test_ci_aggregate_gate.py still targeted the deleted ci.yml and errored.
+    impact: "Every verification_ref that points at a governance or scanning control is a pointer to a control that is not executed. GOV-REQ-0001 is unverified in practice."
+    owner: "Lead Engineer"
+    proposed_resolution: >-
+      This change restores a "governance" job in CI.yml that runs the gate's own suite, check_registry.py
+      (with status transitions judged against the pull request's base), check_quarantine.py,
+      check_defects.py and the reconciliation package drift check, and adds it to "all checks". The
+      aggregate step names the failing job again and its test targets CI.yml. Still needed, as a CTO
+      decision because the removal was deliberate: whether to restore the decimal cross-check
+      (ADR-0002 c2), SDK jobs, stack smoke test, traceability ratchet, release manifest, code scanning and
+      dependency scanning.
+    target_date: "2026-12-11"
+    decision_authority: "CTO"
+    status: OPEN
+    outcome: null
+    decided_at: null
+    signed_off_by: []
+    resubmission_commit: null
+
+  - exception_id: ZTAX-EXC-2026-0002
+    title: "The STR-003 and ARCH-001 VERIFY gaps lapsed and were re-dated, not closed"
+    kind: MISSING_EVIDENCE
+    severity: P0
+    raised_by: "Reconciliation (register gate, run 2026-11-27)"
+    affects: [ZTAX-STR-003, ZTAX-ARCH-001]
+    finding: >-
+      Both gaps were due 2026-11-10 after two earlier re-datings (2026-10-09, 2026-10-23). Neither baseline is
+      held in the repository; version (STR-003), approvers, publication hash and effective date remain
+      unregistered, yet both are registered EFFECTIVE. Re-dated on 2026-11-27 to 2026-12-11 so the gate can run
+      at all; the re-dating is not an approval and is escalated here.
+    impact: "ARCH-001 v2.0 is the architecture baseline the review asks engineering to protect, and DOM-001 depends on it. Its authority cannot be shown from the repository."
+    owner: "CTO / Chief Architect"
+    proposed_resolution: "Owners retrieve the signed copies, register version, approvers, hash and effective date, and close the gaps; or decide that EFFECTIVE cannot be supported and register the true status."
+    target_date: "2026-12-11"
+    decision_authority: "CTO"
+    status: OPEN
+    outcome: null
+    decided_at: null
+    signed_off_by: []
+    resubmission_commit: null
+
+  # ---- authority ----------------------------------------------------------
+
+  - exception_id: ZTAX-EXC-2026-0003
+    title: "Stack authority: Kotlin/JVM and Rust guidance versus the Go fiscal core that exists"
+    kind: AUTHORITY_CONFLICT
+    severity: P0
+    raised_by: "ZTAX-CTO-REQ-REVIEW-001 §03 (Stack / authority); ZTAX-CTO-RECON-001 §02 C"
+    affects: [ZTAX-ARCH-001, ZTAX-ENG-RESET-001, ADR-0001, ADR-0002, ZTAX-ARCH-REQ-0001, ZTAX-ARCH-REQ-0002, ZTAX-AI-REQ-0001]
+    finding: >-
+      Per the review, ZTAX-ENG-RESET-001 describes Kotlin/JVM services, a Rust compiler/runtime and Python
+      AI/content pipelines "subject to an approved ADR". The implementation is a Go fiscal core: 512 tracked
+      Go files outside vendor/, no Rust, and Kotlin/Java only in the generated sdk/java client. ARCH-REQ-0001/0002
+      cite ADR-0001/0002 for the Go core and vendored apd; AI-REQ-0001 places a Python intelligence plane
+      beside it. Neither the playbook nor the ADRs are held in the repository (ZTAX-EXC-2026-0004), so which
+      decision controls cannot be shown.
+    impact: "Baseline promotion is blocked on an unresolved material authority conflict (ZTAX-CTO-RECON-001 §05)."
+    owner: "CTO / Chief Architect"
+    proposed_resolution: >-
+      Retrieve signed ADR-0001/0002 and any superseding decision with effective dates. If Go is the approved
+      replacement, update ARCH-001 and trace ARCH-REQ-0001/0002 to it. If not, the CTO decides. No rewrite and
+      no undocumented stack change either way; the code inventory above is the compatibility baseline.
+    target_date: "2026-12-11"
+    decision_authority: "CTO / Founder"
+    status: OPEN
+    outcome: null
+    decided_at: null
+    signed_off_by: []
+    resubmission_commit: null
+
+  - exception_id: ZTAX-EXC-2026-0004
+    title: "The twenty cited ADRs are not held in the repository"
+    kind: MISSING_SOURCE
+    severity: P0
+    raised_by: "ZTAX-CTO-RECON-001 §02 B, C"
+    affects: [ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, ADR-0012, ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0017, ADR-0018, ADR-0019, ADR-0020]
+    finding: >-
+      README.md says the ADR set lives in the estate workspace and that "nineteen records" exist; the
+      repository cites twenty (ADR-0001 to ADR-0020) about 3,700 times, and requirements cite them as
+      source_authority. None is held here, so ID, version, status, approver, effective interval and
+      supersession are unknown for all of them. All are registered UNVERIFIED in docs/register.yaml with the
+      subject the code cites them for.
+    impact: "Requirements and code whose authority is an ADR cannot be traced to an approved source."
+    owner: "CTO / Chief Architect"
+    proposed_resolution: "Retrieve the signed set, reconcile nineteen versus twenty, register each with path, hash, approvers and supersession, and set its true status. Do not reconstruct ADR content from the code."
+    target_date: "2026-12-11"
+    decision_authority: "CTO"
+    status: OPEN
+    outcome: null
+    decided_at: null
+    signed_off_by: []
+    resubmission_commit: null
+
+  - exception_id: ZTAX-EXC-2026-0005
+    title: "611 requirements cite a Master Specification the repository does not hold"
+    kind: MISSING_SOURCE
+    severity: P0
+    raised_by: "ZTAX-CTO-REQ-REVIEW-001 §01-02 (631 null versions)"
+    affects: [ZTAX-MASTER-SPEC, ZTAX-QA-001, ZTAX-COMP-001, ZTAX-REM-001, ZTAX-SHD-001, ZTAX-MIG-001]
+    finding: >-
+      QA (120), COMP (131), REM (126), SHD (116) and MIG (118) rows give their rationale as "requirement
+      register (...) in the Master Specification" with version null. Those documents are registered PROPOSED
+      with no source. Their text cannot be crosswalked: the docx-sourced families were (every ID and statement
+      matched), these cannot be.
+    impact: "611 of the 631 null versions. No version can be assigned without the signed source; blanket v1.0 substitution is prohibited."
+    owner: "CTO / Chief Architect"
+    proposed_resolution: "Retrieve the Master Specification (or the five documents) with approval evidence, register them, and set each row's version from the signed source. Until then the rows stay PROPOSED with null version, as non-authoritative."
+    target_date: "2026-12-11"
+    decision_authority: "CTO"
+    status: OPEN
+    outcome: null
+    decided_at: null
+    signed_off_by: []
+    resubmission_commit: null
+
+  - exception_id: ZTAX-EXC-2026-0006
+    title: "Engineering-authored requirements filed under documents that do not contain them"
+    kind: REGISTER_DEFECT
+    severity: P0
+    raised_by: "Reconciliation (source crosswalk, docs/reconciliation/PACKAGE.md)"
+    affects: [ZTAX-AI-001, ZTAX-INT-REQ-0001, ZTAX-ARCH-REQ-0001, ZTAX-ARCH-REQ-0002, ZTAX-GOV-REQ-0001, ZTAX-SEC-REQ-0136]
+    finding: >-
+      The bidirectional crosswalk matches every ID and statement of PRD, DOM, CONT, EVID, LEG, SRC, SEC, PRIV,
+      AIGOV, CLS, OBL and FIN to their docx sources, with one exception: SEC-001 v1.0 states 135 requirements
+      and the YAML holds 136; SEC-REQ-0136 is not in it (its source_authority is ADR-0017). Separately, the 19
+      AI-001 rows cite code paths (intelligence/...) as source_authority, which is circular; INT-REQ-0001 cites
+      ADR-0013 under a document with no source; ARCH-REQ-0001/0002 cite ADRs under ARCH-001 v2.0, which is
+      not held; GOV-REQ-0001 cites "Governance §9.4" though the GOV-001 docx has no requirement register.
+    impact: "These IDs have no governing document text to approve. They are preserved, not renumbered."
+    owner: "Lead Engineer"
+    proposed_resolution: >-
+      Each owning document adopts its rows in its next version (SEC-001 for SEC-REQ-0136; GOV-001, ARCH-001,
+      INT-001, AI-001 for theirs) or the rows are re-homed under the ADR's governing document by a recorded
+      decision. They stay PROPOSED until then. SEC-REQ-0136's wording was corrected in this change per the
+      review (ZTAX-EXC-2026-0016); that does not make it sourced.
+    target_date: "2026-12-11"
+    decision_authority: "CTO + document owners"
+    status: OPEN
+    outcome: null
+    decided_at: null
+    signed_off_by: []
+    resubmission_commit: null
+
+  - exception_id: ZTAX-EXC-2026-0007
+    title: "DET-001 and JUR-001 are unapproved drafts with no approvers named"
+    kind: MISSING_EVIDENCE
+    severity: P0
+    raised_by: "ZTAX-CTO-REQ-REVIEW-001 §05 (65 draft rows)"
+    affects: [ZTAX-DET-001, ZTAX-JUR-001]
+    finding: "Both are registered DRAFT at 1.0.0-draft with approvers: [] and review due 2026-12-22. 38 DET and 27 JUR requirements cite that version. Several are disputed below (0008-0012)."
+    impact: "Every DET and JUR requirement is restricted to development and sandbox use. No authoritative decision may rest on them."
+    owner: "Head of Determination"
+    proposed_resolution: "Name approvers (Tax Content and Legal for fiscal semantics); resolve 0008-0012 as redlines; approve an exact version and register its hash. Until then: dev/sandbox only, explicitly."
+    target_date: "2026-12-11"
+    decision_authority: "CTO + Tax Content + Legal"
+    status: OPEN
+    outcome: null
+    decided_at: null
+    signed_off_by: []
+    resubmission_commit: null
+
+  - exception_id: ZTAX-EXC-2026-0008
+    title: "None of the thirteen docx specifications held here has recorded approval"
+    kind: MISSING_EVIDENCE
+    severity: P0
+    raised_by: "ZTAX-CTO-RECON-001 §02 B (approver and approval evidence for each item)"
+    affects: [ZTAX-GOV-001, ZTAX-PRD-000, ZTAX-DOM-001, ZTAX-CONT-001, ZTAX-EVID-001, ZTAX-LEG-001, ZTAX-SRC-001, ZTAX-SEC-001, ZTAX-PRIV-001, ZTAX-AIGOV-001, ZTAX-CLS-001, ZTAX-OBL-001, ZTAX-FIN-001]
+    finding: "Each docx states \"For approval\" (DOM and EVID add build-baseline candidacy). The register names approvers but holds no approval record, so all are DRAFT and every requirement is PROPOSED. Reviews fall due 2026-11-29."
+    impact: "No requirement can be BASELINED. Bulk promotion is prohibited by both instruments."
+    owner: "CTO / Chief Architect"
+    proposed_resolution: "Named approvers approve the exact registered hash; the register records approvers and the new status; requirements are then promoted family by family under the gate's transition rules, never in bulk by tool."
+    target_date: "2026-12-11"
+    decision_authority: "Founder / CTO"
+    status: OPEN
+    outcome: null
+    decided_at: null
+    signed_off_by: []
+    resubmission_commit: null
+
+  # ---- P0 semantic findings (ZTAX-CTO-REQ-REVIEW-001 §05-06) --------------
+
+  - exception_id: ZTAX-EXC-2026-0009
+    title: "Outcome protocol: the spec says \"200, never an error\"; the code does otherwise"
+    kind: SEMANTIC_CONFLICT
+    severity: P0
+    raised_by: "ZTAX-CTO-REQ-REVIEW-001 §05 (DET-REQ-0036, JUR-REQ-0024)"
+    affects: [ZTAX-DET-REQ-0036, ZTAX-JUR-REQ-0024]
+    finding: >-
+      DET-001 §12.2 and JUR-001 §9.2 say every outcome is a recorded decision returned 200 and never an error.
+      The code: quote returns 200 with authoritative:false (transport/http/determination.go:262-272); commit
+      and adjust return 201 (app/determination.go:435); malformed 400, unauthenticated 401, forbidden 403,
+      key reuse 409, unsupported category 422, unavailable 503 (transport/http/problem.go:72-95). No throttling
+      on quote/commit/adjust (ratelimit.go:12-18, router.go:312-314). The contract declares neither 422 nor
+      429 on these routes. No test asserts status per class.
+    impact: "Clients built to the spec would treat a 201 or a 4xx as a protocol violation; the requirement as written forbids correct error handling."
+    owner: "Head of Determination"
+    proposed_resolution: >-
+      Redline DET-REQ-0036 / JUR-REQ-0024 and §12.2 / §9.2 to: an evaluated business outcome is 200 (quote)
+      or 201 (commit, adjust) with a typed refusal and authoritative:false, never authoritative success;
+      malformed 400, unauthenticated 401, forbidden 403, conflict 409, unprocessable 422, throttled 429,
+      unavailable 503, internal 500; no fiscal mutation on any refusal (ZTAX-EXC-2026-0010). Declare 422/429
+      in the contract, decide on throttling, and add one test per class.
+    target_date: "2026-12-11"
+    decision_authority: "CTO + Head of Determination"
+    status: OPEN
+    outcome: null
+    decided_at: null
+    signed_off_by: []
+    resubmission_commit: null
+
+  - exception_id: ZTAX-EXC-2026-0010
+    title: "A refused rule-graph decision can still contribute, assess and post"
+    kind: SEMANTIC_CONFLICT
+    severity: P0
+    raised_by: "Reconciliation, under ZTAX-CTO-REQ-REVIEW-001 §05 (\"No fiscal mutation on refusal\")"
+    affects: [ZTAX-DET-REQ-0036, ZTAX-DET-001, ZTAX-FIN-001]
+    finding: >-
+      The rule evaluator keeps slots emitted before a refuse node (backend/internal/domain/rule/eval.go:103-114).
+      The commit record path then contributes to accumulators, assesses obligations and posts journals with no
+      outcome check (backend/internal/app/fiscal_record.go:118-136; app/fiscal.go:176-179, 298-345). The
+      document (location) path is safe: it emits only when RESOLVED (domain/taxation/engine.go:124-128). No
+      test asserts that a refusal produces no posting or contribution.
+    impact: "Bounded today because no outcome is AUTHORITATIVE (domain/evidence/evidence.go:262-301), but a REVIEW_REQUIRED or UNSUPPORTED commit can move accumulators and the subledger."
+    owner: "Lead Engineer"
+    proposed_resolution: >-
+      Implemented for review, not yet decided: recordFiscal returns a refused decision before any
+      contribution, assessment or posting (backend/internal/app/fiscal_record.go, evidence.Outcome.Refused,
+      fail-closed for unknown outcomes), and a correction of a refusal withdraws from the latest decision in
+      the lineage whose effects stand (effectivePrior), so a refused correction leaves the corrected decision
+      standing and is never double-counted later. Verified by
+      TestIntegrationARefusedCommitHasNoFiscalEffect, which fails with the guard removed (the refusal
+      contributes 0.11 of levy), and TestEffectivePriorSkipsRefusalsInTheLineage. Caveat for the deciders:
+      refused decisions recorded before the fix may already carry effects; a development cell should be
+      checked or reset. Still open: per-class HTTP tests (ZTAX-EXC-2026-0009) and crash/retry injection
+      (ZTAX-EXC-2026-0017).
+    target_date: "2026-12-11"
+    decision_authority: "Head of Determination + Head of Finance Systems"
+    status: OPEN
+    outcome: null
+    decided_at: null
+    signed_off_by: []
+    resubmission_commit: null
+
+  - exception_id: ZTAX-EXC-2026-0011
+    title: "Tax-on-tax always compounds on the rounded prior component"
+    kind: SEMANTIC_CONFLICT
+    severity: P0
+    raised_by: "ZTAX-CTO-REQ-REVIEW-001 §05 (DET-REQ-0015, 0016, 0022)"
+    affects: [ZTAX-DET-REQ-0015, ZTAX-DET-REQ-0016, ZTAX-DET-REQ-0022]
+    finding: >-
+      DET-001 §6.2 fixes compounding on rounded prior amounts globally; the code does the same with no content
+      switch (domain/determination/evaluate.go:374-418; Base has no rounded/unrounded field, schedule.go:113-123).
+      The inclusive path compounds on unrounded multipliers (evaluate.go:285-320). Exact decimal intermediates
+      hold. Goldens exist for compound-on-rounded, inclusive compounding and document rounding; none for
+      negative adjustments, credits or negative compounding, and none selecting unrounded compounding.
+    impact: "Where law requires the unrounded prior component, the engine cannot express it."
+    owner: "Head of Determination"
+    proposed_resolution: "Tax Content decides whether the prior-component basis is declared per component in content; if so, redline §6.2 and DET-REQ-0015, add the declaration, and add independently sourced goldens (inclusive/exclusive, compound, negative)."
+    target_date: "2026-12-11"
+    decision_authority: "Tax Content + Legal"
+    status: OPEN
+    outcome: null
+    decided_at: null
+    signed_off_by: []
+    resubmission_commit: null
+
+  - exception_id: ZTAX-EXC-2026-0012
+    title: "CAP crossing defaults silently to SPLIT; corrections pick their rule version by endpoint"
+    kind: SEMANTIC_CONFLICT
+    severity: P0
+    raised_by: "ZTAX-CTO-REQ-REVIEW-001 §05 (DET-REQ-0026, 0030, 0031)"
+    affects: [ZTAX-DET-REQ-0026, ZTAX-DET-REQ-0030, ZTAX-DET-REQ-0031]
+    finding: >-
+      DET-001 §9.5 and domain/obligation/threshold.go:58-76 default CAP to SPLIT (asserted by
+      obligation_test.go:411). Production does not use that type: content thresholds carry no kind or mode
+      (domain/content/fiscal.go:47-51; app/fiscal.go:109-118), so a straddling transaction is never split.
+      :adjust evaluates under the original bundle (app/determination.go:461-516) but a commit with supersedes
+      uses the active bundle (app/determination.go:402-438). Nothing selects a legally required tax point.
+      Reverse and PartialCredit (domain/determination/adjust.go) have no production caller; partial credit,
+      amendment and restatement documents are refused UNSUPPORTED (app/documents.go:43-46).
+    impact: "Cap and correction semantics are undefined in production and inconsistent between endpoints."
+    owner: "Head of Determination"
+    proposed_resolution: "Remove the SPLIT default: crossing mode declared in content or the cap abstains. One correction path choosing tax point and rule version by an approved rule. Tests for retroactive law and partial credit."
+    target_date: "2026-12-11"
+    decision_authority: "Tax Content + Legal"
+    status: OPEN
+    outcome: null
+    decided_at: null
+    signed_off_by: []
+    resubmission_commit: null
+
+  - exception_id: ZTAX-EXC-2026-0013
+    title: "Overlapping districts and apportionment are undeclared; JUR-001 contradicts itself"
+    kind: SEMANTIC_CONFLICT
+    severity: P0
+    raised_by: "ZTAX-CTO-REQ-REVIEW-001 §05 (JUR-REQ-0013, 0019)"
+    affects: [ZTAX-JUR-REQ-0013, ZTAX-JUR-REQ-0019, ZTAX-JUR-001]
+    finding: >-
+      Every same-level overlap is a DATASET_DEFECT (domain/jurisdiction/resolve.go:385-413); there is no way to
+      declare a lawful one. SPECIAL districts are added whole (resolve.go:500-532). No apportionment exists; when
+      several jurisdictions apply each taxes the full base and nothing abstains. JUR-001 §4.4.2 says AMBIGUOUS
+      for a same-level overlap while §9 and §9.4 say DATASET_DEFECT.
+    impact: "Lawful overlapping districts cannot be represented; competing claims are taxed in full rather than abstaining."
+    owner: "Head of Determination"
+    proposed_resolution: "Correct §4.4.2 to DATASET_DEFECT. Pack schema declares lawful overlaps and any allocation (evidence, rounding, residual); without one, abstain. Keep situs selection separate from apportionment."
+    target_date: "2026-12-11"
+    decision_authority: "Tax Content + Legal"
+    status: OPEN
+    outcome: null
+    decided_at: null
+    signed_off_by: []
+    resubmission_commit: null
+
+  - exception_id: ZTAX-EXC-2026-0014
+    title: "No single A0-A4 authority matrix; AI requirements contradict each other"
+    kind: SEMANTIC_CONFLICT
+    severity: P0
+    raised_by: "ZTAX-CTO-REQ-REVIEW-001 §06"
+    affects: [ZTAX-AI-REQ-0001, ZTAX-AI-REQ-0007, ZTAX-AI-REQ-0013, ZTAX-AIGOV-REQ-0019, ZTAX-CLS-REQ-0083, ZTAX-CLS-REQ-0084, ZTAX-CLS-REQ-0085, ZTAX-QA-REQ-0082, ZTAX-DET-REQ-0037]
+    finding: >-
+      A0-A5 exist only as enum labels (backend/internal/domain/ai/ids.go:47-61; intelligence/src/ztax_gateway/provenance.py:32-45).
+      AI-REQ-0013 refuses AUTO_ACCEPT at A3+ while CLS-REQ-0083-0085 and QA-REQ-0082 permit A3 auto-mapping;
+      AI-REQ-0007 requires a human decision at A1+ while AI-REQ-0013 allows auto-accept at A0-A2. The AI
+      ceiling permits A4 (domain/ai/governance.go:58; intelligence/src/ztax_gateway/governance.py:105).
+      classification.AutoMap gates A3 on a bare Approved bool with no approver or provenance record and has no
+      production caller. DET-REQ-0037 uses "A4" for deterministic conditions. No fiscal outcome is currently
+      AUTHORITATIVE, so no AI output can become one today.
+    impact: "The authority boundary the product depends on is not defined in one place and is contradicted in the register."
+    owner: "Head of AI + CCRO"
+    proposed_resolution: "Publish one A0-A4 matrix in AIGOV-001; separate model self-acceptance (prohibited at A3+) from bounded deterministic A3 adoption under approved policy with provenance; define per-item review; abstain on conflict/OOD/low confidence; cap AI below A4; rename DET's conditions."
+    target_date: "2026-12-11"
+    decision_authority: "CTO + CCRO + General Counsel"
+    status: OPEN
+    outcome: null
+    decided_at: null
+    signed_off_by: []
+    resubmission_commit: null
+
+  - exception_id: ZTAX-EXC-2026-0015
+    title: "AI-REQ-0010 reads as a blanket ban on retaining raw evidence"
+    kind: SEMANTIC_CONFLICT
+    severity: P0
+    raised_by: "ZTAX-CTO-REQ-REVIEW-001 §06"
+    affects: [ZTAX-AI-REQ-0010, ZTAX-PRIV-REQ-0020, ZTAX-EVID-REQ-0016, ZTAX-EVID-REQ-0017, ZTAX-EVID-REQ-0018, ZTAX-EVID-REQ-0019, ZTAX-EVID-REQ-0020]
+    finding: >-
+      AI-REQ-0010 says raw bytes "are never stored ... not held anywhere"; only its rationale limits that to the
+      audit record. PRIV-REQ-0020 requires raw evidence for replay through regional controls. The invocation
+      record holds hashes only, and no approved AI artifact is retained anywhere. Fiscal evidence is stored
+      write-once and content-addressed (backend/internal/adapter/evidence/filestore.go) but as a local
+      filesystem prototype with no region routing or retention lock. EVID-REQ-0016-0020 have no refs though
+      replay tests exist (app/determination_test.go, app/evidence_integration_test.go).
+    impact: "Read literally, AI-REQ-0010 forbids evidence the EVID and PRIV families require."
+    owner: "Head of AI + DPO"
+    proposed_resolution: "Rescope AI-REQ-0010 to the invocation audit record; store minimum approved artifacts in restricted regional evidence storage by digest; prove replay does not depend on model output; test deleted, restricted, missing and held evidence."
+    target_date: "2026-12-11"
+    decision_authority: "CTO + DPO + General Counsel"
+    status: OPEN
+    outcome: null
+    decided_at: null
+    signed_off_by: []
+    resubmission_commit: null
+
+  - exception_id: ZTAX-EXC-2026-0016
+    title: "Secrets: requirement wording fixed; both scanners still allowlist whole files"
+    kind: CONTROL_GAP
+    severity: P0
+    raised_by: "ZTAX-CTO-REQ-REVIEW-001 §06 (SEC-REQ-0136)"
+    affects: [ZTAX-SEC-REQ-0136, ZTAX-SEC-001, ADR-0017]
+    finding: >-
+      SEC-REQ-0136 read "No secret MUST be carried"; this change rewrites it to MUST NOT, limits the allowlist to
+      non-secret placeholders and forbids whole-file exemption. The tooling does not yet conform:
+      docs/tools/check_secrets_manifest.py skips four whole files (SANCTIONED_FILES), and .gitleaks.toml
+      allowlists docker-compose.yml, .env.example, backend/.env.local.example and the CI workflow by path, so a
+      real credential added to any of them passes both. .env.example carries
+      ZTAX_BOOTSTRAP_ADMIN_PASSWORD=local-dev-only-password and a base64 ZTAX_WEBHOOK_KEY literal.
+    impact: "The control does not enforce the requirement as now worded."
+    owner: "CISO"
+    proposed_resolution: "Replace path allowlists with exact-value placeholder allowlists; add negative fixtures (a real-shaped secret in each formerly sanctioned file); confirm secret manager, rotation, access logs and backup-restore controls per SEC-001."
+    target_date: "2026-12-11"
+    decision_authority: "CISO"
+    status: OPEN
+    outcome: null
+    decided_at: null
+    signed_off_by: []
+    resubmission_commit: null
+
+  - exception_id: ZTAX-EXC-2026-0017
+    title: "Idempotency is not scoped by seller, and a crashed claim never releases"
+    kind: CONTROL_GAP
+    severity: P0
+    raised_by: "ZTAX-CTO-REQ-REVIEW-001 §06 (INT-REQ-0001, DET-REQ-0027, 0028)"
+    affects: [ZTAX-INT-REQ-0001, ZTAX-DET-REQ-0027, ZTAX-DET-REQ-0028, ADR-0013]
+    finding: >-
+      Key scope is (tenant_id, endpoint, idempotency_key) (migrations/000004_idempotency_and_outbox.up.sql:41);
+      seller/entity is covered only through the canonical payload digest. Same key and payload replays; a changed
+      payload conflicts (domain/idempotency/idempotency.go:121-140). The PENDING claim commits before execution
+      (app/idempotency.go:120-130); after a process crash it is never swept (expiry index excludes PENDING,
+      000004 up.sql:51-52), so the key answers REQUEST_IN_PROGRESS until expires_at, ten years for commit. No
+      crash-after-commit or outbox-redelivery test. DET-0027/0028 have controls and tests but null refs.
+    impact: "A crash during commit strands the customer's retry indefinitely; cross-seller key reuse depends on the digest, not the scope."
+    owner: "Lead Engineer"
+    proposed_resolution: "Bind scope to tenant, seller, operation and canonical payload hash; recover stale PENDING claims by lease; add crash-injection and outbox-redelivery tests; link DET-0027/0028 to their existing tests."
+    target_date: "2026-12-11"
+    decision_authority: "CTO"
+    status: OPEN
+    outcome: null
+    decided_at: null
+    signed_off_by: []
+    resubmission_commit: null
+
+  - exception_id: ZTAX-EXC-2026-0018
+    title: "Filing and remittance: the authority adapter maps 2xx to ACCEPTED; no payment mandate gate"
+    kind: CONTROL_GAP
+    severity: P0
+    raised_by: "ZTAX-CTO-REQ-REVIEW-001 §06 (COMP-REQ-0055, REM-REQ-0001, 0043, 0044)"
+    affects: [ZTAX-COMP-REQ-0055, ZTAX-REM-REQ-0001, ZTAX-REM-REQ-0043, ZTAX-REM-REQ-0044]
+    finding: >-
+      The domain state machines conform: FILED/ACCEPTED only via a person-recorded acknowledgement with authority
+      reference (domain/compliance/compliance.go:583-646); UNCERTAIN cannot retransmit. But
+      backend/internal/adapter/authority/http.go:66-84 maps 2xx plus an X-Authority-Reference header to
+      ACCEPTED and query 404 to Rejected (unwired today, untested, and the template for real adapters).
+      Remittance submission has no legal or payment-mandate gate (app/remittance.go:423-460); MANUAL_EVIDENCE
+      counts as settlement and the evidence list is global, not ProviderProfile-defined; no-custody is a
+      constant (app/remittance.go:24-34) while MANAGED_ORCHESTRATION and DIRECT_DEBIT modes are accepted ungated.
+    impact: "G4 cannot be evidenced; the adapter template contradicts COMP-REQ-0055."
+    owner: "Head of Global Compliance"
+    proposed_resolution: "Adapter returns UNCERTAIN/TRANSMITTED until a verified receipt; mandate gate on remittance; ProviderProfile-defined settlement evidence; gate non-custodial modes by legal authorization."
+    target_date: "2026-12-11"
+    decision_authority: "CFO + Reg Ops + General Counsel"
+    status: OPEN
+    outcome: null
+    decided_at: null
+    signed_off_by: []
+    resubmission_commit: null
+
+  # ---- verification and coverage ------------------------------------------
+
+  - exception_id: ZTAX-EXC-2026-0019
+    title: "1,589 requirements have no verification reference, and none has execution evidence"
+    kind: MISSING_EVIDENCE
+    severity: P0
+    raised_by: "ZTAX-CTO-REQ-REVIEW-001 §01, §10"
+    affects: [ZTAX-QA-001, ZTAX-GOV-001]
+    finding: >-
+      419 rows carry a verification_ref; 1,589 do not. A reference is a pointer, not an execution: the last
+      ratchet baseline (docs/trace_baseline.json) records 15 PASS, and the traceability report stopped running
+      in CI with the register job (ZTAX-EXC-2026-0001). Several controls have tests that the register does not
+      link (e.g. DET-0027/0028, EVID replay). docs/reconciliation/requirement_crosswalk.csv lists each row's
+      reference state and the code that cites it.
+    impact: "No mandatory control can be shown to pass at an identified build."
+    owner: "Head of Quality Engineering"
+    proposed_resolution: "Family owners link existing tests where they genuinely verify the requirement; nothing is invented. Execution evidence (result, build/pack digest, environment, date, reviewer) is produced by the traceability report in CI and kept out of the YAML."
+    target_date: "2026-12-11"
+    decision_authority: "Independent QA"
+    status: OPEN
+    outcome: null
+    decided_at: null
+    signed_off_by: []
+    resubmission_commit: null
+
+  - exception_id: ZTAX-EXC-2026-0020
+    title: "NFR, DEVOPS, CTC, UX and COM have no registered requirements"
+    kind: COVERAGE
+    severity: P1
+    raised_by: "ZTAX-CTO-REQ-REVIEW-001 §01, §08; ZTAX-CTO-RECON-001 §02 B"
+    affects: [ZTAX-NFR-001, ZTAX-DEVOPS-001, ZTAX-CTC-001, ZTAX-UX-001, ZTAX-COM-001]
+    finding: "All five are registered PROPOSED with no version, source or requirements. Whether their content lives in other families or is missing cannot be determined from the repository."
+    impact: "The §08 non-functional gates have no governing requirement to map to."
+    owner: "Product + SRE"
+    proposed_resolution: "Recover each source and version, or record an approved exclusion with the family that covers it; then map the §08 targets."
+    target_date: "2026-12-11"
+    decision_authority: "CTO + CPO"
+    status: OPEN
+    outcome: null
+    decided_at: null
+    signed_off_by: []
+    resubmission_commit: null

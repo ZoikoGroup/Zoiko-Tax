@@ -2,10 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.zoikotax.com/governance/register/v1",
   "title": "ZoikoTax documentation estate register",
-  "description": "ZTAX-GOV-001 §19 minimum register fields, plus the Build Plan §2 gap register. Cross-document rules (hashes, references, review dates) are enforced by docs/tools/check_registry.py, not here.",
+  "description": "ZTAX-GOV-001 §19 minimum register fields, plus the Build Plan §2 gap register, the ADR register, and governance instruments outside the GOV-001 primary-document ID scheme (ZTAX-CTO-RECON-001 §02). Cross-document rules (hashes, references, review dates) are enforced by docs/tools/check_registry.py, not here.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["documents", "gaps"],
+  "required": ["documents", "gaps", "adrs", "instruments"],
   "properties": {
     "documents": {
       "type": "array",
@@ -15,12 +15,80 @@
     "gaps": {
       "type": "array",
       "items": { "$ref": "#/$defs/gap" }
+    },
+    "adrs": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/adr" }
+    },
+    "instruments": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/instrument" }
     }
   },
   "$defs": {
     "documentId": {
       "type": "string",
       "pattern": "^ZTAX-[A-Z][A-Z0-9]*-[0-9]{3}$"
+    },
+    "adrId": {
+      "type": "string",
+      "pattern": "^ADR-[0-9]{4}$"
+    },
+    "instrumentId": {
+      "type": "string",
+      "pattern": "^ZTAX-[A-Z][A-Z0-9]*(-[A-Z0-9]+)+$"
+    },
+    "hash": {
+      "oneOf": [
+        { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        { "type": "null" }
+      ]
+    },
+    "adr": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["adr_id", "status", "cited_subject", "owner", "approvers", "source_path", "publication_hash", "superseded_by"],
+      "properties": {
+        "adr_id": { "$ref": "#/$defs/adrId" },
+        "status": {
+          "description": "UNVERIFIED: cited by this repository, signed copy not held here, content not confirmed. ACCEPTED, SUPERSEDED and REJECTED record a signed ADR whose exact bytes are registered.",
+          "enum": ["UNVERIFIED", "ACCEPTED", "SUPERSEDED", "REJECTED"]
+        },
+        "cited_subject": {
+          "description": "What this repository cites the ADR for, taken from its own citations. Not the ADR's title, which is unknown until the signed copy is retrieved.",
+          "oneOf": [{ "$ref": "#/$defs/nonEmpty" }, { "type": "null" }]
+        },
+        "owner": { "$ref": "#/$defs/nonEmpty" },
+        "approvers": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/nonEmpty" },
+          "uniqueItems": true
+        },
+        "source_path": { "oneOf": [{ "$ref": "#/$defs/nonEmpty" }, { "type": "null" }] },
+        "publication_hash": { "$ref": "#/$defs/hash" },
+        "superseded_by": { "oneOf": [{ "$ref": "#/$defs/adrId" }, { "type": "null" }] },
+        "notes": { "$ref": "#/$defs/nonEmpty" }
+      }
+    },
+    "instrument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["instrument_id", "title", "kind", "version", "issued", "stated_status", "owner", "source_path", "publication_hash"],
+      "properties": {
+        "instrument_id": { "$ref": "#/$defs/instrumentId" },
+        "title": { "$ref": "#/$defs/nonEmpty" },
+        "kind": { "enum": ["REVIEW", "DIRECTIVE", "PLAYBOOK", "RELEASE_CONTROL", "SPECIFICATION_SET"] },
+        "version": { "oneOf": [{ "$ref": "#/$defs/nonEmpty" }, { "type": "null" }] },
+        "issued": { "oneOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
+        "stated_status": {
+          "description": "The status the instrument states about itself, verbatim. Not a GOV-001 status: an instrument is not a primary document.",
+          "$ref": "#/$defs/nonEmpty"
+        },
+        "owner": { "$ref": "#/$defs/nonEmpty" },
+        "source_path": { "oneOf": [{ "$ref": "#/$defs/nonEmpty" }, { "type": "null" }] },
+        "publication_hash": { "$ref": "#/$defs/hash" },
+        "notes": { "$ref": "#/$defs/nonEmpty" }
+      }
     },
     "date": {
       "type": "string",
@@ -90,8 +158,14 @@
       "additionalProperties": false,
       "required": ["document_id", "kind", "issue", "owner", "due"],
       "properties": {
-        "document_id": { "$ref": "#/$defs/documentId" },
-        "kind": { "enum": ["VERIFY", "CRITICAL_PATH"] },
+        "document_id": {
+          "description": "The registered subject of the gap: a document, an ADR or an instrument.",
+          "anyOf": [{ "$ref": "#/$defs/documentId" }, { "$ref": "#/$defs/adrId" }, { "$ref": "#/$defs/instrumentId" }]
+        },
+        "kind": {
+          "description": "VERIFY: facts about a held baseline are unregistered. CRITICAL_PATH: a commissioned document is missing. MISSING_SOURCE: the authoritative copy is not in this repository and must be retrieved, never rewritten (ZTAX-CTO-RECON-001 §01).",
+          "enum": ["VERIFY", "CRITICAL_PATH", "MISSING_SOURCE"]
+        },
         "issue": { "$ref": "#/$defs/nonEmpty" },
         "owner": { "$ref": "#/$defs/nonEmpty" },
         "due": { "$ref": "#/$defs/date" }

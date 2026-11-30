@@ -1,0 +1,28 @@
+# Evidence freeze — ZTAX-CTO-RECON-001 §02 A.
+#
+# The baseline the reconciliation package is judged against. Hand-written once
+# and not edited afterwards: a new review is a new freeze. docs/tools/
+# reconcile_estate.py --check verifies that docs/requirements.yaml at `commit`
+# really has `requirements_sha256` (the hash ZTAX-CTO-REQ-REVIEW-001 reviewed),
+# so the package cannot silently drift to a different baseline.
+#
+# The resubmission commit — the one carrying the revised YAML and this package —
+# is recorded on each exception when it closes (resubmission_commit) and on the
+# pull request. A file cannot name the commit that contains it.
+
+repository: "github.com/ZoikoGroup/Zoiko-Tax"
+branch: "main"
+commit: "5c2cecb6d457bee704e407cc957da9f2991dfe08"
+requirements_path: "docs/requirements.yaml"
+requirements_sha256: "7344ef8a82e805c7fdfd1fda895c8aea7d63f1ceface30f4de65fc638037ef29"
+review_date: "2026-11-25"
+reconciled_on: "2026-11-27"
+instruments: ["ZTAX-CTO-REQ-REVIEW-001", "ZTAX-CTO-RECON-001"]
+scope: >-
+  Every document, ADR and instrument registered in docs/register.yaml; every
+  requirement in docs/requirements.yaml; every source document held in this
+  repository (complete-info-docs/*.docx, docs/specs/*.md). Sources not held in
+  the repository are recorded as MISSING_SOURCE gaps and exceptions, not
+  reconstructed. Independent inventory from document owners and approval
+  records is outside what the repository can evidence and is requested in
+  ZTAX-EXC-2026-0002, 0004, 0005 and 0008.
