@@ -355,3 +355,22 @@ func TestDecodeResultRefusesReinterpretation(t *testing.T) {
 		})
 	}
 }
+
+// A refusal is evidence and never a fiscal effect (ZTAX-DET-REQ-0036). The set
+// is closed the safe way: only a computed outcome is not a refusal, so an
+// outcome added later is refused until somebody decides otherwise.
+func TestRefusedIsEveryOutcomeThatComputedNothing(t *testing.T) {
+	for o, want := range map[evidence.Outcome]bool{
+		evidence.OutcomeAuthoritative:     false,
+		evidence.OutcomeAdvisory:          false,
+		evidence.OutcomeAmbiguous:         true,
+		evidence.OutcomeConflicted:        true,
+		evidence.OutcomeUnsupported:       true,
+		evidence.OutcomeReviewRequired:    true,
+		evidence.Outcome("SOMETHING_NEW"): true,
+	} {
+		if got := o.Refused(); got != want {
+			t.Errorf("%s.Refused() = %v, want %v", o, got, want)
+		}
+	}
+}

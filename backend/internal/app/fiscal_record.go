@@ -43,6 +43,13 @@ func (s *DeterminationService) recordFiscal(ctx context.Context, sc security.Con
 	if in.EventTime.IsZero() {
 		return evidence.Decision{}, errs.Invalid("eventTime", errs.ReasonMissingField, "An event time is required.")
 	}
+	// A correction withdraws what the decision it corrects actually applied.
+	// A refusal applied nothing, so correcting one reaches back to the latest
+	// decision in the lineage whose effects stand.
+	prior, err := s.effectivePrior(ctx, prior)
+	if err != nil {
+		return evidence.Decision{}, err
+	}
 	bsNew, err := bindAccumulators(p, in.EventTime)
 	if err != nil {
 		return evidence.Decision{}, err
@@ -95,6 +102,14 @@ func (s *DeterminationService) recordFiscal(ctx context.Context, sc security.Con
 	if err != nil {
 		return evidence.Decision{}, err
 	}
+	if d.Result.Outcome.Refused() {
+		// The refusal is recorded, with its evidence and trace, and has no
+		// fiscal effect. The rule evaluator keeps slots emitted before a refuse
+		// node so the trace explains the refusal; they are not figures anybody
+		// may post, contribute or assess. A refused correction leaves the
+		// decision it corrects standing.
+		return d, nil
+	}
 
 	// A correction withdraws what the corrected decision contributed — its
 	// full amount, from its own period — and adds its own. Merged per key, so
@@ -135,6 +150,24 @@ func (s *DeterminationService) recordFiscal(ctx context.Context, sc security.Con
 		return evidence.Decision{}, err
 	}
 	return d, nil
+}
+
+// effectivePrior returns the latest decision in prior's lineage whose fiscal
+// effects stand: prior itself unless it is a refusal, which applied none. It
+// returns nil when no decision in the lineage applied anything, so the
+// correction is recorded like a first commit.
+func (s *DeterminationService) effectivePrior(ctx context.Context, prior *evidence.Record) (*evidence.Record, error) {
+	for prior != nil && prior.Outcome.Refused() {
+		if prior.Supersedes == nil {
+			return nil, nil
+		}
+		rec, err := s.decisions.ByID(ctx, *prior.Supersedes)
+		if err != nil {
+			return nil, err
+		}
+		prior = &rec
+	}
+	return prior, nil
 }
 
 // contributed reports whether a decision contributed to a key.
