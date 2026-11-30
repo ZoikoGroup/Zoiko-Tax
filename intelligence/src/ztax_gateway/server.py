@@ -64,6 +64,7 @@ from .invocation_evidence import (
 )
 from .production_gates import PromptProfileRegistry
 from .provenance import AuthorityOutcome, Provenance, RiskTier
+from .reply_checks import ReplyCheckError, check_input, run_reply_checks
 from .runtime import (
     ModelRuntime,
     Result,
@@ -391,6 +392,43 @@ class Gateway:
         # Ch.17 §21: produce exactly one tamper-evident evidence record per
         # invocation, written to the sink *before* the reply bytes are returned.
         self._refresh_kill_state()
+
+        # S4-A: input injection screen — before the runtime is called.
+        # A BLOCK verdict writes a BLOCK evidence record and a check event,
+        # then raises GatewayError(UNAVAILABLE) so no reply is returned.
+        try:
+            check_input(call)
+        except ReplyCheckError as _inp_exc:
+            ledger.value = self._seal_block(
+                provenance,
+                call.input,
+                refusal_code=REASON_UNAVAILABLE,
+                invocation_id=invocation_id,
+            )
+            if ledger.value is not None:
+                try:
+                    from datetime import UTC, datetime
+
+                    from .invocation_check_event import AnswerCheckedEvent
+
+                    self._check_event_sink.write_check_event(
+                        AnswerCheckedEvent(
+                            evidence_id=ledger.value,
+                            verdict=Verdict.BLOCK,
+                            reason_code=_inp_exc.reason,
+                            validator_version="gateway_checks@1",
+                            created_at=datetime.now(UTC),
+                        )
+                    )
+                except Exception:
+                    pass  # check event is best-effort; never raise
+            raise GatewayError(
+                grpc.StatusCode.UNAVAILABLE,
+                REASON_UNAVAILABLE,
+                DETAIL_RUNTIME_UNAVAILABLE,
+                ledger.value,
+            ) from _inp_exc
+
         # The two "not configured" failures are recorded in flags and handled
         # after the try statement, so the error raised for the caller is not
         # raised inside an ``except`` block and carries no ``__context__``.
@@ -428,6 +466,25 @@ class Gateway:
                 latency_ms=timing.ms,
                 invocation_id=invocation_id,
             )
+            # S4-B/D: if the refusal came from a reply check, write a targeted
+            # check event (best-effort, never raising).
+            if isinstance(exc, ReplyCheckError) and ledger.value is not None:
+                try:
+                    from datetime import UTC, datetime
+
+                    from .invocation_check_event import AnswerCheckedEvent
+
+                    self._check_event_sink.write_check_event(
+                        AnswerCheckedEvent(
+                            evidence_id=ledger.value,
+                            verdict=Verdict.BLOCK,
+                            reason_code=exc.reason,
+                            validator_version="gateway_checks@1",
+                            created_at=datetime.now(UTC),
+                        )
+                    )
+                except Exception:
+                    pass  # best-effort
             raise GatewayError(
                 grpc.StatusCode.UNAVAILABLE,
                 REASON_UNAVAILABLE,
@@ -469,6 +526,23 @@ class Gateway:
             output_tokens=timing.output_tokens,
             invocation_id=invocation_id,
         )
+        # S4-D: write a PASS check event (best-effort, never raising).
+        try:
+            from datetime import UTC, datetime
+
+            from .invocation_check_event import AnswerCheckedEvent
+
+            self._check_event_sink.write_check_event(
+                AnswerCheckedEvent(
+                    evidence_id=ledger.value,
+                    verdict=Verdict.PASS,
+                    reason_code=CheckReason.CHECKS_PASSED,
+                    validator_version="gateway_checks@1",
+                    created_at=datetime.now(UTC),
+                )
+            )
+        except Exception:
+            pass  # best-effort
         return encode_reply(reply), ledger.value
 
     def _refuse_not_configured(
@@ -643,6 +717,11 @@ class Gateway:
                 if timing is not None:
                     timing.ms = max(0, (_monotonic_ns() - started) // _NS_PER_MS)
             check_result(call.kind, result)
+            # S4-B: reply checks — after check_result, before Reply is built.
+            # ReplyCheckError is a RuntimeUnavailableError subclass and therefore
+            # in _EXPECTED_RUNTIME_FAILURES; it propagates to invoke_with_id's
+            # RuntimeUnavailableError handler which writes the BLOCK record.
+            run_reply_checks(result, call.kind)
             if timing is not None:
                 # Counts only, each checked here too: a runtime may return anything.
                 timing.input_tokens = token_count(result.input_tokens)
