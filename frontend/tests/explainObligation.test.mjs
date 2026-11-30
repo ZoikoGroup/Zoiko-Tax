@@ -40,7 +40,7 @@ describe('the endings and their sentences', () => {
     ['review: any other reason', review('SOMETHING_ELSE'), 'review', `The AI did not give a usable explanation. ${ROW_SENTENCE}`],
     ['review: no reason', review(undefined), 'review', `The AI did not give a usable explanation. ${ROW_SENTENCE}`],
     ['refused by the AI rules (data class)', apiError(403, 'AI_DATA_CLASS_REFUSED'), 'refused', `An AI explanation is not available for this item yet. ${ROW_SENTENCE}`],
-    ['refused by the AI rules (kill switch)', apiError(403, 'AI_KILL_SWITCH_ENGAGED'), 'refused', `An AI explanation is not available for this item yet. ${ROW_SENTENCE}`],
+    ['refused by the AI rules (kill switch)', apiError(403, 'AI_KILL_SWITCH_ENGAGED'), 'refused', `The rest of this page is unaffected. ${ROW_SENTENCE}`],
     ['403 for a wrong role', apiError(403, 'FORBIDDEN'), 'failed', 'Only an operator or an analyst can ask for an explanation. Ask one of them.'],
     ['404', apiError(404, 'NOT_FOUND'), 'failed', 'This obligation could not be found. Refresh the list and try again.'],
     ['400', apiError(400, 'INVALID_VALUE'), 'failed', 'The request was not accepted. Refresh the list and try again.'],
@@ -77,9 +77,10 @@ describe('the endings and their sentences', () => {
   })
 
   test('every kind of ending has its own sentence', () => {
-    // 21 cases, 17 sentences: the same sentence is shared only by the cases that
-    // are the same ending (any other reason or none; the two AI refusals; the three unreadable replies).
-    assert.equal(new Set(cases.map(([, e]) => view(e).sentence)).size, 17)
+    // 21 cases, 18 sentences: the same sentence is shared only by the cases that
+    // are the same ending (any other reason or none; the three unreadable replies).
+    // The kill switch has its own sentence, apart from the other AI refusals.
+    assert.equal(new Set(cases.map(([, e]) => view(e).sentence)).size, 18)
   })
 
   test('only an ending that can succeed next time offers a retry', () => {
@@ -89,7 +90,8 @@ describe('the endings and their sentences', () => {
       assert.equal(retry(e), true)
     }
     for (const e of [reply(), { kind: 'reply', reply: { status: 'ABSTAINED' } }, review('AI_GATEWAY_NOT_CONFIGURED'), review('OTHER'),
-      apiError(403, 'AI_DATA_CLASS_REFUSED'), apiError(403, 'FORBIDDEN'), apiError(404), apiError(400), apiError(401), apiError(503)]) {
+      apiError(403, 'AI_DATA_CLASS_REFUSED'), apiError(403, 'AI_KILL_SWITCH_ENGAGED'), apiError(403, 'FORBIDDEN'),
+      apiError(404), apiError(400), apiError(401), apiError(503)]) {
       assert.equal(retry(e), false)
     }
   })
@@ -100,7 +102,8 @@ describe('what the screen may show', () => {
     reply(), { kind: 'reply', reply: { status: 'ABSTAINED', reason: MARKER } },
     review('AI_GATEWAY_UNAVAILABLE'), review('AI_GATEWAY_NOT_CONFIGURED'), review('AI_GATEWAY_REPLY_UNEVIDENCED'),
     review('AI_EXPLANATION_REPLY_UNUSABLE'), review('AI_PROPOSAL_X'), review(undefined),
-    apiError(403, 'AI_DATA_CLASS_REFUSED'), apiError(403, 'FORBIDDEN'), apiError(404, 'NOT_FOUND'), apiError(400, 'INVALID_VALUE'),
+    apiError(403, 'AI_DATA_CLASS_REFUSED'), apiError(403, 'AI_KILL_SWITCH_ENGAGED'), apiError(403, 'FORBIDDEN'),
+    apiError(404, 'NOT_FOUND'), apiError(400, 'INVALID_VALUE'),
     apiError(401, 'UNAUTHENTICATED'), apiError(503, 'UNAVAILABLE'), apiError(500, 'INTERNAL_ERROR'),
     transport({ cause: new Error('timed out after 10000ms') }), transport({}), transport({ status: 502 }),
     { kind: 'reply', reply: null }, { kind: 'failure', error: null }, { kind: 'failure', error: 'text' },
@@ -161,6 +164,68 @@ describe('what the screen may show', () => {
   test('a word such as "constructor" is not a known reason', () => {
     assert.equal(view(review('constructor')).sentence, `The AI did not give a usable explanation. ${ROW_SENTENCE}`)
     assert.equal(view(review('__proto__')).sentence, `The AI did not give a usable explanation. ${ROW_SENTENCE}`)
+  })
+})
+
+describe('the kill switch on the explain panel', () => {
+  const KILL_HEADLINE = 'AI suggestions are unavailable right now'
+  const kill = () => apiError(403, 'AI_KILL_SWITCH_ENGAGED')
+
+  test('a 403 with the kill-switch reason gives the plain "unavailable" view', () => {
+    const v = view(kill())
+    assert.equal(v.headline, KILL_HEADLINE)
+    assert.equal(v.sentence, `The rest of this page is unaffected. ${ROW_SENTENCE}`)
+    assert.equal(v.explanation, null)
+    assert.equal(v.sourceNote, null)
+  })
+
+  test('it offers no retry', () => {
+    const v = view(kill())
+    assert.equal(v.retry, false)
+    assert.ok(!/try again|retry|again in a moment|keep waiting/i.test(`${v.headline} ${v.sentence}`))
+  })
+
+  test('another AI refusal keeps its old wording', () => {
+    for (const reason of ['AI_DATA_CLASS_REFUSED', 'AI_RESIDENCY_REFUSED', 'AI_AUTHORITY_EXCEEDED', 'AI_SOMETHING_NEW']) {
+      const v = view(apiError(403, reason))
+      assert.equal(v.state, 'refused', reason)
+      assert.equal(v.headline, 'Not available yet', reason)
+      assert.equal(v.sentence, `An AI explanation is not available for this item yet. ${ROW_SENTENCE}`, reason)
+    }
+  })
+
+  test('a 403 with no code, or a code that is not an AI code, keeps its old wording', () => {
+    for (const ending of [transport({ status: 403 }), apiError(403, 'FORBIDDEN'), apiError(403, undefined),
+      { kind: 'failure', error: Object.assign(new Error('x'), { status: 403, reasonCode: 7 }) }]) {
+      const v = view(ending)
+      assert.equal(v.state, 'failed')
+      assert.equal(v.headline, 'You are not allowed to ask')
+    }
+  })
+
+  test('the kill-switch code on any other status is not read as the kill switch', () => {
+    for (const status of [400, 401, 404, 500, 503]) {
+      assert.notEqual(view(apiError(status, 'AI_KILL_SWITCH_ENGAGED')).headline, KILL_HEADLINE, String(status))
+    }
+  })
+
+  test('its sentence differs from every other ending, and no reason code is shown', () => {
+    const killView = view(kill())
+    const others = [
+      reply(), { kind: 'reply', reply: { status: 'ABSTAINED', citedIds: [] } },
+      review('AI_GATEWAY_UNAVAILABLE'), review('AI_GATEWAY_NOT_CONFIGURED'), review('AI_GATEWAY_REPLY_UNEVIDENCED'),
+      review('AI_EXPLANATION_REPLY_UNUSABLE'), review('SOMETHING_ELSE'), review(undefined),
+      apiError(403, 'AI_DATA_CLASS_REFUSED'), apiError(403, 'FORBIDDEN'), apiError(404, 'NOT_FOUND'), apiError(400, 'INVALID_VALUE'),
+      apiError(401, 'UNAUTHENTICATED'), apiError(503, 'UNAVAILABLE'), apiError(500, 'INTERNAL_ERROR'),
+      transport({ cause: new Error('timed out after 10000ms') }), transport({}), { kind: 'reply', reply: 'text' },
+    ]
+    for (const ending of others) {
+      assert.notEqual(view(ending).sentence, killView.sentence, JSON.stringify(ending).slice(0, 60))
+      assert.notEqual(view(ending).headline, killView.headline, JSON.stringify(ending).slice(0, 60))
+    }
+    assert.notEqual(viewOfExplanationWaiting(9000).sentence, killView.sentence)
+    const shown = `${killView.headline} ${killView.sentence} ${killView.elapsed}`
+    assert.ok(!/AI_[A-Z_]+/.test(shown) && !/KILL_SWITCH|ENGAGED/.test(shown), shown)
   })
 })
 

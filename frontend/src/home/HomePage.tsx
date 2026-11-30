@@ -337,7 +337,7 @@ const Assistant = ({ onNavigate }: { onNavigate: PageProps['onNavigate'] }) => {
         />
         <button type="submit" aria-label="Ask for a proposal" disabled={text.trim() === ''}><IconArrowRight /></button>
       </form>
-      <p className="zh-fine">Advisory only, never a tax determination. Catalog text only, never customer data.</p>
+      <p className="zh-fine">Advisory only, never a tax determination. Do not enter customer data.</p>
     </section>
   )
 }

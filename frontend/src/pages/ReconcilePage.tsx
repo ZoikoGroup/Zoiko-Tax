@@ -9,6 +9,7 @@ import { lines } from './evidence/time'
 import './evidence/pages.css'
 import { TabBar } from './determine/shared'
 import { RecentRuns } from './recent'
+import { resolverText } from './reconcile/resolverText'
 import { useRoutedTab } from './routedTab'
 import type { PageProps } from './types'
 
@@ -329,8 +330,7 @@ const ItemRows = ({ runId, item, operator, open, onToggle, onResolved }: {
             <dl className="ztax-kv">
               <dt>Resolution</dt>
               <dd>
-                <Status value="RESOLVED" /> {r.action.replaceAll('_', ' ')} · root cause {r.rootCause} · by{' '}
-                {r.actor === 'HUMAN' ? 'a person' : 'AI (A3)'}
+                <Status value="RESOLVED" /> {r.action.replaceAll('_', ' ')} · root cause {r.rootCause} · {resolverText(r.actor)}
                 {r.resolver === undefined ? null : <span className="mono muted"> {r.resolver}</span>} ·{' '}
                 {instant(r.resolvedAt)}
               </dd>

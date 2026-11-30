@@ -6,6 +6,7 @@ import '../../pages/obligations.css'
 import '../../pages/intelligence/intelligence.css'
 import { ztax } from '../../platform/client'
 import { Field, Id, Submit } from '../../ui/kit'
+import { AI_SUGGESTION_LABEL } from './aiLabel'
 import { CODE_MAX, NOTE_MAX, REASON_MAX, buildDecisionRequest } from './decisionRequest'
 import { EvidenceIdValue } from './EvidenceIdValue'
 import { evidenceIdText } from './evidenceId'
@@ -230,8 +231,7 @@ export const ProposalCard = ({ proposal, onAccept, elapsed }: { proposal: Propos
         )}
 
         <p className="ztax-intel-disclosure">
-          AI-generated suggestion. General information, not tax advice or an authoritative determination.
-          Deterministic processing decides. It can be wrong. A qualified person must review it before anything relies on it.
+          {AI_SUGGESTION_LABEL} Deterministic processing decides.
         </p>
       </div>
 

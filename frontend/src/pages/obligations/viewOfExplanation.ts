@@ -47,6 +47,10 @@ const SHAPE = /^[A-Za-z0-9-]{1,64}$/
 
 const ROW = 'A person should read the row.'
 
+// The kill switch is engaged: a refusal with this reason code (backend
+// ReasonKillSwitchEngaged). It is read here to choose the words and never shown.
+const KILL_SWITCH_REASON = 'AI_KILL_SWITCH_ENGAGED'
+
 const SENTENCES = {
   answered: 'Read it against the row. The figures come from the register, not from the AI.',
   abstained: `The AI set this aside. ${ROW}`,
@@ -56,6 +60,7 @@ const SENTENCES = {
   unusable: `The AI answered, but the answer could not be used. ${ROW}`,
   generic: `The AI did not give a usable explanation. ${ROW}`,
   refused: `An AI explanation is not available for this item yet. ${ROW}`,
+  killed: `The rest of this page is unaffected. ${ROW}`,
   forbidden: 'Only an operator or an analyst can ask for an explanation. Ask one of them.',
   notFound: 'This obligation could not be found. Refresh the list and try again.',
   badRequest: 'The request was not accepted. Refresh the list and try again.',
@@ -189,6 +194,10 @@ function viewOfFailure(error: unknown, elapsedMs: number): ExplanationView {
   // A refusal by the AI rules (data class, kill switch, region, authority) is
   // not a fault and not a wrong role: the AI is not allowed to explain this yet.
   if (status === 403) {
+    // The kill switch is a switch a person turned off, so no retry is offered.
+    if (reason === KILL_SWITCH_REASON) {
+      return ending('refused', 'AI suggestions are unavailable right now', SENTENCES.killed, elapsedMs)
+    }
     return reason !== null && reason.startsWith('AI_')
       ? ending('refused', 'Not available yet', SENTENCES.refused, elapsedMs)
       : ending('failed', 'You are not allowed to ask', SENTENCES.forbidden, elapsedMs)

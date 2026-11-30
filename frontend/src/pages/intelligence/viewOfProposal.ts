@@ -124,6 +124,19 @@ const NOT_APPROVED_REASON = 'AI_PROPOSAL_CODE_NOT_APPROVED'
 const NO_CODE_REASON = 'AI_GATEWAY_REPLY_UNEVIDENCED'
 const NOT_A_CODE_REASON = 'AI_PROPOSAL_NOT_AN_ONTOLOGY_NODE'
 
+// The kill switch is engaged: a refusal with this reason code (backend
+// ReasonKillSwitchEngaged). It is read here to choose the words and never shown.
+const KILL_SWITCH_REASON = 'AI_KILL_SWITCH_ENGAGED'
+
+/** The reason code of a failed call, when the SDK error carries one. */
+function reasonOf(error: unknown): string | null {
+  if (typeof error === 'object' && error !== null && 'reasonCode' in error) {
+    const reason = error.reasonCode
+    return typeof reason === 'string' ? reason : null
+  }
+  return null
+}
+
 function statusOf(error: unknown): number | null {
   if (typeof error === 'object' && error !== null && 'status' in error) {
     const status = error.status
@@ -136,6 +149,16 @@ const unavailable = (elapsedMs: number): ProposalView => ({
   state: 'unavailable',
   headline: 'The AI could not be reached',
   sentence: `Try again in a moment. If it keeps happening, classify the item by hand. ${UNAFFECTED} Nothing was changed.`,
+  elapsed: tookText(elapsedMs),
+  code: null,
+})
+
+// The kill switch is a switch a person turned off, not an outage: no retry is
+// offered, because asking again cannot help until it is turned back on.
+const killSwitch = (elapsedMs: number): ProposalView => ({
+  state: 'unavailable',
+  headline: 'AI suggestions are unavailable right now',
+  sentence: 'The rest of this page is unaffected. Classify the item by hand. Nothing was changed.',
   elapsed: tookText(elapsedMs),
   code: null,
 })
@@ -169,6 +192,7 @@ export function viewOfProposal(ending: Ending, elapsedMs: number): ProposalView 
     // timeout or no answer at all, means the AI could not be reached.
     const status = statusOf(ending.error)
     if (status === 403) {
+      if (reasonOf(ending.error) === KILL_SWITCH_REASON) return killSwitch(elapsedMs)
       return review(
         elapsedMs,
         'The AI was not allowed to answer this request. Classify the item by hand, or ask a reviewer. Nothing was changed.',
