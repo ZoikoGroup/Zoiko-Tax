@@ -39,6 +39,7 @@ import grpc
 
 from .evidence_sink import EvidenceSink, LoggingEvidenceSink
 from .fake_runtime import BASE_STACK_CANNED, FakeRuntime
+from .gateway_metrics import GatewayMetrics
 from .governance import (
     UNREGISTERED_USE_CASE,
     GovernanceRefusedError,
@@ -224,6 +225,7 @@ class Gateway:
         check_event_sink: CheckEventSink | None = None,
         runtime_timeout_seconds: float | None = None,
         token_pricing: TokenPricing | None = None,
+        metrics: GatewayMetrics | None = None,
     ) -> None:
         if not region or not ai_train_version:
             raise ValueError("gateway: a Gateway names its region and its AI train version")
@@ -255,6 +257,45 @@ class Gateway:
         self._kill_digest: str | None = None
         self._kill_by_file: set[str] = set()
         self._global_kill_by_file = False
+        self._metrics: GatewayMetrics = (
+            metrics
+            if metrics is not None
+            else GatewayMetrics(
+                registered_use_cases=registry.ids(),
+                ai_train=ai_train_version,
+                runtime_kind=_runtime_kind_name(runtime),
+                pricing_configured=token_pricing is not None,
+                slots_in_use_fn=self._slots_in_use,
+                killed_fn=lambda: self._registry.global_kill_engaged,
+            )
+        )
+
+    @property
+    def metrics(self) -> GatewayMetrics:
+        """In-memory metrics aggregator for this Gateway."""
+        return self._metrics
+
+    def _slots_in_use(self) -> int:
+        available = int(getattr(self._runtime_slots, "_value", RUNTIME_MAX_IN_FLIGHT))
+        return max(0, RUNTIME_MAX_IN_FLIGHT - available)
+
+    def _observe_record(self, record: InvocationEvidenceRecord) -> None:
+        try:
+            self._metrics.observe_record(record)
+        except Exception:
+            log.warning("gateway: metrics observer failed")
+
+    def _observe_check_block(self, reason: CheckReason) -> None:
+        try:
+            self._metrics.observe_check_block(reason)
+        except Exception:
+            log.warning("gateway: metrics observer failed")
+
+    def _observe_runtime_error(self, kind: str) -> None:
+        try:
+            self._metrics.observe_runtime_error(kind)
+        except Exception:
+            log.warning("gateway: metrics observer failed")
 
     def record_answer_check(
         self,
@@ -405,6 +446,7 @@ class Gateway:
                 refusal_code=REASON_UNAVAILABLE,
                 invocation_id=invocation_id,
             )
+            self._observe_check_block(_inp_exc.reason)
             if ledger.value is not None:
                 try:
                     from datetime import UTC, datetime
@@ -468,6 +510,10 @@ class Gateway:
             )
             # S4-B/D: if the refusal came from a reply check, write a targeted
             # check event (best-effort, never raising).
+            if isinstance(exc, ReplyCheckError):
+                self._observe_check_block(exc.reason)
+            else:
+                self._observe_runtime_error("unavailable")
             if isinstance(exc, ReplyCheckError) and ledger.value is not None:
                 try:
                     from datetime import UTC, datetime
@@ -496,10 +542,12 @@ class Gateway:
             # way nobody named. Handled after the try statement.
             unexpected = failure.original
         if not_configured or no_route:
+            self._observe_runtime_error("unrouted" if no_route else "not_configured")
             self._refuse_not_configured(
                 provenance, call, ledger, invocation_id, no_route=no_route
             )
         if unexpected is not None:
+            self._observe_runtime_error("unexpected")
             # One BLOCK record, the same shape as the runtime-unavailable one (verdict
             # AI_GATEWAY_UNAVAILABLE) with a fixed detail and no exception text. If the
             # sink fails here the failure is logged and the error below is unchanged.
@@ -883,6 +931,7 @@ class Gateway:
         failed = False
         try:
             self._evidence_sink.write(record)
+            self._observe_record(record)
         except Exception as exc:
             # Class name only: the exception text and traceback can carry
             # provider or store text, which must not reach the logs.
@@ -912,6 +961,7 @@ class Gateway:
         """
         try:
             self._evidence_sink.write(record)
+            self._observe_record(record)
         except Exception as exc:
             log.error(
                 "gateway: evidence sink write failed",
@@ -1131,6 +1181,19 @@ def load_config(path: Path) -> tuple[UseCaseRegistry, RoutingTable]:
     return registry, RoutingTable(routes)
 
 
+def _runtime_kind_name(runtime: ModelRuntime) -> str:
+    if isinstance(runtime, UnconfiguredRuntime):
+        return "unconfigured"
+    if isinstance(runtime, FakeRuntime):
+        return "fake"
+    cls_name = type(runtime).__name__
+    if cls_name == "HostedRuntime":
+        return "hosted"
+    if cls_name == "LocalRuntime":
+        return "local"
+    return cls_name
+
+
 def _env(name: str, default: str = "") -> str:
     return os.environ.get(name, default).strip()
 
@@ -1309,11 +1372,27 @@ def main() -> int:
     insecure = (
         _env("ZTAX_GATEWAY_INSECURE_LOCAL") == "true" and _env("ZTAX_ENVIRONMENT") == "development"
     )
+    from .health_server import HealthServerConfigError, ReadinessProbe, start_health_server_from_env
+
+    readiness = ReadinessProbe(
+        runtime=gateway._runtime,
+        registry=gateway._registry,
+        evidence_sink=gateway._evidence_sink,
+    )
+    try:
+        health_server = start_health_server_from_env(gateway.metrics, readiness)
+    except HealthServerConfigError as exc:
+        print(f"gateway: {exc}", file=sys.stderr)
+        return 2
     server, _ = serve(gateway, address, tls, insecure_local=insecure)
     log.info(
         "gateway: serving", extra={"address": address, "region": region, "mtls": tls is not None}
     )
-    server.wait_for_termination()
+    try:
+        server.wait_for_termination()
+    finally:
+        if health_server is not None:
+            health_server.stop()
     return 0
 
 

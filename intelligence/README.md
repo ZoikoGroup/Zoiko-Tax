@@ -202,6 +202,16 @@ The base stack uses a fake runtime; no live model is connected on that path. (Th
 
 Pass `--skip-go` to skip the Go rows (C8, C9), `--dry-run` to see every row without executing anything, or `--json` for machine-readable output.
 
+## Health and metrics (optional)
+
+Off by default: set `ZTAX_GATEWAY_HEALTH_ADDRESS` (`host:port`) to start a GET-only standard-library HTTP server on a daemon thread. Non-loopback hosts require `ZTAX_GATEWAY_HEALTH_ALLOW_NON_LOOPBACK=true` (otherwise start-up exits with code `2`).
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /healthz` | Returns `200 ok` while the process is serving. |
+| `GET /readyz` | Returns `200 {"status":"ready"}` when configured, registry-loaded, and evidence folder is writable; otherwise `503 {"status":"not_ready","reason":"..."}` (`runtime_not_configured`, `evidence_not_writable`, or `shutting_down`). |
+| `GET /metrics` | Returns Prometheus text exposition format (`ztax_gateway_*` counters, latency histogram, gauges, and info metric) with `Cache-Control: no-store`. |
+
 ## The rule that holds regardless
 
 Nothing in `backend/` imports across into this directory, and nothing here imports anything fiscal. The first is guaranteed by Go and Python being different languages; the second is a CI gate in `.github/workflows/intelligence.yml`, because the violation would arrive as a new import rather than as a new signature.
