@@ -13,6 +13,14 @@
 #   - a publication_hash that does not match the file at source_path
 #   - an EFFECTIVE document with no version, hash or effective date, unless an
 #     open, in-date gap entry at the foot of this file says why
+#   - an ADR cited anywhere in the repository that is not in `adrs:` below, or
+#     an ADR marked other than UNVERIFIED without its signed copy and approvers
+#   - an instrument whose registered hash does not match its copy
+#   - a duplicate key anywhere in the file (it would otherwise load silently)
+#
+# The `adrs:` and `instruments:` sections and the MISSING_SOURCE gap kind were
+# added for the reconciliation directive ZTAX-CTO-RECON-001; the package it
+# requires is docs/reconciliation/.
 #
 # Statuses are GOV-001 §4.4's lifecycle and nothing else. They record what has
 # actually happened to a document. Nothing here is marked BASELINED-FOR-BUILD,
@@ -26,6 +34,10 @@
 # a new version is a new registration.
 
 documents:
+
+# The thirteen review dates of 2026-11-29 lapsed on 2026-11-30 with no review
+# held. Re-dated that day to 2026-12-11, the reconciliation resubmission date,
+# and escalated rather than silently extended: ZTAX-EXC-2026-0021.
 
   - document_id: ZTAX-STR-003
     title: "Global Strategic Blueprint"
@@ -94,7 +106,7 @@ documents:
     dependencies: []
     source_path: "complete-info-docs/ZoikoTax_Documentation_Estate_Governance.docx"
     publication_hash: "sha256:bba0f5c8379fa0bbfa1400a389e67422303d2944d1aed155ab4f7c0a003b8d0f"
-    review_due: "2026-11-29"
+    review_due: "2026-12-11"
     applicable_release: null
     retention_policy: PERMANENT
     notes: "Source status reads \"For approval\". Registered as DRAFT until the named approvers approve this exact version."
@@ -112,7 +124,7 @@ documents:
     dependencies: ["ZTAX-STR-003", "ZTAX-ARCH-001", "ZTAX-GOV-001"]
     source_path: "complete-info-docs/ZTAX-PRD-000_ZoikoTax_Global_Product_Charter_and_Scope_Boundary.docx"
     publication_hash: "sha256:b34ee97da4ccb7f3ac58eb4a579746d2a08bae7a848d31fa1ae63236b46a1a57"
-    review_due: "2026-11-29"
+    review_due: "2026-12-11"
     applicable_release: null
     retention_policy: PERMANENT
     notes: "Source status reads \"For approval\". Registered as DRAFT until the named approvers approve this exact version."
@@ -130,7 +142,7 @@ documents:
     dependencies: ["ZTAX-PRD-000", "ZTAX-ARCH-001", "ZTAX-PRIV-001"]
     source_path: "complete-info-docs/ZTAX-DOM-001_ZoikoTax_Canonical_Domain_Model_Data_Model_and_Lifecycles.docx"
     publication_hash: "sha256:4404510dbbfadabddce3b70bdcf0a77bf95159762ea80c9362b756a81574bc57"
-    review_due: "2026-11-29"
+    review_due: "2026-12-11"
     applicable_release: null
     retention_policy: PERMANENT
     notes: "Source status reads \"For approval / BASELINED-FOR-BUILD candidate\". Registered as DRAFT until the named approvers approve this exact version."
@@ -148,7 +160,7 @@ documents:
     dependencies: ["ZTAX-STR-003", "ZTAX-GOV-001", "ZTAX-SRC-001"]
     source_path: "complete-info-docs/ZTAX-CONT-001_ZoikoTax_Global_Tax_Regulatory_Content_Country_Pack.docx"
     publication_hash: "sha256:3ce7f1c43c98fc8f865be10494dbebc5a0ab7e8364019227deb73e59b2ef9307"
-    review_due: "2026-11-29"
+    review_due: "2026-12-11"
     applicable_release: null
     retention_policy: PERMANENT
     notes: "Source status reads \"For approval\". Registered as DRAFT until the named approvers approve this exact version."
@@ -166,7 +178,7 @@ documents:
     dependencies: ["ZTAX-DOM-001", "ZTAX-PRIV-001", "ZTAX-LEG-001"]
     source_path: "complete-info-docs/ZTAX-EVID-001_ZoikoTax_Evidence_Ledger_Replay_Retention_Legal_Hold.docx"
     publication_hash: "sha256:aaf98fd0c990cf08cfa54df182a03bde2eeee529163be385a51118fc8b60dd66"
-    review_due: "2026-11-29"
+    review_due: "2026-12-11"
     applicable_release: null
     retention_policy: PERMANENT
     notes: "Source status reads \"For approval / build baseline\". Registered as DRAFT until the named approvers approve this exact version."
@@ -184,7 +196,7 @@ documents:
     dependencies: []
     source_path: "complete-info-docs/ZTAX-LEG-001_ZoikoTax_Legal_Liability_Regulatory_Posture.docx"
     publication_hash: "sha256:07be8d983d4ef86003a812bfe41a52e843d563d9e38d664e71797d30012ba7a4"
-    review_due: "2026-11-29"
+    review_due: "2026-12-11"
     applicable_release: null
     retention_policy: PERMANENT
     notes: "Source status reads \"For approval\". Registered as DRAFT until the named approvers approve this exact version."
@@ -202,7 +214,7 @@ documents:
     dependencies: ["ZTAX-LEG-001", "ZTAX-CONT-001"]
     source_path: "complete-info-docs/ZTAX-SRC-001_ZoikoTax_Content_Sourcing_Licensing_Redistribution.docx"
     publication_hash: "sha256:f769ccd220519d95e60c0099e4aebf09a33723d7c85e667c394276a7b334fae9"
-    review_due: "2026-11-29"
+    review_due: "2026-12-11"
     applicable_release: null
     retention_policy: PERMANENT
     notes: "Source status reads \"For approval\". Registered as DRAFT until the named approvers approve this exact version."
@@ -220,7 +232,7 @@ documents:
     dependencies: []
     source_path: "complete-info-docs/ZTAX-SEC-001_ZoikoTax_Security_IAM_Tenant_Isolation_Residency.docx"
     publication_hash: "sha256:05599a649ed373f30f0245ac4f0650445995391e84dd76d87d4461d2c3230f1e"
-    review_due: "2026-11-29"
+    review_due: "2026-12-11"
     applicable_release: null
     retention_policy: PERMANENT
     notes: "Source status reads \"For approval\". Registered as DRAFT until the named approvers approve this exact version."
@@ -238,7 +250,7 @@ documents:
     dependencies: []
     source_path: "complete-info-docs/ZTAX-PRIV-001_ZoikoTax_Privacy_Engineering_Situs_Evidence_Handling.docx"
     publication_hash: "sha256:33014b47dba299a1952865e34dc39bdb0a784d4cace4e411e76e6f45fc2b95eb"
-    review_due: "2026-11-29"
+    review_due: "2026-12-11"
     applicable_release: null
     retention_policy: PERMANENT
     notes: "Source status reads \"For approval\". Registered as DRAFT until the named approvers approve this exact version."
@@ -256,7 +268,7 @@ documents:
     dependencies: ["ZTAX-STR-003", "ZTAX-LEG-001", "ZTAX-SEC-001", "ZTAX-PRIV-001"]
     source_path: "complete-info-docs/ZTAX-AIGOV-001_ZoikoTax_AI_Governance_Model_Risk_Authority_Boundary.docx"
     publication_hash: "sha256:fffd6d6bd99847d73fcef91cf24505be1b4fc35b726716d82f19375582d2acd5"
-    review_due: "2026-11-29"
+    review_due: "2026-12-11"
     applicable_release: null
     retention_policy: PERMANENT
     notes: "Source status reads \"For approval\". Registered as DRAFT until the named approvers approve this exact version."
@@ -274,7 +286,7 @@ documents:
     dependencies: []
     source_path: "complete-info-docs/ZTAX-CLS-001_ZoikoTax_Telecom_Product_Ontology_Dual_Classification.docx"
     publication_hash: "sha256:313a2b943358d524398e905883158e793d53681be13ed37db0d2d0d5d6f6f712"
-    review_due: "2026-11-29"
+    review_due: "2026-12-11"
     applicable_release: null
     retention_policy: 10Y_AFTER_SUPERSESSION
     notes: "Source status reads \"For approval\". Registered as DRAFT until the named approvers approve this exact version."
@@ -328,7 +340,7 @@ documents:
     dependencies: ["ZTAX-DOM-001", "ZTAX-CONT-001", "ZTAX-CLS-001", "ZTAX-JUR-001", "ZTAX-LEG-001"]
     source_path: "complete-info-docs/ZTAX-OBL-001_ZoikoTax_Responsibility_Obligation_Engine.docx"
     publication_hash: "sha256:04179fd3305c4966c9cc4dec0584d8b284562045d8f048219d847853b8105bef"
-    review_due: "2026-11-29"
+    review_due: "2026-12-11"
     applicable_release: null
     retention_policy: 10Y_AFTER_SUPERSESSION
     notes: "Source status reads \"For approval\". Registered as DRAFT until the named approvers approve this exact version."
@@ -346,7 +358,7 @@ documents:
     dependencies: ["ZTAX-DOM-001", "ZTAX-DET-001", "ZTAX-OBL-001", "ZTAX-EVID-001"]
     source_path: "complete-info-docs/ZTAX-FIN-001_ZoikoTax_Fiscal_Document_Lifecycle_Tax_Control_Subledger_Reconciliation.docx"
     publication_hash: "sha256:9cf4eec36d9635dcc458167bc284cc720639c5f9414229b0a593a2b8bef4392e"
-    review_due: "2026-11-29"
+    review_due: "2026-12-11"
     applicable_release: null
     retention_policy: 10Y_AFTER_SUPERSESSION
     notes: "Source status reads \"For approval\". Registered as DRAFT until the named approvers approve this exact version."
@@ -571,14 +583,303 @@ gaps:
 
   # Both gaps re-dated from 2026-10-09 to 2026-10-23 on 2026-10-12; still open until the owners register the real facts.
   # Both gaps re-dated from 2026-10-23 to 2026-11-10 on 2026-10-27; still open until the owners register the real facts.
+  # Both gaps lapsed on 2026-11-10 unnoticed, because the register gate stopped
+  # running in CI on 2026-11-04 (ZTAX-EXC-2026-0001). Re-dated on 2026-11-27 to
+  # the proposed reconciliation resubmission date, and escalated rather than
+  # silently extended: ZTAX-EXC-2026-0002 records them as a CTO decision.
   - document_id: ZTAX-STR-003
     kind: VERIFY
-    issue: "Existing baseline not held in this repository. Version, approvers, publication hash and effective date are not yet registered."
+    issue: "Existing baseline not held in this repository. Version, approvers, publication hash and effective date are not yet registered. Escalated under ZTAX-CTO-RECON-001 (ZTAX-EXC-2026-0002)."
     owner: "Executive Strategy"
-    due: "2026-11-10"
+    due: "2026-12-11"
 
   - document_id: ZTAX-ARCH-001
     kind: VERIFY
-    issue: "Existing baseline not held in this repository. DOM-001 declares a hard dependency on it; the v2.0 approvers, publication hash and effective date are not yet registered."
+    issue: "Existing baseline not held in this repository. DOM-001 declares a hard dependency on it; the v2.0 approvers, publication hash and effective date are not yet registered, and the stack it prescribes is disputed (ZTAX-EXC-2026-0003). Escalated under ZTAX-CTO-RECON-001 (ZTAX-EXC-2026-0002)."
     owner: "CTO / Chief Architect"
-    due: "2026-11-10"
+    due: "2026-12-11"
+
+  # ZTAX-CTO-RECON-001 §01: a governing source missing from the repository is
+  # retrieved from its owner or escalated — never rewritten here.
+  - document_id: ZTAX-ENG-RESET-001
+    kind: MISSING_SOURCE
+    issue: "Cited by ZTAX-CTO-REQ-REVIEW-001 and docs/engineering-reset-status.md as the source of the stack guidance and first-slice acceptance script; no copy is held in this repository."
+    owner: "Lead Engineer"
+    due: "2026-12-11"
+
+  - document_id: ZTAX-ENG-020
+    kind: MISSING_SOURCE
+    issue: "Document 20 (release control, G0-G4) is cited by ZTAX-CTO-REQ-REVIEW-001 §09; no copy is held in this repository, and Engineering Documents 01-19 are not identified at all."
+    owner: "Lead Engineer"
+    due: "2026-12-11"
+
+  - document_id: ZTAX-MASTER-SPEC
+    kind: MISSING_SOURCE
+    issue: "611 requirements (QA, COMP, REM, SHD, MIG) cite requirement registers \"in the Master Specification\", which is not held in this repository; their text cannot be crosswalked to source (ZTAX-EXC-2026-0005)."
+    owner: "CTO / Chief Architect"
+    due: "2026-12-11"
+
+  - document_id: ADR-0001
+    kind: MISSING_SOURCE
+    issue: "The ADR set (ADR-0001 to ADR-0020) is held in the estate workspace outside this repository (README.md). None of the twenty signed copies, their approvals or supersession history is registered here; every ADR is UNVERIFIED. This gap stands for the set (ZTAX-EXC-2026-0004)."
+    owner: "CTO / Chief Architect"
+    due: "2026-12-11"
+
+# ---------------------------------------------------------------------------
+# ADR register — ZTAX-CTO-RECON-001 §02 B, C.
+#
+# Every ADR this repository cites (CI rejects a citation of an unregistered
+# one). The set lives in the estate workspace outside this repository, so each
+# is UNVERIFIED: cited, not held, content unconfirmed. cited_subject is what
+# the repository's own citations use it for — not its title, which nobody
+# here can state until the signed copy is retrieved. A status other than
+# UNVERIFIED needs the signed copy registered by path and hash, and its
+# approvers named.
+# ---------------------------------------------------------------------------
+adrs:
+
+  - adr_id: ADR-0001
+    status: UNVERIFIED
+    cited_subject: "Fiscal numeric representation: no float64 reachable from a fiscal value, NUMERIC bound to apd, apd vendored"
+    owner: "CTO / Chief Architect"
+    approvers: []
+    source_path: null
+    publication_hash: null
+    superseded_by: null
+
+  - adr_id: ADR-0002
+    status: UNVERIFIED
+    cited_subject: "Decimal runtime: arithmetic context, rounding policies decoded from content, largest-remainder allocation"
+    owner: "CTO / Chief Architect"
+    approvers: []
+    source_path: null
+    publication_hash: null
+    superseded_by: null
+
+  - adr_id: ADR-0003
+    status: UNVERIFIED
+    cited_subject: "Append-only storage, supersession and as-of reads"
+    owner: "CTO / Chief Architect"
+    approvers: []
+    source_path: null
+    publication_hash: null
+    superseded_by: null
+
+  - adr_id: ADR-0004
+    status: UNVERIFIED
+    cited_subject: "Accumulators and threshold contributions"
+    owner: "CTO / Chief Architect"
+    approvers: []
+    source_path: null
+    publication_hash: null
+    superseded_by: null
+
+  - adr_id: ADR-0005
+    status: UNVERIFIED
+    cited_subject: "Rule execution model: typed IR, bundle load and the deterministic evaluator"
+    owner: "CTO / Chief Architect"
+    approvers: []
+    source_path: null
+    publication_hash: null
+    superseded_by: null
+
+  - adr_id: ADR-0006
+    status: UNVERIFIED
+    cited_subject: "Governed model gateway and circuit breakers"
+    owner: "CTO / Chief Architect"
+    approvers: []
+    source_path: null
+    publication_hash: null
+    superseded_by: null
+
+  - adr_id: ADR-0007
+    status: UNVERIFIED
+    cited_subject: "Pure domain packages and layering"
+    owner: "CTO / Chief Architect"
+    approvers: []
+    source_path: null
+    publication_hash: null
+    superseded_by: null
+
+  - adr_id: ADR-0008
+    status: UNVERIFIED
+    cited_subject: "Persistence: pgx, the NUMERIC codec, the cell schema and migrations"
+    owner: "CTO / Chief Architect"
+    approvers: []
+    source_path: null
+    publication_hash: null
+    superseded_by: null
+
+  - adr_id: ADR-0009
+    status: UNVERIFIED
+    cited_subject: "Regional cell topology and the authority adapter boundary"
+    owner: "CTO / Chief Architect"
+    approvers: []
+    source_path: null
+    publication_hash: null
+    superseded_by: null
+
+  - adr_id: ADR-0010
+    status: UNVERIFIED
+    cited_subject: "API contract and generated wire types"
+    owner: "CTO / Chief Architect"
+    approvers: []
+    source_path: null
+    publication_hash: null
+    superseded_by: null
+
+  - adr_id: ADR-0011
+    status: UNVERIFIED
+    cited_subject: "Canonicalization, digests and sealing"
+    owner: "CTO / Chief Architect"
+    approvers: []
+    source_path: null
+    publication_hash: null
+    superseded_by: null
+
+  - adr_id: ADR-0012
+    status: UNVERIFIED
+    cited_subject: "Identifiers"
+    owner: "CTO / Chief Architect"
+    approvers: []
+    source_path: null
+    publication_hash: null
+    superseded_by: null
+
+  - adr_id: ADR-0013
+    status: UNVERIFIED
+    cited_subject: "Idempotency"
+    owner: "CTO / Chief Architect"
+    approvers: []
+    source_path: null
+    publication_hash: null
+    superseded_by: null
+
+  - adr_id: ADR-0014
+    status: UNVERIFIED
+    cited_subject: "Transactional outbox and event transport"
+    owner: "CTO / Chief Architect"
+    approvers: []
+    source_path: null
+    publication_hash: null
+    superseded_by: null
+
+  - adr_id: ADR-0015
+    status: UNVERIFIED
+    cited_subject: "Privacy classification and redaction"
+    owner: "CTO / Chief Architect"
+    approvers: []
+    source_path: null
+    publication_hash: null
+    superseded_by: null
+
+  - adr_id: ADR-0016
+    status: UNVERIFIED
+    cited_subject: "Error taxonomy"
+    owner: "CTO / Chief Architect"
+    approvers: []
+    source_path: null
+    publication_hash: null
+    superseded_by: null
+
+  - adr_id: ADR-0017
+    status: UNVERIFIED
+    cited_subject: "Secrets and key management"
+    owner: "CTO / Chief Architect"
+    approvers: []
+    source_path: null
+    publication_hash: null
+    superseded_by: null
+
+  - adr_id: ADR-0018
+    status: UNVERIFIED
+    cited_subject: "Verification tiers and golden vectors"
+    owner: "CTO / Chief Architect"
+    approvers: []
+    source_path: null
+    publication_hash: null
+    superseded_by: null
+
+  - adr_id: ADR-0019
+    status: UNVERIFIED
+    cited_subject: "Front end: no browser-side fiscal computation"
+    owner: "CTO / Chief Architect"
+    approvers: []
+    source_path: null
+    publication_hash: null
+    superseded_by: null
+
+  - adr_id: ADR-0020
+    status: UNVERIFIED
+    cited_subject: "Tenancy and authentication"
+    owner: "CTO / Chief Architect"
+    approvers: []
+    source_path: null
+    publication_hash: null
+    superseded_by: null
+
+# ---------------------------------------------------------------------------
+# Governance instruments — ZTAX-CTO-RECON-001 §02 A, B.
+#
+# Reviews, directives, playbooks and release controls that govern this work
+# but are not GOV-001 primary documents (or whose classification under GOV-001
+# is unconfirmed). Registered so that a citation of one resolves, and so that
+# a copy held here is pinned by hash. stated_status is the instrument's own
+# words about itself; none of these is approved by being listed here.
+# ---------------------------------------------------------------------------
+instruments:
+
+  - instrument_id: ZTAX-CTO-REQ-REVIEW-001
+    title: "Engineering Requirements Review & Approval Decision"
+    kind: REVIEW
+    version: "1.0"
+    issued: "2026-11-25"
+    stated_status: "Conditional approval of direction; hold unconditional code approval. Recommendation for Founder/CTO ratification (proposed ID)."
+    owner: "CTO"
+    source_path: "complete-info-docs/Zoiko_Tax_CTO_Requirements_Review.docx"
+    publication_hash: "sha256:8f978df4a21feb37d423d5b7bb00feb6be4aa2903779edc11700513996d9257e"
+    notes: "Reviewed docs/requirements.yaml at SHA-256 7344ef8a82e805c7fdfd1fda895c8aea7d63f1ceface30f4de65fc638037ef29, which is byte-identical to that file at commit 5c2cecb."
+
+  - instrument_id: ZTAX-CTO-RECON-001
+    title: "Repository & Specification Reconciliation Directive"
+    kind: DIRECTIVE
+    version: "1.0"
+    issued: "2026-11-25"
+    stated_status: "For Founder/CTO authorization and issue. Supplements, does not supersede, ZTAX-CTO-REQ-REVIEW-001."
+    owner: "CTO"
+    source_path: "complete-info-docs/Zoiko_Tax_Repository_Specification_Reconciliation_Directive.docx"
+    publication_hash: "sha256:f9be4ffd8e79a842b5f30915d67e474c5496ff8382d660d176e06b2462881b00"
+    notes: "The reconciliation package it requires is docs/reconciliation/."
+
+  - instrument_id: ZTAX-ENG-RESET-001
+    title: "Engineering Reset & Delivery Playbook"
+    kind: PLAYBOOK
+    version: "1.0"
+    issued: "2026-10-15"
+    stated_status: "Unknown: no copy held in this repository."
+    owner: "Lead Engineer"
+    source_path: null
+    publication_hash: null
+    notes: "Identified from ZTAX-CTO-REQ-REVIEW-001 [I2] and docs/engineering-reset-status.md. Open MISSING_SOURCE gap."
+
+  - instrument_id: ZTAX-ENG-020
+    title: "Market Activation, Production Readiness & Release Evidence (Document 20)"
+    kind: RELEASE_CONTROL
+    version: "1.0"
+    issued: "2026-10-30"
+    stated_status: "Review candidate, not activation certificate (per ZTAX-CTO-REQ-REVIEW-001 [I3])."
+    owner: "Lead Engineer"
+    source_path: null
+    publication_hash: null
+    notes: "One of Engineering Documents 01-20; its GOV-001 classification is unconfirmed, so it is registered here rather than as a primary document. Open MISSING_SOURCE gap."
+
+  - instrument_id: ZTAX-MASTER-SPEC
+    title: "Master Specification (source of the QA, COMP, REM, SHD and MIG requirement registers)"
+    kind: SPECIFICATION_SET
+    version: null
+    issued: null
+    stated_status: "Unknown: no copy held in this repository."
+    owner: "CTO / Chief Architect"
+    source_path: null
+    publication_hash: null
+    notes: "Register key assigned here so that the citation resolves; the document's own identifier is unknown. Open MISSING_SOURCE gap."

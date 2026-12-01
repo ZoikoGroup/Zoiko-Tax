@@ -93,6 +93,14 @@ const (
 // Filable reports whether an outcome may be used for a filing.
 func (o Outcome) Filable() bool { return o == OutcomeAuthoritative }
 
+// Refused reports whether an outcome is a refusal: a recorded decision that
+// computed nothing a fiscal record may rest on. A refusal is evidence, never a
+// fiscal effect — it contributes to no accumulator, assesses no obligation and
+// posts no journal, whatever slots the evaluation emitted before it refused
+// (ZTAX-DET-REQ-0036; ZTAX-CTO-REQ-REVIEW-001 §05). Fail-closed: anything
+// other than a computed outcome is a refusal.
+func (o Outcome) Refused() bool { return o != OutcomeAuthoritative && o != OutcomeAdvisory }
+
 // Valid reports whether o is one of the recorded outcomes.
 func (o Outcome) Valid() bool {
 	switch o {

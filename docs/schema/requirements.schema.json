@@ -54,8 +54,18 @@
         },
         "verification_ref": { "oneOf": [{ "$ref": "#/$defs/nonEmpty" }, { "type": "null" }] },
         "status": { "enum": ["PROPOSED", "BASELINED", "EFFECTIVE", "RETIRED"] },
-        "effective_from": { "oneOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
-        "effective_to": { "oneOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] }
+        "effective_from": {
+          "description": "Null while PROPOSED or BASELINED: a requirement is not in force before its document is. Required once EFFECTIVE.",
+          "oneOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }]
+        },
+        "effective_to": {
+          "description": "Null with a non-null effective_from is open-ended: in force until a later version supersedes it. Null with a null effective_from is not yet effective.",
+          "oneOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }]
+        },
+        "source_section": {
+          "description": "Section of the governing document that states the requirement. Optional while PROPOSED; required before BASELINED (ZTAX-CTO-REQ-REVIEW-001 §05).",
+          "oneOf": [{ "$ref": "#/$defs/nonEmpty" }, { "type": "null" }]
+        }
       }
     }
   }

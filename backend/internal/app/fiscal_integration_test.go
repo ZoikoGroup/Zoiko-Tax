@@ -42,7 +42,13 @@ func fiscalBundle(t *testing.T) *rule.Bundle {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := compileManifest(t, string(src))
+	return fiscalBundleFrom(t, string(src))
+}
+
+// fiscalBundleFrom compiles pack source with the worked fiscal profile.
+func fiscalBundleFrom(t *testing.T, src string) *rule.Bundle {
+	t.Helper()
+	m := compileManifest(t, src)
 	raw, err := os.ReadFile(workedFiscal)
 	if err != nil {
 		t.Fatal(err)
@@ -85,6 +91,12 @@ type fiscalCell struct {
 
 func openFiscalCell(t *testing.T) *fiscalCell {
 	t.Helper()
+	return openFiscalCellWith(t, fiscalBundle(t))
+}
+
+// openFiscalCellWith opens a cell whose active bundle is b.
+func openFiscalCellWith(t *testing.T, b *rule.Bundle) *fiscalCell {
+	t.Helper()
 	dsn := os.Getenv("ZTAX_TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("ZTAX_TEST_DATABASE_URL is not set")
@@ -117,7 +129,6 @@ func openFiscalCell(t *testing.T) *fiscalCell {
 		t.Fatal(err)
 	}
 	holder, library := &rule.Holder{}, &rule.Library{}
-	b := fiscalBundle(t)
 	holder.Publish(b)
 	library.Add(b)
 	clk := &settableClock{t: time.Date(2026, 9, 25, 9, 0, 0, 0, time.UTC)}
@@ -328,5 +339,94 @@ func TestIntegrationSubledgerReads(t *testing.T) {
 	}
 	if net.CanonicalString() != "10.61" {
 		t.Fatalf("net collected liability %s, want 10.61", net.CanonicalString())
+	}
+}
+
+// heldPack is the worked pack with one more rule that refuses for review. In
+// IR version 1 a refusal is unconditional, so every evaluation under it ends
+// REVIEW_REQUIRED — after the VAT and levy rules have already emitted, which
+// is exactly the state a refusal must not turn into fiscal effects.
+func heldPack(t *testing.T) *rule.Bundle {
+	t.Helper()
+	src, err := os.ReadFile(workedPack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	held := strings.Replace(string(src), `bundle "eu-vat-worked-2026.09"`, `bundle "eu-vat-held-2026.09"`, 1) + `
+rule "hold-for-review" version "2026.09.1" semantic "ZTAX-RULE-WORKED-HOLD" {
+    refuse REVIEW_REQUIRED
+}
+`
+	return fiscalBundleFrom(t, held)
+}
+
+func (c *fiscalCell) tenantRows(t *testing.T, table string) int {
+	t.Helper()
+	var n int
+	if err := ownerPool(t).QueryRow(c.ctx,
+		`SELECT count(*) FROM ztax.`+table+` WHERE tenant_id = $1`, c.tenant.UUID()).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// ZTAX-DET-REQ-0036, ZTAX-CTO-REQ-REVIEW-001 §05 ("No fiscal mutation on
+// refusal"), ZTAX-EXC-2026-0010: a refused commit is recorded with its
+// evidence and changes no accumulator, obligation or journal.
+func TestIntegrationARefusedCommitHasNoFiscalEffect(t *testing.T) {
+	c := openFiscalCellWith(t, heldPack(t))
+	d := c.mustCommit(t, "k-held", "INV-HELD/1", "100.00", "3", nil)
+
+	rec, err := c.store.Decisions().ByID(c.ctx, d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec.Outcome != evidence.OutcomeReviewRequired {
+		t.Fatalf("outcome %s, want REVIEW_REQUIRED", rec.Outcome)
+	}
+	raw, err := c.files.Get(c.ctx, rec.ResultDigest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := evidence.DecodeResult(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The precondition that makes this test mean something: the evaluation
+	// emitted figures before it refused, and they are kept in the evidence.
+	emittedMoney := false
+	for _, v := range res.Emitted {
+		emittedMoney = emittedMoney || v.Type == rule.TypeMoney
+	}
+	if !emittedMoney {
+		t.Fatalf("precondition: the refusal emitted no money first (%v); the test proves nothing", res.Emitted)
+	}
+
+	if got := c.ytd(t); got != "0" {
+		t.Fatalf("a refusal contributed to the accumulator: %s", got)
+	}
+	journals, err := c.store.Journals().BySource(c.ctx, app.SourceDecisionCommitted, d.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(journals) != 0 {
+		t.Fatalf("a refusal posted %d journal(s)", len(journals))
+	}
+	for _, table := range []string{"contribution_event", "obligation_contribution", "tcsl_journal"} {
+		if n := c.tenantRows(t, table); n != 0 {
+			t.Fatalf("a refusal wrote %d row(s) to %s", n, table)
+		}
+	}
+
+	// And a correction of it, evaluated under the same content, refuses again
+	// and still applies nothing: there was nothing to withdraw or reverse.
+	c.mustCommit(t, "k-held-c", "INV-HELD/1", "100.00", "10", &d)
+	if got := c.ytd(t); got != "0" {
+		t.Fatalf("a refused correction contributed: %s", got)
+	}
+	for _, table := range []string{"contribution_event", "obligation_contribution", "tcsl_journal"} {
+		if n := c.tenantRows(t, table); n != 0 {
+			t.Fatalf("a refused correction wrote %d row(s) to %s", n, table)
+		}
 	}
 }

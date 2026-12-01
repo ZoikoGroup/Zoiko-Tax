@@ -1,5 +1,5 @@
-"""Tests for the "verify every gate passed" step of the `ci` job in
-.github/workflows/ci.yml.
+"""Tests for the "every check passed" step of the `all` job in
+.github/workflows/CI.yml.
 
 Run standalone (no discover needed):
     cd docs/tools/tests && python -m unittest test_ci_aggregate_gate
@@ -20,7 +20,7 @@ from pathlib import Path
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-CI_YML = REPO_ROOT / ".github" / "workflows" / "ci.yml"
+CI_YML = REPO_ROOT / ".github" / "workflows" / "CI.yml"
 
 # Matches the GitHub Actions expression `${{ toJSON(needs) }}`, tolerant of
 # the whitespace variants GitHub itself accepts around the braces/parens.
@@ -28,17 +28,17 @@ _TOJSON_NEEDS_EXPR = re.compile(r"\$\{\{\s*toJSON\(\s*needs\s*\)\s*\}\}")
 
 
 def _load_verify_step() -> dict:
-    """Parse ci.yml, find job `ci`, and return its "verify every gate
-    passed" step (the full step mapping, including `run:` and any `env:`)."""
+    """Parse CI.yml, find job `all`, and return its "every check passed"
+    step (the full step mapping, including `run:` and any `env:`)."""
     with open(CI_YML, "r", encoding="utf-8") as f:
         workflow = yaml.safe_load(f)
 
-    steps = workflow["jobs"]["ci"]["steps"]
+    steps = workflow["jobs"]["all"]["steps"]
     for step in steps:
-        if step.get("name") == "verify every gate passed":
+        if step.get("name") == "every check passed":
             return step
 
-    raise AssertionError('step "verify every gate passed" not found in the ci job')
+    raise AssertionError('step "every check passed" not found in the all job')
 
 
 def _needs_json(results: dict[str, str]) -> str:
@@ -48,11 +48,10 @@ def _needs_json(results: dict[str, str]) -> str:
     return json.dumps(needs, indent=2)
 
 
-# The real needs: list from the ci job in ci.yml, so "one failure among 10
-# successes" exercises the actual shape this step runs against in CI.
+# The real needs: list from the all job in CI.yml, so "one failure among the
+# others" exercises the actual shape this step runs against in CI.
 REAL_JOB_NAMES = [
-    "backend", "crosscheck", "contracts", "sdk-python", "sdk-go",
-    "sdk-java", "sdk-dotnet", "frontend", "stack", "register",
+    "backend", "backend-integration", "contracts", "frontend", "secrets", "governance",
 ]
 
 
@@ -117,16 +116,16 @@ class TestCiAggregateGate(unittest.TestCase):
         self.assertIn("backend", proc.stdout)
         self.assertIn("cancelled", proc.stdout)
 
-    def test_one_failure_among_ten_successes_names_the_job(self):
+    def test_one_failure_among_successes_names_the_job(self):
         results = {name: "success" for name in REAL_JOB_NAMES}
-        results["sdk-go"] = "failure"
+        results["governance"] = "failure"
         proc = self._run(results)
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
-        self.assertIn("sdk-go", proc.stdout)
+        self.assertIn("governance", proc.stdout)
         self.assertIn("failure", proc.stdout)
         # Every other job is "success" and must not be named as a failure.
         for name in REAL_JOB_NAMES:
-            if name == "sdk-go":
+            if name == "governance":
                 continue
             self.assertNotIn(f"{name}=", proc.stdout)
 
