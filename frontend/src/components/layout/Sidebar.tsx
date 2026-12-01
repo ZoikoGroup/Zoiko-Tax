@@ -21,6 +21,7 @@ import {
   IconShield,
   IconSparkles,
 } from '../common/DashboardIcons'
+import { reportsDemoEnabled } from '../../platform/reportsDemo'
 import { Wordmark } from './BrandMark'
 
 /** The views this build serves. Every other entry has no backend yet. */
@@ -86,6 +87,15 @@ export interface NavDomain {
 }
 
 const at = (view: View, tab?: string): NavTarget => (tab === undefined ? { view } : { view, tab })
+
+/**
+ * The Reports demo menu entry. It exists only outside a production build
+ * (platform/reportsDemo.ts), and in a production build this is the empty list,
+ * so the entry's text is not in the bundle at all.
+ */
+const REPORTS_DEMO_ENTRY: readonly NavChild[] = reportsDemoEnabled(import.meta.env.PROD)
+  ? [{ id: 'reports.analytics', label: 'Executive Analytics (demo)', target: at('reports-demo') }]
+  : []
 
 /**
  * The fifteen platform domains and their headings, Sidebar & Navigation
@@ -223,7 +233,7 @@ export const NAV_DOMAINS: readonly NavDomain[] = [
       { id: 'reports.obligations', label: 'Regulatory Obligations', target: at('reports', 'obligations') },
       { id: 'reports.filing', label: 'Filing Reports', target: at('reports', 'filings') },
       { id: 'reports.reconciliation', label: 'Reconciliation', target: at('reports', 'reconciliation') },
-      { id: 'reports.analytics', label: 'Executive Analytics (demo)', target: at('reports-demo') },
+      ...REPORTS_DEMO_ENTRY,
       { id: 'reports.exports', label: 'Audit Exports', target: at('reports', 'exports') },
     ],
   },
