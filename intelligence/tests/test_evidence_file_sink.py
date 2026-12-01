@@ -938,8 +938,12 @@ def test_build_gateway_with_the_setting_writes_every_record_to_the_file(
     gateway.invoke(call)
     gateway.invoke(call)
     records = read_evidence_file(path)
-    assert len(records) == 2
-    assert len({r["ai_invocation_id"] for r in records}) == 2
+    # S4 auto-emits one PASS check event per successful invoke, so the file
+    # now has 4 lines: 2 evidence records + 2 auto-PASS check events.
+    assert len(records) == 4
+    # The two unique evidence records each have a unique invocation id.
+    evidence_ids = {r["ai_invocation_id"] for r in records if "ai_invocation_id" in r}
+    assert len(evidence_ids) == 2
 
 
 def test_build_gateway_turns_a_bad_path_into_a_factory_error_with_fixed_text(

@@ -297,8 +297,10 @@ class TestRecordAnswerCheck:
 
         gw.record_answer_check(inv_id, Verdict.PASS, CheckReason.CHECKS_PASSED, "guard@1")
 
-        assert len(check_sink.events) == 1
-        ev = check_sink.events[0]
+        # S4 auto-emits one PASS event (gateway_checks@1) on invoke; the manual
+        # record_answer_check() adds a second (guard@1). Both link the same evidence id.
+        assert len(check_sink.events) == 2
+        ev = check_sink.events[1]  # the manually-added explanation-guard event
         assert ev.verdict is Verdict.PASS
         assert ev.reason_code is CheckReason.CHECKS_PASSED
         assert ev.evidence_id == inv_id
@@ -322,8 +324,10 @@ class TestRecordAnswerCheck:
 
         gw.record_answer_check(inv_id, Verdict.ABSTAIN, reason_code, "guard@1")
 
-        assert len(check_sink.events) == 1
-        ev = check_sink.events[0]
+        # S4 auto-emits one PASS event on invoke; the manual record_answer_check
+        # adds a second. The manually-added ABSTAIN is at index 1.
+        assert len(check_sink.events) == 2
+        ev = check_sink.events[1]
         assert ev.verdict is Verdict.ABSTAIN
         assert ev.reason_code is reason_code
         assert ev.evidence_id == inv_id
@@ -335,8 +339,9 @@ class TestRecordAnswerCheck:
 
         gw.record_answer_check(inv_id, Verdict.ABSTAIN, CheckReason.MODEL_ABSTAINED, "guard@1")
 
-        assert len(check_sink.events) == 1
-        ev = check_sink.events[0]
+        # S4 auto-emits one PASS event on invoke; the manually-added ABSTAIN is at index 1.
+        assert len(check_sink.events) == 2
+        ev = check_sink.events[1]
         assert ev.verdict is Verdict.ABSTAIN
         assert ev.reason_code is CheckReason.MODEL_ABSTAINED
 
@@ -377,10 +382,13 @@ class TestRecordAnswerCheck:
 
         events_for_a = check_sink.for_evidence(id_a)
         events_for_b = check_sink.for_evidence(id_b)
-        assert len(events_for_a) == 1
-        assert len(events_for_b) == 1
-        assert events_for_a[0].verdict is Verdict.PASS
-        assert events_for_b[0].verdict is Verdict.ABSTAIN
+        # S4 auto-emits one PASS event per successful invoke; each gateway then has
+        # one manual check event added. Total: 2 per evidence id.
+        assert len(events_for_a) == 2
+        assert len(events_for_b) == 2
+        # The manually-added events are at index 1.
+        assert events_for_a[1].verdict is Verdict.PASS
+        assert events_for_b[1].verdict is Verdict.ABSTAIN
 
     def test_original_evidence_record_is_unchanged_after_check_event(self) -> None:
         """Writing a check event must not mutate the original evidence record."""
@@ -457,7 +465,8 @@ class TestRecordAnswerCheck:
 
         # Still one — check events go to check_sink only.
         assert len(evidence_sink.records) == 1
-        assert len(check_sink.events) == 1
+        # S4 auto-emits one PASS event on invoke; the manual check adds a second.
+        assert len(check_sink.events) == 2
 
 
 # ===========================================================================
@@ -570,38 +579,40 @@ class TestConcurrentInvokeWithId:
             )
 
         # Each check event must link ONLY to its own call's id.
+        # S4 auto-emits a PASS event per invoke_with_id call (index 0), plus the
+        # manual record_answer_check event (index 1) — 2 events per tenant.
         events_for_a = check_sink.for_evidence(id_a)
         events_for_b = check_sink.for_evidence(id_b)
-        assert len(events_for_a) == 1, (
-            f"iter={iteration}: expected 1 event for tenant A, got {len(events_for_a)}"
+        assert len(events_for_a) == 2, (
+            f"iter={iteration}: expected 2 events for tenant A, got {len(events_for_a)}"
         )
-        assert len(events_for_b) == 1, (
-            f"iter={iteration}: expected 1 event for tenant B, got {len(events_for_b)}"
+        assert len(events_for_b) == 2, (
+            f"iter={iteration}: expected 2 events for tenant B, got {len(events_for_b)}"
         )
-        # Correct invocation id linkage.
-        assert events_for_a[0].evidence_id == id_a, (
-            f"iter={iteration}: tenant A event links to {events_for_a[0].evidence_id!r}, "
+        # Correct invocation id linkage (use manual event at index 1).
+        assert events_for_a[1].evidence_id == id_a, (
+            f"iter={iteration}: tenant A event links to {events_for_a[1].evidence_id!r}, "
             f"expected {id_a!r}"
         )
-        assert events_for_b[0].evidence_id == id_b, (
-            f"iter={iteration}: tenant B event links to {events_for_b[0].evidence_id!r}, "
+        assert events_for_b[1].evidence_id == id_b, (
+            f"iter={iteration}: tenant B event links to {events_for_b[1].evidence_id!r}, "
             f"expected {id_b!r}"
         )
         # Correct verdict/reason — a cross-contamination also swaps these.
-        assert events_for_a[0].verdict is verdict_a, (
-            f"iter={iteration}: tenant A verdict {events_for_a[0].verdict!r}, "
+        assert events_for_a[1].verdict is verdict_a, (
+            f"iter={iteration}: tenant A verdict {events_for_a[1].verdict!r}, "
             f"expected {verdict_a!r}"
         )
-        assert events_for_a[0].reason_code is reason_a, (
-            f"iter={iteration}: tenant A reason {events_for_a[0].reason_code!r}, "
+        assert events_for_a[1].reason_code is reason_a, (
+            f"iter={iteration}: tenant A reason {events_for_a[1].reason_code!r}, "
             f"expected {reason_a!r}"
         )
-        assert events_for_b[0].verdict is verdict_b, (
-            f"iter={iteration}: tenant B verdict {events_for_b[0].verdict!r}, "
+        assert events_for_b[1].verdict is verdict_b, (
+            f"iter={iteration}: tenant B verdict {events_for_b[1].verdict!r}, "
             f"expected {verdict_b!r}"
         )
-        assert events_for_b[0].reason_code is reason_b, (
-            f"iter={iteration}: tenant B reason {events_for_b[0].reason_code!r}, "
+        assert events_for_b[1].reason_code is reason_b, (
+            f"iter={iteration}: tenant B reason {events_for_b[1].reason_code!r}, "
             f"expected {reason_b!r}"
         )
         # Cross-check: no event for A links to B's id, and vice versa.
@@ -611,8 +622,8 @@ class TestConcurrentInvokeWithId:
         assert all(e.evidence_id != id_a for e in events_for_b), (
             f"iter={iteration}: an event for tenant B links to tenant A's id"
         )
-        # The two events differ in both id and reason.
-        assert events_for_a[0].evidence_id != events_for_b[0].evidence_id, (
+        # The two manual events differ in both id and reason.
+        assert events_for_a[1].evidence_id != events_for_b[1].evidence_id, (
             f"iter={iteration}: both check events share the same evidence_id"
         )
 
@@ -721,8 +732,11 @@ class TestExplainEmitsCheckEvents:
         out = self._report_ai_http.explain(gw, self._fixture, "obligation-row", ["OBL-001"])
 
         assert out["outcome"] == "EXPLAINED"
-        assert len(check_sink.events) == 1
-        ev = check_sink.events[0]
+        # S4 auto-emits a gateway-checks PASS event on every successful
+        # invoke_with_id call (events[0]); record_answer_check emits a second
+        # event for the guard outcome (events[1]).
+        assert len(check_sink.events) == 2
+        ev = check_sink.events[1]
         assert ev.verdict is Verdict.PASS
         assert ev.reason_code is CheckReason.CHECKS_PASSED
         # Event is linked to the evidence record created by this call.
@@ -746,8 +760,10 @@ class TestExplainEmitsCheckEvents:
         out = self._report_ai_http.explain(gw, self._fixture, "obligation-row", ["OBL-001"])
 
         assert out["outcome"] == "ABSTAINED"
-        assert len(check_sink.events) == 1
-        ev = check_sink.events[0]
+        # S4 auto-emits events[0] (gateway-checks PASS); record_answer_check
+        # writes the guard event at events[1].
+        assert len(check_sink.events) == 2
+        ev = check_sink.events[1]
         assert ev.verdict is Verdict.ABSTAIN
         assert ev.reason_code is CheckReason.GUARD_NUMBER_NOT_IN_ROWS
         assert ev.evidence_id == evidence_sink.last.ai_invocation_id
@@ -769,8 +785,9 @@ class TestExplainEmitsCheckEvents:
         out = self._report_ai_http.explain(gw, self._fixture, "obligation-row", ["OBL-001"])
 
         assert out["outcome"] == "ABSTAINED"
-        assert len(check_sink.events) == 1
-        assert check_sink.events[0].reason_code is CheckReason.GUARD_NO_CITATION
+        # S4 auto-emits events[0]; guard event is at events[1].
+        assert len(check_sink.events) == 2
+        assert check_sink.events[1].reason_code is CheckReason.GUARD_NO_CITATION
 
     def test_model_abstained_emits_model_abstained_event(self) -> None:
         import json
@@ -789,8 +806,9 @@ class TestExplainEmitsCheckEvents:
         out = self._report_ai_http.explain(gw, self._fixture, "obligation-row", ["OBL-001"])
 
         assert out["outcome"] == "ABSTAINED"
-        assert len(check_sink.events) == 1
-        ev = check_sink.events[0]
+        # S4 auto-emits events[0]; record_answer_check guard event is at events[1].
+        assert len(check_sink.events) == 2
+        ev = check_sink.events[1]
         assert ev.verdict is Verdict.ABSTAIN
         assert ev.reason_code is CheckReason.MODEL_ABSTAINED
 

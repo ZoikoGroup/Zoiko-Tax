@@ -447,7 +447,9 @@ def test_one_sink_object_serves_both_record_and_check_event(tmp_path: Path) -> N
     reply = gateway.invoke(_call_bytes())
     assert json.loads(reply)
     records = read_evidence_file(path)
-    assert len(records) == 1
+    # S4 auto-emits a PASS check event on every successful invoke, so the file
+    # now has 2 lines: the evidence record + the auto-PASS check event.
+    assert len(records) == 2
     invocation_id = records[0]["ai_invocation_id"]
 
     # Write check event through gateway (same sink object, same lock).
@@ -457,10 +459,15 @@ def test_one_sink_object_serves_both_record_and_check_event(tmp_path: Path) -> N
     )
 
     all_lines = read_evidence_file(path)
-    assert len(all_lines) == 2
+    # 3 lines: evidence record + auto-PASS event + manually-added check event.
+    assert len(all_lines) == 3
     # First line is the evidence record.
     assert "ai_invocation_id" in all_lines[0]
     assert all_lines[0].get("event_type") != "answer_checked"
-    # Second line is the check event.
+    # Second line is the auto-PASS check event from S4.
     assert all_lines[1].get("event_type") == "answer_checked"
-    assert all_lines[1].get("evidence_id") == invocation_id
+    assert all_lines[1].get("reason_code") == "CHECKS_PASSED"
+    assert all_lines[1].get("validator_version") == "gateway_checks@1"
+    # Third line is the manually-added check event.
+    assert all_lines[2].get("event_type") == "answer_checked"
+    assert all_lines[2].get("evidence_id") == invocation_id

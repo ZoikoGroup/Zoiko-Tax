@@ -203,7 +203,10 @@ def test_logging_sink_emits_json_line(caplog: pytest.LogCaptureFixture) -> None:
     gw, _ = _make_gateway(sink=LoggingEvidenceSink())
     with caplog.at_level(logging.INFO, logger="ztax_gateway.evidence"):
         gw.invoke(_encode_call())
-    assert len(caplog.records) == 1
+    # S4 auto-emits a PASS check event on every successful invoke, logged to
+    # ztax_gateway.evidence.check (a child of ztax_gateway.evidence). Two records:
+    # index 0 = evidence record, index 1 = auto-PASS check event.
+    assert len(caplog.records) == 2
     payload = json.loads(caplog.records[0].message)
     assert payload["caller_security_context_ref"] == _USE_CASE
     assert payload["invocation_outcome"] == InvocationOutcome.PROPOSE
