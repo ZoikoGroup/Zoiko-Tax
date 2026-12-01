@@ -28,6 +28,63 @@ const EndingText = ({ view }: { view: ExplanationView }) => (
   </div>
 )
 
+/**
+ * What the panel shows once it has something to show: the status region, the
+ * answer (with its labels, in this order: the AI label, the note about where it
+ * came from, then the text), and the buttons. A function of the view alone, so a
+ * test can render any ending.
+ */
+export const ExplanationBody = ({ view, slow, shownElapsed, onRetry, onClose }: {
+  view: ExplanationView | null
+  slow: ExplanationView | null
+  shownElapsed: string | null
+  onRetry: () => void
+  onClose: () => void
+}) => (
+  <>
+    {/* One status region that is always on the panel, so a change in it is announced once. */}
+    <div role="status" aria-live="polite">
+      {view === null ? (
+        <>
+          <p className="ztax-empty-note">Asking the AI...</p>
+          {slow === null ? null : <EndingText view={slow} />}
+        </>
+      ) : <EndingText view={view} />}
+    </div>
+    {/* The seconds count sits outside the live region, so it is not read out every second. */}
+    {shownElapsed === null ? null : <p className="ztax-note muted" style={{ marginTop: 0 }}>{shownElapsed}</p>}
+
+    {view === null || view.explanation === null ? null : (
+      <>
+        <p className="ztax-note" role="note" style={{ fontWeight: 600 }}>{AI_LABEL}</p>
+        {view.sourceNote === null ? null : view.sourceNote.tone === 'badge' ? (
+          <p className="ztax-error-note" role="note" style={{ marginTop: 8, marginBottom: 0 }}><strong>{view.sourceNote.text}</strong></p>
+        ) : (
+          <p className="ztax-note muted" style={{ marginTop: 8, marginBottom: 0 }}>{view.sourceNote.text}</p>
+        )}
+        <p style={{ margin: '8px 0' }}>{view.explanation}</p>
+        <dl className="ztax-kv">
+          <dt>Cited row</dt>
+          <dd>{view.citedIds.map((id) => <span key={id}><Id value={id} />{' '}</span>)}</dd>
+          {view.evidenceId === null ? null : (
+            <>
+              <dt>Evidence id</dt>
+              <dd className="mono"><EvidenceIdValue id={view.evidenceId} /></dd>
+            </>
+          )}
+        </dl>
+      </>
+    )}
+
+    <div className="ztax-form-actions" style={{ justifyContent: 'flex-start', gap: 8 }}>
+      {view !== null && view.retry ? (
+        <button type="button" className="ztax-btn-quiet" onClick={onRetry}>Try again</button>
+      ) : null}
+      <button type="button" className="ztax-btn-quiet" onClick={onClose}>Close</button>
+    </div>
+  </>
+)
+
 export const ObligationExplainPanel = ({ obligationId, onClose }: { obligationId: string; onClose: () => void }) => {
   const [phase, setPhase] = useState<Phase>({ kind: 'asking' })
   const [attempt, setAttempt] = useState(0)
@@ -85,46 +142,7 @@ export const ObligationExplainPanel = ({ obligationId, onClose }: { obligationId
 
   return (
     <section ref={panelRef} tabIndex={-1} className="ztax-stepper" aria-label="AI explanation of this obligation">
-      {/* One status region that is always on the panel, so a change in it is announced once. */}
-      <div role="status" aria-live="polite">
-        {view === null ? (
-          <>
-            <p className="ztax-empty-note">Asking the AI...</p>
-            {slow === null ? null : <EndingText view={slow} />}
-          </>
-        ) : <EndingText view={view} />}
-      </div>
-      {/* The seconds count sits outside the live region, so it is not read out every second. */}
-      {shownElapsed === null ? null : <p className="ztax-note muted" style={{ marginTop: 0 }}>{shownElapsed}</p>}
-
-      {view === null || view.explanation === null ? null : (
-        <>
-          <p className="ztax-note" role="note" style={{ fontWeight: 600 }}>{AI_LABEL}</p>
-          {view.sourceNote === null ? null : view.sourceNote.tone === 'badge' ? (
-            <p className="ztax-error-note" role="note" style={{ marginTop: 8, marginBottom: 0 }}><strong>{view.sourceNote.text}</strong></p>
-          ) : (
-            <p className="ztax-note muted" style={{ marginTop: 8, marginBottom: 0 }}>{view.sourceNote.text}</p>
-          )}
-          <p style={{ margin: '8px 0' }}>{view.explanation}</p>
-          <dl className="ztax-kv">
-            <dt>Cited row</dt>
-            <dd>{view.citedIds.map((id) => <span key={id}><Id value={id} />{' '}</span>)}</dd>
-            {view.evidenceId === null ? null : (
-              <>
-                <dt>Evidence id</dt>
-                <dd className="mono"><EvidenceIdValue id={view.evidenceId} /></dd>
-              </>
-            )}
-          </dl>
-        </>
-      )}
-
-      <div className="ztax-form-actions" style={{ justifyContent: 'flex-start', gap: 8 }}>
-        {view !== null && view.retry ? (
-          <button type="button" className="ztax-btn-quiet" onClick={retry}>Try again</button>
-        ) : null}
-        <button type="button" className="ztax-btn-quiet" onClick={onClose}>Close</button>
-      </div>
+      <ExplanationBody view={view} slow={slow} shownElapsed={shownElapsed} onRetry={retry} onClose={onClose} />
     </section>
   )
 }

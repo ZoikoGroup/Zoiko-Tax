@@ -51,7 +51,7 @@ describe('the shared label for AI suggestions', () => {
 })
 
 describe('the Home assistant fine print', () => {
-  const home = () => squash(read('home', 'HomePage.tsx'))
+  const home = () => squash(read('home', 'Assistant.tsx'))
 
   test('it says what is true: advisory, and do not enter customer data', () => {
     assert.match(home(), /<p className="zh-fine">Advisory only, never a tax determination\. Do not enter customer data\.<\/p>/)
@@ -63,7 +63,7 @@ describe('the Home assistant fine print', () => {
 
   test('the card makes no AI call, so it carries no AI-generated label of its own', () => {
     // It only opens the Intelligence page with the text. The label belongs where the suggestion is shown.
-    assert.ok(!/AI_SUGGESTION_LABEL|AI_LABEL/.test(read('home', 'HomePage.tsx')))
-    assert.ok(!/ztax\.proposeClassification|ztax\.explain/.test(read('home', 'HomePage.tsx')))
+    assert.ok(!/AI_SUGGESTION_LABEL|AI_LABEL/.test(read('home', 'Assistant.tsx') + read('home', 'HomePage.tsx')))
+    assert.ok(!/ztax\.proposeClassification|ztax\.explain/.test(read('home', 'Assistant.tsx') + read('home', 'HomePage.tsx')))
   })
 })
