@@ -13,7 +13,14 @@ const entries = readdirSync(here).filter((f) => f.endsWith('.test.mjs')).map((f)
 const out = mkdtempSync(join(tmpdir(), 'ztax-fe-tests-'))
 let code = 1
 try {
-  await build({ entryPoints: entries, bundle: true, platform: 'node', format: 'esm', outdir: out, outExtension: { '.js': '.mjs' }, logLevel: 'error' })
+  // `jsx: 'automatic'` compiles .tsx the way the app does (react-jsx), so a test can render a real
+  // component with react-dom/server. The banner gives the bundled Node build of react-dom/server the
+  // `require` it asks for; neither adds a dependency.
+  await build({
+    entryPoints: entries, bundle: true, platform: 'node', format: 'esm', outdir: out, outExtension: { '.js': '.mjs' }, logLevel: 'error',
+    jsx: 'automatic',
+    banner: { js: "import { createRequire as __ztaxCreateRequire } from 'node:module'; const require = __ztaxCreateRequire(import.meta.url);" },
+  })
   const files = readdirSync(out).filter((f) => f.endsWith('.mjs')).map((f) => join(out, f))
   code = spawnSync(process.execPath, ['--test', ...files], { stdio: 'inherit' }).status ?? 1
 } finally {

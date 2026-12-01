@@ -9,6 +9,8 @@
  * other status it is null, even if the reply carries text.
  */
 import { evidenceIdText } from '../../components/ai/evidenceId'
+import { provenanceKind } from '../../components/ai/provenanceKind'
+import { provenanceNote, type ProvenanceNote } from '../../components/ai/provenanceNote'
 import { SLOW_AFTER_MS, tookText } from '../intelligence/viewOfProposal'
 
 export type ExplanationState = 'answered' | 'abstained' | 'review' | 'refused' | 'failed' | 'slow'
@@ -28,6 +30,13 @@ export interface ExplanationView {
   readonly citedIds: readonly string[]
   /** The Gateway's evidence record id, when the reply has a valid one. Null unless `state` is `answered`. */
   readonly evidenceId: string | null
+  /**
+   * What the answer's profile ids say about where it came from: a test runtime
+   * is not a real AI answer, and an id nobody recognises is flagged quietly. The
+   * same note the Intelligence page shows. Set only when `state` is `answered`;
+   * null in every other state, so an unusable reply says nothing about a model.
+   */
+  readonly sourceNote: ProvenanceNote | null
 }
 
 export type ExplanationEnding =
@@ -38,6 +47,10 @@ const SHAPE = /^[A-Za-z0-9-]{1,64}$/
 
 const ROW = 'A person should read the row.'
 
+// The kill switch is engaged: a refusal with this reason code (backend
+// ReasonKillSwitchEngaged). It is read here to choose the words and never shown.
+const KILL_SWITCH_REASON = 'AI_KILL_SWITCH_ENGAGED'
+
 const SENTENCES = {
   answered: 'Read it against the row. The figures come from the register, not from the AI.',
   abstained: `The AI set this aside. ${ROW}`,
@@ -47,6 +60,7 @@ const SENTENCES = {
   unusable: `The AI answered, but the answer could not be used. ${ROW}`,
   generic: `The AI did not give a usable explanation. ${ROW}`,
   refused: `An AI explanation is not available for this item yet. ${ROW}`,
+  killed: `The rest of this page is unaffected. ${ROW}`,
   forbidden: 'Only an operator or an analyst can ask for an explanation. Ask one of them.',
   notFound: 'This obligation could not be found. Refresh the list and try again.',
   badRequest: 'The request was not accepted. Refresh the list and try again.',
@@ -70,7 +84,7 @@ function secondsText(seconds: number): string {
 function ending(
   state: ExplanationState, headline: string, sentence: string, elapsedMs: number, retry = false,
 ): ExplanationView {
-  return { state, headline, sentence, elapsed: tookText(elapsedMs), retry, explanation: null, citedIds: [], evidenceId: null }
+  return { state, headline, sentence, elapsed: tookText(elapsedMs), retry, explanation: null, citedIds: [], evidenceId: null, sourceNote: null }
 }
 
 /** The slow state, or null while the call is still within the threshold. */
@@ -79,11 +93,25 @@ export function viewOfExplanationWaiting(elapsedMs: number): ExplanationView | n
   return {
     state: 'slow', headline: 'Still waiting for the AI', sentence: SENTENCES.slow,
     elapsed: `${secondsText(wholeSeconds(elapsedMs))} so far`, retry: false, explanation: null, citedIds: [], evidenceId: null,
+    sourceNote: null,
   }
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null
+}
+
+/**
+ * The note about where an answer came from, from the provenance ids of the
+ * reply. A reply with no provenance, or ids that are not strings, is of an
+ * unknown source: the quiet note, never silence and never a claim.
+ */
+function sourceNoteOf(provenance: unknown): ProvenanceNote | null {
+  const p = isRecord(provenance) ? provenance : {}
+  return provenanceNote(provenanceKind({
+    modelProfile: typeof p.modelProfile === 'string' ? p.modelProfile : undefined,
+    providerProfile: typeof p.providerProfile === 'string' ? p.providerProfile : undefined,
+  }))
 }
 
 /** The cited ids, when the value is an array of strings that look like ids; otherwise null. */
@@ -126,6 +154,7 @@ function viewOfReply(reply: unknown, elapsedMs: number, rowId: string | undefine
       state: 'answered', headline: 'The AI explained this row', sentence: SENTENCES.answered,
       elapsed: tookText(elapsedMs), retry: false, explanation: text, citedIds: cited,
       evidenceId: evidenceIdText(isRecord(reply.provenance) ? reply.provenance : null),
+      sourceNote: sourceNoteOf(reply.provenance),
     }
   }
   if (status === 'ABSTAINED') return ending('abstained', 'The AI set this aside', SENTENCES.abstained, elapsedMs)
@@ -165,6 +194,10 @@ function viewOfFailure(error: unknown, elapsedMs: number): ExplanationView {
   // A refusal by the AI rules (data class, kill switch, region, authority) is
   // not a fault and not a wrong role: the AI is not allowed to explain this yet.
   if (status === 403) {
+    // The kill switch is a switch a person turned off, so no retry is offered.
+    if (reason === KILL_SWITCH_REASON) {
+      return ending('refused', 'AI suggestions are unavailable right now', SENTENCES.killed, elapsedMs)
+    }
     return reason !== null && reason.startsWith('AI_')
       ? ending('refused', 'Not available yet', SENTENCES.refused, elapsedMs)
       : ending('failed', 'You are not allowed to ask', SENTENCES.forbidden, elapsedMs)

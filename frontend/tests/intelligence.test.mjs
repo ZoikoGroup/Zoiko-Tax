@@ -27,7 +27,10 @@ const reviewRequired = (reviewReason) => ({
   proposal: { disposition: 'REVIEW_REQUIRED', reviewReason },
 })
 const failure = (error) => ({ kind: 'failure', error })
-const apiError = (status) => Object.assign(new Error('POST /v1/classifications:propose failed'), { status, reasonCode: 'AI_KILL_SWITCH_ENGAGED' })
+const apiError = (status, reasonCode = 'AI_DATA_CLASS_REFUSED') => Object.assign(new Error('POST /v1/classifications:propose failed'), { status, reasonCode })
+const killSwitch = () => failure(apiError(403, 'AI_KILL_SWITCH_ENGAGED'))
+const KILL_HEADLINE = 'AI suggestions are unavailable right now'
+const KILL_SENTENCE = 'The rest of this page is unaffected. Classify the item by hand. Nothing was changed.'
 const transportError = () => Object.assign(new Error('POST /v1/classifications:propose did not reach the service'), { status: undefined })
 
 describe('the four states', () => {
@@ -100,6 +103,7 @@ describe('the four states', () => {
       [viewOfProposal(proposed(), 1), /A person must review this suggestion/],
       [viewOfProposal(reviewRequired('AI_PROPOSAL_NOT_AN_ONTOLOGY_NODE'), 1), /Classify it by hand/],
       [viewOfProposal(failure(apiError(403)), 1), /ask a reviewer/],
+      [viewOfProposal(killSwitch(), 1), /rest of this page is unaffected\. Classify the item by hand/],
       [viewOfProposal(failure(transportError()), 1), /Try again in a moment/],
       [viewOfProposal(failure(apiError(400)), 1), /Check the fields and try again/],
       [viewOfProposal(failure(apiError(401)), 1), /Sign in again/],
@@ -113,6 +117,7 @@ describe('the four states', () => {
       viewOfProposal(proposed(), 1).sentence,
       viewOfProposal(reviewRequired('AI_PROPOSAL_NOT_AN_ONTOLOGY_NODE'), 1).sentence,
       viewOfProposal(failure(apiError(403)), 1).sentence,
+      viewOfProposal(killSwitch(), 1).sentence,
       viewOfProposal(failure(transportError()), 1).sentence,
       viewOfProposal(failure(apiError(400)), 1).sentence,
       viewOfProposal(failure(apiError(401)), 1).sentence,
@@ -202,6 +207,7 @@ describe('only a proposal carries a code, and no raw text leaks', () => {
     const secret = 'POST /v1/classifications:propose'
     const all = [
       viewOfProposal(failure(apiError(403)), 1),
+      viewOfProposal(killSwitch(), 1),
       viewOfProposal(failure(transportError()), 1),
       viewOfProposal(reviewRequired('AI_GATEWAY_UNAVAILABLE'), 1),
       viewOfProposal(reviewRequired('AI_PROPOSAL_NOT_AN_ONTOLOGY_NODE'), 1),
@@ -412,5 +418,70 @@ describe('a code that is not approved', () => {
     const other = viewOfProposal(reviewRequired('AI_SOMETHING_NEW'), 1)
     assert.equal(other.headline, 'Set aside for a person to review')
     assert.match(other.sentence, /did not give a usable suggestion/)
+  })
+})
+
+describe('the kill switch on the Intelligence page', () => {
+  const noCode = () => failure(Object.assign(new Error('POST failed'), { status: 403 }))
+
+  test('a 403 with the kill-switch reason gives the plain "unavailable" view', () => {
+    const v = viewOfProposal(killSwitch(), 1200)
+    assert.equal(v.state, 'unavailable')
+    assert.equal(v.headline, KILL_HEADLINE)
+    assert.equal(v.sentence, KILL_SENTENCE)
+    assert.equal(v.code, null)
+    assert.equal(v.elapsed, 'took 1 second')
+  })
+
+  test('it says the rest of the page is unaffected and to classify by hand, and offers no retry', () => {
+    const v = viewOfProposal(killSwitch(), 1)
+    assert.match(v.sentence, /The rest of this page is unaffected\./)
+    assert.match(v.sentence, /Classify the item by hand\./)
+    assert.ok(!/try again|retry|again in a moment|keep waiting/i.test(`${v.headline} ${v.sentence}`))
+  })
+
+  test('another AI refusal keeps its old wording', () => {
+    for (const reason of ['AI_DATA_CLASS_REFUSED', 'AI_RESIDENCY_REFUSED', 'AI_AUTHORITY_EXCEEDED', 'AI_SOMETHING_NEW']) {
+      const v = viewOfProposal(failure(apiError(403, reason)), 1)
+      assert.equal(v.state, 'review', reason)
+      assert.equal(v.headline, 'Set aside for a person to review', reason)
+      assert.equal(
+        v.sentence,
+        'The AI was not allowed to answer this request. Classify the item by hand, or ask a reviewer. Nothing was changed.',
+        reason,
+      )
+    }
+  })
+
+  test('a 403 with no code, or a code that is not a word, keeps its old wording', () => {
+    for (const ending of [noCode(), failure(apiError(403, undefined)), failure(Object.assign(new Error('x'), { status: 403, reasonCode: 7 })),
+      failure(Object.assign(new Error('x'), { status: 403, reasonCode: null }))]) {
+      const v = viewOfProposal(ending, 1)
+      assert.equal(v.state, 'review')
+      assert.match(v.sentence, /was not allowed to answer this request/)
+    }
+  })
+
+  test('the kill-switch code on any other status is not read as the kill switch', () => {
+    for (const status of [400, 401, 422, 500, 503]) {
+      const v = viewOfProposal(failure(apiError(status, 'AI_KILL_SWITCH_ENGAGED')), 1)
+      assert.notEqual(v.headline, KILL_HEADLINE, String(status))
+    }
+  })
+
+  test('the new sentence differs from every other state, and no reason code is shown', () => {
+    const kill = viewOfProposal(killSwitch(), 1)
+    const others = [
+      viewOfProposal(proposed(), 1), viewOfProposal(reviewRequired('AI_GATEWAY_UNAVAILABLE'), 1),
+      viewOfProposal(reviewRequired('AI_GATEWAY_REPLY_UNEVIDENCED'), 1), viewOfProposal(reviewRequired('AI_PROPOSAL_NOT_AN_ONTOLOGY_NODE'), 1),
+      viewOfProposal(failure(apiError(403)), 1), viewOfProposal(failure(transportError()), 1),
+      viewOfProposal(failure(apiError(400)), 1), viewOfProposal(failure(apiError(401)), 1), viewOfWaiting(SLOW_AFTER_MS),
+    ]
+    for (const v of others) {
+      assert.notEqual(v.sentence, kill.sentence)
+      assert.notEqual(v.headline, kill.headline)
+    }
+    const shown = `${kill.headline} ${kill.sentence} ${kill.elapsed}`
+    assert.ok(!/AI_[A-Z_]+/.test(shown) && !/KILL_SWITCH|ENGAGED/.test(shown), shown)
   })
 })

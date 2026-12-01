@@ -163,7 +163,7 @@ export const IntelligencePage = ({ session, route }: PageProps) => {
           </div>
           {/* The seconds count sits outside the live region, so it is not read out every second. */}
           {shownElapsed === null || (endView?.state === 'proposed' && proposal !== null) ? null : <p className="ztax-note muted" style={{ marginTop: 0 }}>{shownElapsed}</p>}
-          {!action.busy && endView?.state === 'proposed' && proposal !== null ? <ProposalCard proposal={proposal} elapsed={shownElapsed} /> : null}
+          {!action.busy && endView?.state === 'proposed' && proposal !== null ? <ProposalCard proposal={proposal} elapsed={shownElapsed} signedIn={session.user} /> : null}
         </Card>
       </Columns>
     </div>

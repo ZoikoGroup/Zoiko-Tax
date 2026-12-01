@@ -6,6 +6,7 @@ import '../../pages/obligations.css'
 import '../../pages/intelligence/intelligence.css'
 import { ztax } from '../../platform/client'
 import { Field, Id, Submit } from '../../ui/kit'
+import { AI_SUGGESTION_LABEL } from './aiLabel'
 import { CODE_MAX, NOTE_MAX, REASON_MAX, buildDecisionRequest } from './decisionRequest'
 import { EvidenceIdValue } from './EvidenceIdValue'
 import { evidenceIdText } from './evidenceId'
@@ -18,6 +19,7 @@ import {
   type ReviewerActionKind,
 } from './reviewDecision'
 import { viewOfDecision, type DecisionView } from './viewOfDecision'
+import { decidedByText, type DecidingPerson } from './viewOfDecider'
 
 type Proposal = S<'ClassificationProposal'>
 
@@ -33,7 +35,53 @@ type Proposal = S<'ClassificationProposal'>
 
 type Saved = S<'ClassificationDecision'>
 
-const ReviewerPanel = ({ proposal, onAccept }: { proposal: Proposal; onAccept?: (code: string) => void }) => {
+/**
+ * A decision that is on record: how it ended, who decided (when this screen
+ * saved it) and what was decided. The person is the signed-in one, read from
+ * the session, never the AI and never a raw id. When the decision was already
+ * on record from before (a 409), `saved` is null and nothing here says who.
+ */
+export const SavedDecision = ({ view, saved, proposal, signedIn }: {
+  view: DecisionView
+  saved: Saved | null
+  proposal: Proposal
+  signedIn?: DecidingPerson | null | undefined
+}) => {
+  const decidedBy = saved === null ? null : decidedByText(signedIn, saved.reviewerUserId)
+  return (
+    <>
+      <p className="ztax-note" style={{ fontWeight: 600, marginBottom: 4 }}>{view.headline}</p>
+      <p className="ztax-note" style={{ marginTop: 0 }}>{view.sentence}</p>
+      {decidedBy === null ? null : <p className="ztax-note" style={{ marginTop: 0 }}>{decidedBy}</p>}
+      {saved === null ? null : (
+        <dl className="ztax-kv" style={{ marginTop: 8 }}>
+          <dt>Action</dt>
+          <dd>{reviewerActions.find((a) => a.kind === saved.action)?.label ?? saved.action}</dd>
+          <dt>Reason</dt>
+          <dd>{saved.reason}</dd>
+          {saved.action === 'MODIFY' ? (
+            <>
+              <dt>Original code (unchanged)</dt>
+              <dd className="mono">{proposal.proposedCode}</dd>
+              <dt>Reviewer&apos;s code</dt>
+              <dd className="mono">{saved.modifiedCode}</dd>
+            </>
+          ) : null}
+          {saved.note === undefined ? null : (
+            <>
+              <dt>Note</dt>
+              <dd>{saved.note}</dd>
+            </>
+          )}
+          <dt>Decided</dt>
+          <dd className="mono">{saved.decidedAt}</dd>
+        </dl>
+      )}
+    </>
+  )
+}
+
+const ReviewerPanel = ({ proposal, onAccept, signedIn }: { proposal: Proposal; onAccept?: (code: string) => void; signedIn?: DecidingPerson | null | undefined }) => {
   const [pending, setPending] = useState<ReviewerActionKind | null>(null)
   const [reason, setReason] = useState('')
   const [note, setNote] = useState('')
@@ -94,34 +142,7 @@ const ReviewerPanel = ({ proposal, onAccept }: { proposal: Proposal; onAccept?: 
   return (
     <>
       {onRecord === null ? null : (
-        <>
-          <p className="ztax-note" style={{ fontWeight: 600, marginBottom: 4 }}>{onRecord.view.headline}</p>
-          <p className="ztax-note" style={{ marginTop: 0 }}>{onRecord.view.sentence}</p>
-          {onRecord.saved === null ? null : (
-            <dl className="ztax-kv" style={{ marginTop: 8 }}>
-              <dt>Action</dt>
-              <dd>{reviewerActions.find((a) => a.kind === onRecord.saved?.action)?.label ?? onRecord.saved.action}</dd>
-              <dt>Reason</dt>
-              <dd>{onRecord.saved.reason}</dd>
-              {onRecord.saved.action === 'MODIFY' ? (
-                <>
-                  <dt>Original code (unchanged)</dt>
-                  <dd className="mono">{proposal.proposedCode}</dd>
-                  <dt>Reviewer&apos;s code</dt>
-                  <dd className="mono">{onRecord.saved.modifiedCode}</dd>
-                </>
-              ) : null}
-              {onRecord.saved.note === undefined ? null : (
-                <>
-                  <dt>Note</dt>
-                  <dd>{onRecord.saved.note}</dd>
-                </>
-              )}
-              <dt>Decided</dt>
-              <dd className="mono">{onRecord.saved.decidedAt}</dd>
-            </dl>
-          )}
-        </>
+        <SavedDecision view={onRecord.view} saved={onRecord.saved} proposal={proposal} signedIn={signedIn} />
       )}
 
       {onRecord !== null ? null : pending === null ? (
@@ -186,7 +207,7 @@ const ReviewerPanel = ({ proposal, onAccept }: { proposal: Proposal; onAccept?: 
  * provenance and the review panel. Shown only for a proposed result. With no
  * `onAccept` it behaves exactly as the Intelligence page always has.
  */
-export const ProposalCard = ({ proposal, onAccept, elapsed }: { proposal: Proposal; onAccept?: (code: string) => void; elapsed?: string | null }) => {
+export const ProposalCard = ({ proposal, onAccept, elapsed, signedIn }: { proposal: Proposal; onAccept?: (code: string) => void; elapsed?: string | null; signedIn?: DecidingPerson | null | undefined }) => {
   const provenance = proposal.provenance
   if (provenance === undefined || provenance === null) {
     return null
@@ -230,8 +251,7 @@ export const ProposalCard = ({ proposal, onAccept, elapsed }: { proposal: Propos
         )}
 
         <p className="ztax-intel-disclosure">
-          AI-generated suggestion. General information, not tax advice or an authoritative determination.
-          Deterministic processing decides. It can be wrong. A qualified person must review it before anything relies on it.
+          {AI_SUGGESTION_LABEL} Deterministic processing decides.
         </p>
       </div>
 
@@ -251,7 +271,7 @@ export const ProposalCard = ({ proposal, onAccept, elapsed }: { proposal: Propos
       <p className="ztax-intel-review-hint">
         Record Accept, Reject, Modify or Escalate with a reason. Saving a decision does not change the item&apos;s classification.
       </p>
-      <ReviewerPanel key={proposal.id} proposal={proposal} {...(onAccept === undefined ? {} : { onAccept })} />
+      <ReviewerPanel key={proposal.id} proposal={proposal} signedIn={signedIn} {...(onAccept === undefined ? {} : { onAccept })} />
 
       <div className="ztax-intel-divider" />
 
@@ -273,7 +293,7 @@ export const ProposalCard = ({ proposal, onAccept, elapsed }: { proposal: Propos
         <p>
           The code is checked for ontology format; whether it is an approved ontology node is checked only when an approved list is configured.
         </p>
-        <p>The full audit record is kept by the AI service and is not shown on this page.</p>
+        <p>A record that this AI call happened is kept. The request and the answer text are not shown here.</p>
       </details>
     </div>
   )

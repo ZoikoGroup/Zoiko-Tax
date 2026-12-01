@@ -31,7 +31,7 @@ import { ObligationsPage } from './pages/ObligationsPage'
 import { ReconcilePage } from './pages/ReconcilePage'
 import { RegulatoryNoticesPage } from './pages/RegulatoryNoticesPage'
 import { RemittancePage } from './pages/RemittancePage'
-import { ReportsDemoPage } from './pages/ReportsDemoPage'
+import { ReportsDemoRoute } from './pages/ReportsDemoRoute'
 import { ReportsPage } from './pages/ReportsPage'
 import { ShadowPage } from './pages/ShadowPage'
 import { SubscriptionsPage } from './pages/SubscriptionsPage'
@@ -40,6 +40,7 @@ import { WorkpapersPage } from './pages/WorkpapersPage'
 import type { PageProps } from './pages/types'
 import { CellHealth } from './platform/CellHealth'
 import { ztax } from './platform/client'
+import { reportsDemoEnabled } from './platform/reportsDemo'
 
 /**
  * The secret from a set-password link, read once when the page loads. The
@@ -185,7 +186,11 @@ export function App() {
           case 'reports':
             return <ReportsPage {...page} />
           case 'reports-demo':
-            return <ReportsDemoPage />
+            // Not part of a production build: the page is not loaded, and the
+            // person lands on the dashboard (platform/reportsDemo.ts).
+            return reportsDemoEnabled(import.meta.env.PROD)
+              ? <ReportsDemoRoute />
+              : <HomePage {...page} capabilities={capabilities} />
           case 'documents':
             return <DocumentsPage {...page} />
           case 'evidence':
