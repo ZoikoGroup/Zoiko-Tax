@@ -27,12 +27,45 @@ type ClassificationDecisionService struct {
 	tx    port.TxManager
 	clock clock.Clock
 	ids   idgen.Generator
+	// approved is optional; with no list the approved-list check is off.
+	approved ApprovedCodes
 }
 
 // NewClassificationDecisionService wires the service.
 func NewClassificationDecisionService(store port.ClassificationDecisionRepository, audit port.AuditRepository,
 	tx port.TxManager, clk clock.Clock, ids idgen.Generator) *ClassificationDecisionService {
 	return &ClassificationDecisionService{store: store, audit: audit, tx: tx, clock: clk, ids: ids}
+}
+
+// WithApprovedCodes turns on the approved-list check: a decision that relies on
+// a code not approved at the time of the decision is refused before anything is
+// written. It uses the service's own clock, which is the one the propose service
+// is given. A nil list leaves the check off.
+func (s *ClassificationDecisionService) WithApprovedCodes(c ApprovedCodes) *ClassificationDecisionService {
+	s.approved = c
+	return s
+}
+
+// checkApproved refuses a decision that relies on a code that is not approved
+// now: the proposed code for ACCEPT, the modified code for MODIFY. REJECT and
+// ESCALATE rely on no code. The message is fixed and never holds a code.
+func (s *ClassificationDecisionService) checkApproved(d classification.ReviewDecision) error {
+	if s.approved == nil {
+		return nil
+	}
+	field, code := "", ""
+	switch d.Action {
+	case classification.ActionAccept:
+		field, code = "proposedCode", d.ProposedCode
+	case classification.ActionModify:
+		field, code = "modifiedCode", d.ModifiedCode
+	default:
+		return nil
+	}
+	if !s.approved.Approved(code, s.clock.Now()) {
+		return errs.Invalid(field, errs.ReasonInvalidValue, "The code is not on the approved ontology list at this time.")
+	}
+	return nil
 }
 
 var classificationDecisionRoles = []security.Role{security.RoleOperator, security.RoleAnalyst}
@@ -64,6 +97,9 @@ func (s *ClassificationDecisionService) Record(ctx context.Context, in DecisionI
 		ReviewerID: sc.Subject(), DecidedAt: s.clock.Now().UTC().Truncate(time.Microsecond),
 	}
 	if err := d.Validate(); err != nil {
+		return classification.ReviewDecision{}, err
+	}
+	if err := s.checkApproved(d); err != nil {
 		return classification.ReviewDecision{}, err
 	}
 	tx, txCtx, err := s.tx.Begin(ctx)
