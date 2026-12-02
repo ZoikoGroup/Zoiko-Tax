@@ -43,7 +43,7 @@ An approved-list file is a JSON object with the following shape::
                 "effective_to": "2026-12-31"
             },
             {
-                "code": "ontology:telecom/data/broadband",
+                "code": "ontology:telecom/data/fixed-broadband",
                 "effective_from": "2024-01-01"
             }
         ]

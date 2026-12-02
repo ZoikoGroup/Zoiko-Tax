@@ -200,8 +200,10 @@ class TestHealthServerEndpoints:
                 metrics_text
             )
             assert 'ztax_gateway_tokens_total{direction="input"} 0' in metrics_text
-            assert 'ztax_gateway_call_latency_ms_bucket{le="+Inf"} 3' in metrics_text
-            assert 'ztax_gateway_call_latency_ms_bucket{le="5000"} 3' in metrics_text
+            # Only the call that reached the runtime is timed; the two refusals
+            # (0 ms, BLOCK) are counted as calls but not in the latency histogram.
+            assert 'ztax_gateway_call_latency_ms_bucket{le="+Inf"} 1' in metrics_text
+            assert 'ztax_gateway_call_latency_ms_bucket{le="5000"} 1' in metrics_text
         finally:
             srv.stop()
 
@@ -250,3 +252,37 @@ class TestHealthServerEndpoints:
             assert json.loads(body) == {"status": "not_ready", "reason": "shutting_down"}
         finally:
             srv3.stop()
+
+
+def test_a_busy_health_port_stops_start_up_with_exit_code_2(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The bind error is simulated: a real busy port behaves differently on each OS."""
+    import errno
+
+    from ztax_gateway import health_server as hs
+    from ztax_gateway import server as srv
+
+    class _BusyServer:
+        def __init__(self, *_args: object, **_kwargs: object) -> None:
+            raise OSError(errno.EADDRINUSE, "Address already in use")
+
+    def _must_not_serve(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("serve() must not be reached when the health port is busy")
+
+    monkeypatch.setattr(hs, "HealthServer", _BusyServer)
+    monkeypatch.setattr(srv, "serve", _must_not_serve)
+
+    config_dir = Path(__file__).resolve().parent.parent / "config"
+    monkeypatch.setenv("ZTAX_GATEWAY_CONFIG", str(config_dir / "registry.live-demo.json"))
+    monkeypatch.setenv("ZTAX_GATEWAY_REGION", "local")
+    monkeypatch.setenv("ZTAX_GATEWAY_AI_TRAIN", _TRAIN)
+    monkeypatch.setenv("ZTAX_GATEWAY_RUNTIME", "fake")
+    monkeypatch.setenv("ZTAX_ENVIRONMENT", "development")
+    monkeypatch.setenv(ENV_HEALTH_ADDRESS, "127.0.0.1:18081")
+    monkeypatch.delenv("ZTAX_GATEWAY_PROMPT_PROFILES", raising=False)
+
+    assert main() == 2
+    err = capsys.readouterr().err
+    assert "could not bind" in err
+    assert "18081" not in err  # fixed text: no address, no errno

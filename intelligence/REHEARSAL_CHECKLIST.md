@@ -259,8 +259,9 @@ docker compose logs ztax-model-gateway
    - The actual guard decision (`PASS` or `ABSTAIN`) lives here, **not** in the initial record.
    - Source: `LIVE_DEMO.md §6` "Evidence record vs answer-checked event".
 
-**Say aloud:** Evidence records are sealed but not tamper-evident in the sense that an
-independent audit system would require. Source: `EVIDENCE.md`.
+**Say aloud:** Evidence records are private append-only storage. They are not sealed and
+not tamper-evident in the sense that an independent audit system would require. Source:
+`EVIDENCE.md`.
 
 **Failure signs**
 
@@ -275,7 +276,7 @@ independent audit system would require. Source: `EVIDENCE.md`.
 
 **What to do**
 
-Cause a model failure, timeout (> 45 s), or format error. Options:
+Cause a model failure, timeout (> 4 s, the gateway's per-call deadline), or format error. Options:
 
 - Stop the Groq key from working (temporarily use a bad key in `.env` and restart the container).
 - Use a description that reliably makes the model produce a non-`ontology:` reply on the main
@@ -374,7 +375,7 @@ box is what **not** to claim.
 |---|---|
 | Any accuracy figure | No gold set has been evaluated; thresholds are null drafts. |
 | "This is the approved list" | The list is synthetic (`synthetic-demo-v0`). The real list awaits D-05. |
-| "Evidence is tamper-evident" | Records are sealed but independent audit-system tamper-evidence is not in place. |
+| "Evidence is tamper-evident" | Records are private append-only storage. They are not sealed, and independent audit-system tamper-evidence is not in place. |
 | "The local runtime enforces loopback" | `LocalModelRuntime` validates the endpoint is HTTP/HTTPS with a non-empty hostname; it does not yet enforce that the host is loopback-only. Source: `LIVE_DEMO.md §Evaluation harness`. |
 | "Cost is calculated" | `monetary_cost_usd` defaults to `0.0`; no `TokenPricing` is wired in `gateway_factory.py` for the demo. |
 

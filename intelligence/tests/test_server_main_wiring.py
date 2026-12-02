@@ -1,271 +1,262 @@
-"""Tests for server.main() wiring (S3).
+"""How ``server.main()`` builds its Gateway on each start-up path.
 
-Covers:
-- Hosted mode startup validation of all new env vars.
-- Gateway timeout out-of-range → exit 2.
-- Fake/unconfigured without prompt profiles → direct Gateway + ONE warning.
-- Fake/unconfigured with prompt profiles → build_gateway path.
-- Unknown runtime value → exit 2.
-- Missing required base vars → exit 2.
+``main()`` has three ways to build the Gateway, and the base stack depends on the plain one:
+
+* ``hosted``: always through ``build_gateway`` (prompt profiles, evidence file, a runtime
+  deadline strictly between 3 s and 5 s).
+* fake or unconfigured **with** ``ZTAX_GATEWAY_PROMPT_PROFILES``: through ``build_gateway``.
+* fake or unconfigured **without** prompt profiles: the direct ``Gateway(...)`` construction,
+  kept so a plain ``docker compose up`` starts with no new settings. One warning says what is
+  off.
+
+These tests pin that behaviour. They replace ``serve`` with a stub, so no port is opened, no
+health server starts and no provider is called. Synthetic data only.
 """
 
 from __future__ import annotations
 
-import json
 import logging
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from ztax_gateway.hosted_runtime import (
-    ENV_API_KEY,
-    ENV_ENDPOINT,
-    ENV_MODEL,
-    ENV_SYNTHETIC_ONLY,
-)
+from ztax_gateway import server
+from ztax_gateway.evidence_file_sink import FanOutEvidenceSink, FileEvidenceSink
+from ztax_gateway.evidence_sink import LoggingEvidenceSink
+from ztax_gateway.fake_runtime import FakeRuntime
+from ztax_gateway.runtime import UnconfiguredRuntime
+from ztax_gateway.server import Gateway
 
-# ---------------------------------------------------------------------------
-# Minimal config file fixture
-# ---------------------------------------------------------------------------
-
-_ROUTE_DOC = {
-    "use_cases": [
-        {
-            "use_case_id": "classification-review",
-            "owner": "team-ai",
-            "description": "Propose a code",
-            "max_risk_tier": "T2",
-            "max_authority": "A1",
-            "permitted_regions": ["euc1-dev-01"],
-            "permitted_data_classes": ["P0"],
-        }
-    ],
-    "routes": [
-        {
-            "use_case_id": "classification-review",
-            "model_profile": "model:cls@1",
-            "provider_profile": "provider:groq",
-            "prompt_profile": "cls-v4",
-        }
-    ],
-}
+_CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
+_DEV_REGISTRY = _CONFIG_DIR / "registry.dev.json"
+_DEMO_REGISTRY = _CONFIG_DIR / "registry.live-demo.json"
+_DEMO_PROFILES = _CONFIG_DIR / "prompt_profiles.live-demo.json"
+_NO_PROFILES_WARNING = "ZTAX_GATEWAY_PROMPT_PROFILES is not set"
 
 
-@pytest.fixture()
-def config_file(tmp_path: Path) -> Path:
-    p = tmp_path / "config.json"
-    p.write_text(json.dumps(_ROUTE_DOC))
-    return p
+class _StubServer:
+    def wait_for_termination(self) -> None:
+        return None
 
 
-@pytest.fixture()
-def profiles_file(tmp_path: Path) -> Path:
-    profiles = {
-        "cls-v4": {
-            "classification_proposal": "You are a DEMO ONLY classification assistant…",
-        }
-    }
-    p = tmp_path / "profiles.json"
-    p.write_text(json.dumps(profiles))
-    return p
+class _Capture:
+    """Records the Gateway that ``main()`` hands to ``serve``."""
+
+    def __init__(self) -> None:
+        self.gateway: Gateway | None = None
+
+    def serve(self, gateway: Gateway, *_args: Any, **_kwargs: Any) -> tuple[_StubServer, None]:
+        self.gateway = gateway
+        return _StubServer(), None
+
+    def built(self) -> Gateway:
+        assert self.gateway is not None, "main() never reached serve()"
+        return self.gateway
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
+@pytest.fixture
+def capture(monkeypatch: pytest.MonkeyPatch) -> _Capture:
+    """A clean ZTAX_* environment, ``serve`` stubbed, and the dev registry configured."""
+    import os
 
-_BASE_ENV = {
-    "ZTAX_GATEWAY_CONFIG": "/tmp/config.json",
-    "ZTAX_GATEWAY_REGION": "euc1-dev-01",
-    "ZTAX_GATEWAY_AI_TRAIN": "ai-2027.03.1",
-    "ZTAX_ENVIRONMENT": "development",
-    "ZTAX_GATEWAY_INSECURE_LOCAL": "true",
-}
+    for name in [n for n in os.environ if n.startswith("ZTAX_")]:
+        monkeypatch.delenv(name, raising=False)
+    cap = _Capture()
+    monkeypatch.setattr(server, "serve", cap.serve)
+    monkeypatch.setenv("ZTAX_GATEWAY_CONFIG", str(_DEV_REGISTRY))
+    monkeypatch.setenv("ZTAX_GATEWAY_REGION", "local")
+    monkeypatch.setenv("ZTAX_GATEWAY_AI_TRAIN", "0.0.0-dev")
+    return cap
 
 
-def _set_env(monkeypatch: pytest.MonkeyPatch, **extra: str) -> None:
-    for k, v in {**_BASE_ENV, **extra}.items():
-        monkeypatch.setenv(k, v)
-    # Remove any leaked hosted vars from the environment
-    for var in (
-        "ZTAX_GATEWAY_RUNTIME",
-        ENV_SYNTHETIC_ONLY,
-        ENV_MODEL,
-        ENV_API_KEY,
-        ENV_ENDPOINT,
-        "ZTAX_GATEWAY_RUNTIME_TIMEOUT_SECONDS",
-        "ZTAX_GATEWAY_PROMPT_PROFILES",
-    ):
-        monkeypatch.delenv(var, raising=False)
+def _with_prompt_profiles(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ZTAX_GATEWAY_CONFIG", str(_DEMO_REGISTRY))
+    monkeypatch.setenv("ZTAX_GATEWAY_PROMPT_PROFILES", str(_DEMO_PROFILES))
+
+
+def _no_warning(caplog: pytest.LogCaptureFixture) -> bool:
+    return not any(_NO_PROFILES_WARNING in r.getMessage() for r in caplog.records)
 
 
 # ---------------------------------------------------------------------------
-# _runtime() guard tests
+# The plain path: no prompt profiles, nothing new required
 # ---------------------------------------------------------------------------
 
-class TestRuntimeGuards:
-    def test_unconfigured_returns_unconfigured_runtime(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.delenv("ZTAX_GATEWAY_RUNTIME", raising=False)
-        from ztax_gateway.runtime import UnconfiguredRuntime
-        from ztax_gateway.server import _runtime
-        rt = _runtime()
-        assert isinstance(rt, UnconfiguredRuntime)
 
-    def test_fake_in_dev_returns_fake_runtime(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("ZTAX_GATEWAY_RUNTIME", "fake")
-        monkeypatch.setenv("ZTAX_ENVIRONMENT", "development")
-        from ztax_gateway.fake_runtime import FakeRuntime
-        from ztax_gateway.server import _runtime
-        rt = _runtime()
-        assert isinstance(rt, FakeRuntime)
-
-    def test_fake_outside_dev_exits_2(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("ZTAX_GATEWAY_RUNTIME", "fake")
-        monkeypatch.setenv("ZTAX_ENVIRONMENT", "staging")
-        from ztax_gateway.server import _runtime
-        with pytest.raises(SystemExit) as exc:
-            _runtime()
-        assert exc.value.code == 2
-
-    def test_unknown_runtime_exits_2(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("ZTAX_GATEWAY_RUNTIME", "typo")
-        from ztax_gateway.server import _runtime
-        with pytest.raises(SystemExit) as exc:
-            _runtime()
-        assert exc.value.code == 2
-
-    def test_hosted_missing_all_guards_exits_2(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("ZTAX_GATEWAY_RUNTIME", "hosted")
-        monkeypatch.delenv(ENV_SYNTHETIC_ONLY, raising=False)
-        from ztax_gateway.server import _runtime
-        with pytest.raises(SystemExit) as exc:
-            _runtime()
-        assert exc.value.code == 2
+def test_default_start_is_unconfigured_and_needs_no_evidence_path(
+    capture: _Capture, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.WARNING):
+        assert server.main() == 0
+    gateway = capture.built()
+    assert isinstance(gateway._runtime, UnconfiguredRuntime)
+    assert isinstance(gateway._evidence_sink, LoggingEvidenceSink)
+    assert gateway._prompt_registry is None
+    assert gateway._runtime_timeout is None
+    assert not _no_warning(caplog)
 
 
-# ---------------------------------------------------------------------------
-# main() gateway-timeout validation
-# ---------------------------------------------------------------------------
+def test_fake_runtime_starts_in_development_without_prompt_profiles(
+    capture: _Capture, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv("ZTAX_GATEWAY_RUNTIME", "fake")
+    monkeypatch.setenv("ZTAX_ENVIRONMENT", "development")
+    with caplog.at_level(logging.WARNING):
+        assert server.main() == 0
+    gateway = capture.built()
+    assert isinstance(gateway._runtime, FakeRuntime)
+    assert isinstance(gateway._evidence_sink, LoggingEvidenceSink)
+    assert gateway._prompt_registry is None
+    assert not _no_warning(caplog)
 
-class TestMainGatewayTimeout:
-    """main() must exit 2 when ZTAX_GATEWAY_RUNTIME_TIMEOUT_SECONDS is out of range."""
 
-    def _hosted_env(
-        self, monkeypatch: pytest.MonkeyPatch, config_file: Path, timeout: str
-    ) -> None:
-        monkeypatch.setenv("ZTAX_GATEWAY_CONFIG", str(config_file))
-        monkeypatch.setenv("ZTAX_GATEWAY_REGION", "euc1-dev-01")
-        monkeypatch.setenv("ZTAX_GATEWAY_AI_TRAIN", "ai-2027.03.1")
-        monkeypatch.setenv("ZTAX_ENVIRONMENT", "development")
-        monkeypatch.setenv("ZTAX_GATEWAY_RUNTIME", "hosted")
-        monkeypatch.setenv(ENV_SYNTHETIC_ONLY, "true")
-        monkeypatch.setenv(ENV_MODEL, "llama3-8b-8192")
-        monkeypatch.setenv(ENV_API_KEY, "sk-test-key-not-real")
-        monkeypatch.setenv("ZTAX_GATEWAY_PROMPT_PROFILES", "/nonexistent/profiles.json")
-        monkeypatch.setenv("ZTAX_GATEWAY_RUNTIME_TIMEOUT_SECONDS", timeout)
+def test_fake_runtime_is_refused_outside_development(
+    capture: _Capture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ZTAX_GATEWAY_RUNTIME", "fake")
+    monkeypatch.setenv("ZTAX_ENVIRONMENT", "production")
+    with pytest.raises(SystemExit) as exc:
+        server.main()
+    assert exc.value.code == 2
+    assert capture.gateway is None
 
-    def test_timeout_exactly_3_exits_2(
-        self, monkeypatch: pytest.MonkeyPatch, config_file: Path
-    ) -> None:
-        self._hosted_env(monkeypatch, config_file, "3.0")
-        from ztax_gateway.server import main
-        result = main()
-        assert result == 2
 
-    def test_timeout_exactly_5_exits_2(
-        self, monkeypatch: pytest.MonkeyPatch, config_file: Path
-    ) -> None:
-        self._hosted_env(monkeypatch, config_file, "5.0")
-        from ztax_gateway.server import main
-        result = main()
-        assert result == 2
+def test_unknown_runtime_value_is_refused(
+    capture: _Capture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ZTAX_GATEWAY_RUNTIME", "gpt")
+    with pytest.raises(SystemExit) as exc:
+        server.main()
+    assert exc.value.code == 2
+    assert capture.gateway is None
 
-    def test_timeout_above_5_exits_2(
-        self, monkeypatch: pytest.MonkeyPatch, config_file: Path
-    ) -> None:
-        self._hosted_env(monkeypatch, config_file, "10.0")
-        from ztax_gateway.server import main
-        result = main()
-        assert result == 2
 
-    def test_timeout_below_3_exits_2(
-        self, monkeypatch: pytest.MonkeyPatch, config_file: Path
-    ) -> None:
-        self._hosted_env(monkeypatch, config_file, "1.0")
-        from ztax_gateway.server import main
-        result = main()
-        assert result == 2
-
-    def test_timeout_non_numeric_exits_2(
-        self, monkeypatch: pytest.MonkeyPatch, config_file: Path
-    ) -> None:
-        self._hosted_env(monkeypatch, config_file, "fast")
-        from ztax_gateway.server import main
-        result = main()
-        assert result == 2
-
-    def test_valid_timeout_in_range_accepted(self) -> None:
-        """Check in-range values pass the numeric guard (not full main() — no config file)."""
-        for val in ("3.5", "4.0", "4.9"):
-            assert 3.0 < float(val) < 5.0
+def test_missing_required_settings_return_2(
+    capture: _Capture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("ZTAX_GATEWAY_REGION")
+    assert server.main() == 2
+    assert capture.gateway is None
 
 
 # ---------------------------------------------------------------------------
-# main() base-var check
+# The build_gateway path: prompt profiles set
 # ---------------------------------------------------------------------------
 
-class TestMainBaseVars:
-    def test_missing_config_exits_2(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("ZTAX_GATEWAY_REGION", "euc1-dev-01")
-        monkeypatch.setenv("ZTAX_GATEWAY_AI_TRAIN", "ai-2027.03.1")
-        monkeypatch.delenv("ZTAX_GATEWAY_CONFIG", raising=False)
-        from ztax_gateway.server import main
-        assert main() == 2
 
-    def test_missing_region_exits_2(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("ZTAX_GATEWAY_CONFIG", "/tmp/x.json")
-        monkeypatch.setenv("ZTAX_GATEWAY_AI_TRAIN", "ai-2027.03.1")
-        monkeypatch.delenv("ZTAX_GATEWAY_REGION", raising=False)
-        from ztax_gateway.server import main
-        assert main() == 2
+def test_fake_runtime_with_prompt_profiles_goes_through_build_gateway(
+    capture: _Capture, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv("ZTAX_GATEWAY_RUNTIME", "fake")
+    monkeypatch.setenv("ZTAX_ENVIRONMENT", "development")
+    _with_prompt_profiles(monkeypatch)
+    with caplog.at_level(logging.WARNING):
+        assert server.main() == 0
+    gateway = capture.built()
+    assert isinstance(gateway._runtime, FakeRuntime)
+    assert gateway._prompt_registry is not None
+    assert _no_warning(caplog)
+    # No evidence path was set, so the file sink is still off: not required.
+    assert isinstance(gateway._evidence_sink, LoggingEvidenceSink)
+
+
+def test_an_evidence_path_turns_the_file_sink_on(
+    capture: _Capture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("ZTAX_GATEWAY_RUNTIME", "fake")
+    monkeypatch.setenv("ZTAX_ENVIRONMENT", "development")
+    _with_prompt_profiles(monkeypatch)
+    monkeypatch.setenv("ZTAX_EVIDENCE_FILE_PATH", str(tmp_path / "evidence.jsonl"))
+    assert server.main() == 0
+    sink = capture.built()._evidence_sink
+    assert isinstance(sink, FanOutEvidenceSink)
+    assert isinstance(sink._primary, FileEvidenceSink)
+
+
+def test_an_unusable_evidence_path_stops_start_up(
+    capture: _Capture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("ZTAX_GATEWAY_RUNTIME", "fake")
+    monkeypatch.setenv("ZTAX_ENVIRONMENT", "development")
+    _with_prompt_profiles(monkeypatch)
+    monkeypatch.setenv("ZTAX_EVIDENCE_FILE_PATH", str(tmp_path / "missing" / "evidence.jsonl"))
+    assert server.main() == 2
+    assert capture.gateway is None
+
+
+def test_an_evidence_path_without_prompt_profiles_is_ignored_on_the_plain_path(
+    capture: _Capture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Documents a known limit: the plain path never reads the evidence settings."""
+    monkeypatch.setenv("ZTAX_EVIDENCE_FILE_PATH", str(tmp_path / "evidence.jsonl"))
+    assert server.main() == 0
+    assert isinstance(capture.built()._evidence_sink, LoggingEvidenceSink)
+
+
+def test_missing_prompt_profile_file_stops_start_up(
+    capture: _Capture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("ZTAX_GATEWAY_RUNTIME", "fake")
+    monkeypatch.setenv("ZTAX_ENVIRONMENT", "development")
+    monkeypatch.setenv("ZTAX_GATEWAY_PROMPT_PROFILES", str(tmp_path / "nope.json"))
+    assert server.main() == 2
+    assert capture.gateway is None
 
 
 # ---------------------------------------------------------------------------
-# main() warning when prompt profiles not set
+# The hosted path
 # ---------------------------------------------------------------------------
 
-class TestMainNoProfilesWarning:
-    def test_unconfigured_no_profiles_logs_one_warning(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        config_file: Path,
-        caplog: pytest.LogCaptureFixture,
-    ) -> None:
-        monkeypatch.setenv("ZTAX_GATEWAY_CONFIG", str(config_file))
-        monkeypatch.setenv("ZTAX_GATEWAY_REGION", "euc1-dev-01")
-        monkeypatch.setenv("ZTAX_GATEWAY_AI_TRAIN", "ai-2027.03.1")
-        monkeypatch.setenv("ZTAX_ENVIRONMENT", "development")
-        monkeypatch.setenv("ZTAX_GATEWAY_INSECURE_LOCAL", "true")
-        monkeypatch.delenv("ZTAX_GATEWAY_RUNTIME", raising=False)
-        monkeypatch.delenv("ZTAX_GATEWAY_PROMPT_PROFILES", raising=False)
 
-        # We call _runtime() + load_config + Gateway directly to avoid blocking on serve()
+def test_hosted_starts_through_build_gateway_with_the_default_deadline(
+    capture: _Capture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No provider is called: the runtime is only constructed, with a fake key and model."""
+    from ztax_gateway.hosted_runtime import HostedRuntime
 
-        from ztax_gateway.gateway_factory import ENV_PROMPT_PROFILES
-        from ztax_gateway.server import _env
+    monkeypatch.setenv("ZTAX_GATEWAY_RUNTIME", "hosted")
+    monkeypatch.setenv("ZTAX_ENVIRONMENT", "development")
+    monkeypatch.setenv("ZTAX_HOSTED_RUNTIME_SYNTHETIC_ONLY", "true")
+    monkeypatch.setenv("ZTAX_HOSTED_API_KEY", "test-key-not-real")
+    monkeypatch.setenv("ZTAX_HOSTED_MODEL", "test-model-pinned-1")
+    _with_prompt_profiles(monkeypatch)
+    assert server.main() == 0
+    gateway = capture.built()
+    assert isinstance(gateway._runtime, HostedRuntime)
+    assert gateway._prompt_registry is not None
+    assert gateway._runtime_timeout == 4.0  # between the runtime's 3 s and Go's 5 s
 
-        with caplog.at_level(logging.WARNING):
-            if not _env(ENV_PROMPT_PROFILES):
-                import logging as _logging
-                _logging.getLogger("ztax_gateway").warning(
-                    "gateway: ZTAX_GATEWAY_PROMPT_PROFILES is not set; "
-                    "the evidence file, prompt profiles and runtime timeout are off"
-                )
 
-        warnings_about_profiles = [
-            r for r in caplog.records
-            if "prompt profiles" in r.getMessage() and r.levelno == logging.WARNING
-        ]
-        assert len(warnings_about_profiles) >= 1
+def test_hosted_without_the_synthetic_acknowledgement_is_refused(
+    capture: _Capture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ZTAX_GATEWAY_RUNTIME", "hosted")
+    monkeypatch.setenv("ZTAX_ENVIRONMENT", "development")
+    _with_prompt_profiles(monkeypatch)
+    with pytest.raises(SystemExit) as exc:
+        server.main()
+    assert exc.value.code == 2
+    assert capture.gateway is None
+
+
+@pytest.mark.parametrize("value", ["3.0", "5.0", "2.5", "9", "abc"])
+def test_hosted_gateway_timeout_must_be_strictly_between_3_and_5(
+    capture: _Capture, monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("ZTAX_GATEWAY_RUNTIME", "hosted")
+    monkeypatch.setenv("ZTAX_GATEWAY_RUNTIME_TIMEOUT_SECONDS", value)
+    assert server.main() == 2
+    assert capture.gateway is None
+
+
+def test_hosted_without_prompt_profiles_is_refused(
+    capture: _Capture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ZTAX_GATEWAY_RUNTIME", "hosted")
+    monkeypatch.setenv("ZTAX_HOSTED_RUNTIME_SYNTHETIC_ONLY", "true")
+    monkeypatch.setenv("ZTAX_ENVIRONMENT", "development")
+    with pytest.raises(SystemExit) as exc:
+        server.main()
+    assert exc.value.code == 2
+    assert capture.gateway is None
