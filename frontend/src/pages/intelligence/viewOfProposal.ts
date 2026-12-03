@@ -80,6 +80,14 @@ export type Ending =
 
 const UNAFFECTED = 'Deterministic processing is unaffected.'
 
+// A 403 whose reason is not an AI rule is the person's own role (the explanation
+// screen reads it the same way): the AI was never asked.
+export const ROLE_REFUSED_HEADLINE = 'You are not allowed to ask'
+export const ROLE_REFUSED_SENTENCE = 'Your role cannot ask for a suggestion. This needs the Operator or Analyst role.'
+export const NOT_SET_UP_SENTENCE = 'AI assistance is not set up in this environment. Ask your administrator.'
+export const TOO_MANY_SENTENCE = 'Too many requests. Wait a moment, then try again.'
+export const NOT_FOUND_SENTENCE = 'That request was not found. Refresh the page. If it keeps happening, tell your administrator.'
+
 function wholeSeconds(ms: number): number {
   return Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 1000) : 0
 }
@@ -192,7 +200,13 @@ export function viewOfProposal(ending: Ending, elapsedMs: number): ProposalView 
     // timeout or no answer at all, means the AI could not be reached.
     const status = statusOf(ending.error)
     if (status === 403) {
-      if (reasonOf(ending.error) === KILL_SWITCH_REASON) return killSwitch(elapsedMs)
+      const reason = reasonOf(ending.error)
+      if (reason === KILL_SWITCH_REASON) return killSwitch(elapsedMs)
+      // A reason that is not an AI rule (FORBIDDEN) means no role. No reason at
+      // all keeps the older wording, as before.
+      if (reason !== null && !reason.startsWith('AI_')) {
+        return review(elapsedMs, ROLE_REFUSED_SENTENCE, ROLE_REFUSED_HEADLINE)
+      }
       return review(
         elapsedMs,
         'The AI was not allowed to answer this request. Classify the item by hand, or ask a reviewer. Nothing was changed.',
@@ -206,6 +220,26 @@ export function viewOfProposal(ending: Ending, elapsedMs: number): ProposalView 
         `Check the fields and try again. The description can be at most ${String(DESCRIPTION_MAX)} characters. Nothing was changed.`,
         'The request was not accepted',
       )
+    }
+    // Asking again cannot help a cell with no AI set up, or a request that is not found;
+    // waiting can help a rate limit. Each has its own words and none says "could not be reached".
+    if (status === 503) {
+      return {
+        state: 'unavailable', headline: 'AI assistance is not set up here', sentence: NOT_SET_UP_SENTENCE,
+        elapsed: tookText(elapsedMs), code: null,
+      }
+    }
+    if (status === 429) {
+      return {
+        state: 'unavailable', headline: 'Too many requests', sentence: TOO_MANY_SENTENCE,
+        elapsed: tookText(elapsedMs), code: null,
+      }
+    }
+    if (status === 404) {
+      return {
+        state: 'unavailable', headline: 'The request was not found', sentence: NOT_FOUND_SENTENCE,
+        elapsed: tookText(elapsedMs), code: null,
+      }
     }
     // The session ended: signing in again fixes it, trying again does not.
     if (status === 401) {

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 
+import { AI_ENTERED_BY_HAND } from '../components/ai/aiLabel'
 import { ztax } from '../platform/client'
 import { Card, Empty, ErrorNote, errorText, Field, Id, Loaded, newKey, PageHeader, Status, Submit, useAction, useLoad } from '../ui/kit'
 import { TabBar } from './determine/shared'
@@ -579,13 +580,13 @@ const DraftForm = ({ assessment, onDrafted }: { assessment: Assessment; onDrafte
       </label>
       {aiAssisted ? (
         <>
-          <Field label="AI use case"><input required maxLength={200} value={ai.useCase} onChange={(e) => { setAiField('useCase')(e.target.value) }} /></Field>
-          <Field label="Model profile"><input required maxLength={200} value={ai.modelProfile} onChange={(e) => { setAiField('modelProfile')(e.target.value) }} /></Field>
-          <Field label="Provider profile"><input required maxLength={200} value={ai.providerProfile} onChange={(e) => { setAiField('providerProfile')(e.target.value) }} /></Field>
-          <Field label="Prompt profile"><input required maxLength={200} value={ai.promptProfile} onChange={(e) => { setAiField('promptProfile')(e.target.value) }} /></Field>
-          <Field label="AI release train"><input required maxLength={200} value={ai.aiTrainVersion} onChange={(e) => { setAiField('aiTrainVersion')(e.target.value) }} /></Field>
-          <Field label="Invocation id" help="Optional, the Gateway evidence record id."><input maxLength={200} value={ai.invocationId} onChange={(e) => { setAiField('invocationId')(e.target.value) }} /></Field>
-          <Field label="The model's original text"><textarea required maxLength={4000} value={ai.draft} onChange={(e) => { setAiField('draft')(e.target.value) }} /></Field>
+          <Field label="AI use case" help={AI_ENTERED_BY_HAND}><input required maxLength={200} value={ai.useCase} onChange={(e) => { setAiField('useCase')(e.target.value) }} /></Field>
+          <Field label="Model profile" help={AI_ENTERED_BY_HAND}><input required maxLength={200} value={ai.modelProfile} onChange={(e) => { setAiField('modelProfile')(e.target.value) }} /></Field>
+          <Field label="Provider profile" help={AI_ENTERED_BY_HAND}><input required maxLength={200} value={ai.providerProfile} onChange={(e) => { setAiField('providerProfile')(e.target.value) }} /></Field>
+          <Field label="Prompt profile" help={AI_ENTERED_BY_HAND}><input required maxLength={200} value={ai.promptProfile} onChange={(e) => { setAiField('promptProfile')(e.target.value) }} /></Field>
+          <Field label="AI release train" help={AI_ENTERED_BY_HAND}><input required maxLength={200} value={ai.aiTrainVersion} onChange={(e) => { setAiField('aiTrainVersion')(e.target.value) }} /></Field>
+          <Field label="Invocation id" help={`Optional, the Gateway evidence record id. ${AI_ENTERED_BY_HAND}`}><input maxLength={200} value={ai.invocationId} onChange={(e) => { setAiField('invocationId')(e.target.value) }} /></Field>
+          <Field label="The model's original text" help={AI_ENTERED_BY_HAND}><textarea required maxLength={4000} value={ai.draft} onChange={(e) => { setAiField('draft')(e.target.value) }} /></Field>
         </>
       ) : null}
       <div className="ztax-form-actions"><Submit busy={draft.busy}>Draft</Submit></div>
@@ -711,7 +712,7 @@ const RecommendationDetail = ({ id, roles, me, onChanged, onClose }: {
                 {r.ai === undefined ? null : (
                   <>
                     <dt>AI provenance</dt>
-                    <dd>{r.ai.useCase} · model {r.ai.modelProfile} · provider {r.ai.providerProfile} · prompt {r.ai.promptProfile} · train {r.ai.aiTrainVersion}{r.ai.invocationId === undefined ? '' : ` · invocation ${r.ai.invocationId}`}</dd>
+                    <dd>{r.ai.useCase} · model {r.ai.modelProfile} · provider {r.ai.providerProfile} · prompt {r.ai.promptProfile} · train {r.ai.aiTrainVersion}{r.ai.invocationId === undefined ? '' : ` · invocation ${r.ai.invocationId}`}<br /><span className="muted">{AI_ENTERED_BY_HAND}</span></dd>
                     <dt>Model's original text</dt><dd>{r.ai.draft}</dd>
                   </>
                 )}

@@ -5,7 +5,9 @@
  * row's, cancels the request, and a cancelled request never updates the screen.
  * Every word on screen comes from viewOfExplanation: this file prints no
  * status, no reason code and no error text. The panel takes focus when it
- * opens and closes with Escape; the page gives focus back to the row's button.
+ * opens and closes with Escape pressed while focus is inside it; Escape typed
+ * anywhere else on the page leaves it open. The page gives focus back to the
+ * row's button.
  */
 import { useEffect, useRef, useState } from 'react'
 
@@ -123,13 +125,17 @@ export const ObligationExplainPanel = ({ obligationId, onClose }: { obligationId
   // Focus moves into the panel when it opens.
   useEffect(() => { panelRef.current?.focus() }, [])
 
-  // Escape closes the panel from anywhere on the page while it is open.
+  // Escape closes the panel only when the key is pressed inside it: the handler
+  // is on the panel element, so a key typed in any other field on the page never
+  // reaches it.
   useEffect(() => {
+    const panel = panelRef.current
+    if (panel === null) return undefined
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') closeRef.current()
     }
-    document.addEventListener('keydown', onKeyDown)
-    return () => { document.removeEventListener('keydown', onKeyDown) }
+    panel.addEventListener('keydown', onKeyDown)
+    return () => { panel.removeEventListener('keydown', onKeyDown) }
   }, [])
 
   const retry = () => {

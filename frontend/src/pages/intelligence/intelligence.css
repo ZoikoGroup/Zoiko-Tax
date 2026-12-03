@@ -206,6 +206,10 @@
   transform: rotate(90deg);
 }
 
+.ztax-intel-table-scroll {
+  overflow-x: auto;
+}
+
 .ztax-intel-details .ztax-action-table {
   margin-top: 8px;
   width: 100%;

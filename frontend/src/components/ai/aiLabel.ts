@@ -33,3 +33,21 @@ export const AI_EXPLAIN_ESCALATION_LINE =
 export const AI_SUGGEST_SOURCE_LINE =
   'Based only on the subject reference and description you entered. No tax rule or regulation was consulted.'
 export const AI_SUGGEST_ESCALATION_LINE = 'If you are unsure, record Escalate with a reason.'
+
+/**
+ * Shown beside AI provenance that a person typed in. The service keeps what it
+ * is given and does not check it against a call to the AI Gateway.
+ */
+export const AI_ENTERED_BY_HAND = 'Entered by hand. Not checked against an AI call.'
+
+/** The help under the reviewer's own code when modifying a proposal. */
+export const AI_MODIFY_CODE_HELP =
+  'A code in ontology format, e.g. ontology:telecom/voice/mobile. ' +
+  'If the service has an approved list, a code that is not on it is refused and nothing is saved.'
+
+/** Read out by the status region on the Intelligence page, and not shown. */
+export const AI_PROPOSAL_READY_LINE = 'A proposal is ready for your review.'
+export const AI_DECISION_SAVED_LINE = 'Decision saved.'
+
+/** What a proposal card says when the answer came back without its provenance. */
+export const AI_NO_USABLE_PROPOSAL = 'No usable proposal came back. Describe the item again, or classify it yourself.'

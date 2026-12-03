@@ -2,11 +2,13 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 
 import type { S } from '@zoikotax/sdk'
 
+import { AI_DECISION_SAVED_LINE } from '../components/ai/aiLabel'
 import { ProposalCard } from '../components/ai/ProposalCard'
 import { ztax } from '../platform/client'
 import { Card, Columns, Field, PageHeader, Submit, useAction } from '../ui/kit'
+import { ProposalStatus } from './intelligence/ProposalStatus'
 import {
-  DESCRIPTION_MAX, SUBJECT_REF_MAX, emptyNoteVisible, subjectRefNote, subjectRefToSend, viewOfProposal, viewOfWaiting, type ProposalView,
+  DESCRIPTION_MAX, SUBJECT_REF_MAX, subjectRefNote, subjectRefToSend, viewOfProposal, viewOfWaiting,
 } from './intelligence/viewOfProposal'
 import type { PageProps } from './types'
 import './obligations.css'
@@ -31,14 +33,6 @@ const sampleItems: ReadonlyArray<{ subjectRef: string; description: string }> = 
   },
 ]
 
-/** The words of an ending: headline and what to do next. The time is shown apart, outside the live region. */
-const EndingText = ({ view }: { view: ProposalView }) => (
-  <div className="ztax-stepper">
-    <p className="ztax-note" style={{ fontWeight: 600, marginBottom: 4 }}>{view.headline}</p>
-    <p className="ztax-note" style={{ marginTop: 0 }}>{view.sentence}</p>
-  </div>
-)
-
 export const IntelligencePage = ({ session, route }: PageProps) => {
   const canAsk = session.user.roles.some((r) => r === 'OPERATOR' || r === 'ANALYST')
   const [subjectRef, setSubjectRef] = useState('')
@@ -49,6 +43,8 @@ export const IntelligencePage = ({ session, route }: PageProps) => {
   const startedAt = useRef(0)
   const [waitedMs, setWaitedMs] = useState(0)
   const [tookMs, setTookMs] = useState<number | null>(null)
+  // What the status region says once a decision is on record; cleared with each new request.
+  const [decisionLine, setDecisionLine] = useState<string | null>(null)
 
   useEffect(() => {
     if (!action.busy) return undefined
@@ -64,6 +60,7 @@ export const IntelligencePage = ({ session, route }: PageProps) => {
     startedAt.current = Date.now()
     setWaitedMs(0)
     setTookMs(null)
+    setDecisionLine(null)
     // The time is recorded as the call ends, inside the same update as the
     // result, so the screen never shows a gap between the two.
     void action.run(async () => {
@@ -149,21 +146,10 @@ export const IntelligencePage = ({ session, route }: PageProps) => {
 
         <Card {...(endView?.state === 'proposed' && proposal !== null ? {} : { title: 'Proposal' })}>
           {/* One status region that is always on the page, so a change in it is announced. */}
-          <div role="status" aria-live="polite">
-            {action.busy ? (
-              <>
-                <p className="ztax-empty-note">Asking the AI…</p>
-                {waitingView === null ? null : <EndingText view={waitingView} />}
-              </>
-            ) : endView !== null && endView.state !== 'proposed' ? (
-              <EndingText view={endView} />
-            ) : emptyNoteVisible(action.busy, ending !== null) ? (
-              <p className="ztax-empty-note">No proposal yet. Describe an item and ask.</p>
-            ) : null}
-          </div>
+          <ProposalStatus busy={action.busy} waiting={waitingView} end={endView} hasEnding={ending !== null} decisionLine={decisionLine} />
           {/* The seconds count sits outside the live region, so it is not read out every second. */}
           {shownElapsed === null || (endView?.state === 'proposed' && proposal !== null) ? null : <p className="ztax-note muted" style={{ marginTop: 0 }}>{shownElapsed}</p>}
-          {!action.busy && endView?.state === 'proposed' && proposal !== null ? <ProposalCard proposal={proposal} elapsed={shownElapsed} signedIn={session.user} /> : null}
+          {!action.busy && endView?.state === 'proposed' && proposal !== null ? <ProposalCard proposal={proposal} elapsed={shownElapsed} signedIn={session.user} onDecided={(view) => { setDecisionLine(view.state === 'saved' ? AI_DECISION_SAVED_LINE : view.headline) }} /> : null}
         </Card>
       </Columns>
     </div>

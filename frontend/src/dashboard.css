@@ -642,11 +642,11 @@
   background: #ffffff;
   text-align: left;
   padding: 0 12px 8px 0;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #9ca3af;
+  color: #4b5563;
   border-bottom: 1px solid #f3f4f6;
   white-space: nowrap;
 }
@@ -864,7 +864,7 @@
 
 .ztax-page-columns {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: 16px;
   align-items: start;
 }

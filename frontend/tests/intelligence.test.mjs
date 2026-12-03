@@ -240,7 +240,7 @@ describe('a request the service did not accept, and an ended session', () => {
   })
 
   test('other statuses and no status still read as unreachable', () => {
-    for (const status of [500, 502, 503, 404, undefined]) {
+    for (const status of [500, 502, undefined]) {
       assert.equal(viewOfProposal(failure(apiError(status)), 400).headline, 'The AI could not be reached', String(status))
     }
   })
