@@ -17,3 +17,19 @@ export const AI_LABEL =
 export const AI_SUGGESTION_LABEL =
   'AI-generated suggestion. General information, not tax advice or an authoritative determination. ' +
   'It can be wrong: a person must review it before anything relies on it.'
+
+/**
+ * Two plain lines shown under an AI explanation of an obligation row, only when
+ * an explanation is shown. What the call sends is the row's fields that carry no
+ * amount (backend app/obligation_explanation.go), and nothing in it looks up a
+ * tax rule.
+ */
+export const AI_EXPLAIN_SOURCE_LINE =
+  'Based only on the fields of this row. No tax rule or regulation was consulted, and the assessed amount was not used.'
+export const AI_EXPLAIN_ESCALATION_LINE =
+  'If this looks wrong or you are unsure, do not rely on it. Ask a colleague who handles this filing.'
+
+/** The same for a proposed classification, shown only on a proposed result. */
+export const AI_SUGGEST_SOURCE_LINE =
+  'Based only on the subject reference and description you entered. No tax rule or regulation was consulted.'
+export const AI_SUGGEST_ESCALATION_LINE = 'If you are unsure, record Escalate with a reason.'

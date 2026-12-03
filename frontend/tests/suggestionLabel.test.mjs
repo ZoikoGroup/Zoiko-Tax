@@ -32,7 +32,7 @@ describe('the shared label for AI suggestions', () => {
 
   test('the proposal card shows it from the shared file and keeps its one true added sentence', () => {
     const src = read('components', 'ai', 'ProposalCard.tsx')
-    assert.match(src, /import \{ AI_SUGGESTION_LABEL \} from '\.\/aiLabel'/)
+    assert.match(src, /import \{[^}]*AI_SUGGESTION_LABEL[^}]*\} from '\.\/aiLabel'/)
     assert.match(squash(src), /\{AI_SUGGESTION_LABEL\} Deterministic processing decides\./)
     assert.ok(!/export const AI_SUGGESTION_LABEL/.test(src))
     // The text it used to hold itself is gone, so there is one source for it.
@@ -43,7 +43,7 @@ describe('the shared label for AI suggestions', () => {
   test('the explain panels still use the explanation label, and not the suggestion label', () => {
     for (const file of [['pages', 'obligations', 'ObligationExplainPanel.tsx'], ['pages', 'reportsDemo', 'ExplainPanel.tsx']]) {
       const src = read(...file)
-      assert.match(src, /import \{ AI_LABEL \} from '\.\.\/\.\.\/components\/ai\/aiLabel'/, file.join('/'))
+      assert.match(src, /import \{[^}]*AI_LABEL[^}]*\} from '\.\.\/\.\.\/components\/ai\/aiLabel'/, file.join('/'))
       assert.match(src, /\{AI_LABEL\}/, file.join('/'))
       assert.ok(!/AI_SUGGESTION_LABEL/.test(src), file.join('/'))
     }

@@ -6,7 +6,7 @@ import '../../pages/obligations.css'
 import '../../pages/intelligence/intelligence.css'
 import { ztax } from '../../platform/client'
 import { Field, Id, Submit } from '../../ui/kit'
-import { AI_SUGGESTION_LABEL } from './aiLabel'
+import { AI_SUGGEST_ESCALATION_LINE, AI_SUGGEST_SOURCE_LINE, AI_SUGGESTION_LABEL } from './aiLabel'
 import { CODE_MAX, NOTE_MAX, REASON_MAX, buildDecisionRequest } from './decisionRequest'
 import { EvidenceIdValue } from './EvidenceIdValue'
 import { evidenceIdText } from './evidenceId'
@@ -253,6 +253,8 @@ export const ProposalCard = ({ proposal, onAccept, elapsed, signedIn }: { propos
         <p className="ztax-intel-disclosure">
           {AI_SUGGESTION_LABEL} Deterministic processing decides.
         </p>
+        <p className="ztax-intel-disclosure">{AI_SUGGEST_SOURCE_LINE}</p>
+        <p className="ztax-intel-disclosure">{AI_SUGGEST_ESCALATION_LINE}</p>
       </div>
 
       <div className="ztax-intel-divider" />

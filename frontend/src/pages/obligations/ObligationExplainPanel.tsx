@@ -9,7 +9,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 
-import { AI_LABEL } from '../../components/ai/aiLabel'
+import { AI_EXPLAIN_ESCALATION_LINE, AI_EXPLAIN_SOURCE_LINE, AI_LABEL } from '../../components/ai/aiLabel'
 import { EvidenceIdValue } from '../../components/ai/EvidenceIdValue'
 import { ztax } from '../../platform/client'
 import { Id } from '../../ui/kit'
@@ -31,7 +31,7 @@ const EndingText = ({ view }: { view: ExplanationView }) => (
 /**
  * What the panel shows once it has something to show: the status region, the
  * answer (with its labels, in this order: the AI label, the note about where it
- * came from, then the text), and the buttons. A function of the view alone, so a
+ * came from, the text, then two plain lines about its source and what to do), and the buttons. A function of the view alone, so a
  * test can render any ending.
  */
 export const ExplanationBody = ({ view, slow, shownElapsed, onRetry, onClose }: {
@@ -63,6 +63,8 @@ export const ExplanationBody = ({ view, slow, shownElapsed, onRetry, onClose }: 
           <p className="ztax-note muted" style={{ marginTop: 8, marginBottom: 0 }}>{view.sourceNote.text}</p>
         )}
         <p style={{ margin: '8px 0' }}>{view.explanation}</p>
+        <p className="ztax-note muted" style={{ marginTop: 0, marginBottom: 4 }}>{AI_EXPLAIN_SOURCE_LINE}</p>
+        <p className="ztax-note muted" style={{ marginTop: 0 }}>{AI_EXPLAIN_ESCALATION_LINE}</p>
         <dl className="ztax-kv">
           <dt>Cited row</dt>
           <dd>{view.citedIds.map((id) => <span key={id}><Id value={id} />{' '}</span>)}</dd>

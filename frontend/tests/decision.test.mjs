@@ -245,3 +245,39 @@ describe('the card', () => {
     assert.match(src, /Test runtime: not a real AI answer/)
   })
 })
+
+describe('a code that is not on the approved list', () => {
+  const refusal = (field, over = {}) => Object.assign(new Error(`POST failed ${MARKER_REASON} ${MARKER_NOTE} ontology:typed/code`), {
+    status: 400, reasonCode: 'INVALID_VALUE', field, ...over,
+  })
+  const SENTENCE = 'That code is not on the approved list. Choose an approved code, or record Reject or Escalate. Nothing was saved.'
+
+  test('400 INVALID_VALUE on a code field gives the sentence, keeps the form open and allows another try', () => {
+    for (const field of ['proposedCode', 'modifiedCode']) {
+      const v = viewOfDecision({ ok: false, error: refusal(field) })
+      assert.equal(v.sentence, SENTENCE, field)
+      assert.equal(v.state, 'failed')
+      assert.equal(v.locked, false)
+      assert.equal(v.onRecord, false)
+    }
+  })
+
+  test('other 400s keep the generic sentence', () => {
+    for (const error of [
+      refusal('reason'), refusal('note'), refusal(undefined), refusal('proposedCode', { reasonCode: 'MISSING_FIELD' }),
+      refusal('modifiedCode', { reasonCode: 'X' }), refusal('proposedCode', { status: 403 }), apiError(400),
+    ]) {
+      const v = viewOfDecision({ ok: false, error })
+      assert.notEqual(v.sentence, SENTENCE)
+    }
+    assert.match(viewOfDecision({ ok: false, error: refusal('reason') }).sentence, /Check the fields/)
+    assert.match(viewOfDecision({ ok: false, error: apiError(400) }).sentence, /Check the fields/)
+  })
+
+  test('the sentence never holds what was typed or any error text', () => {
+    const v = viewOfDecision({ ok: false, error: refusal('modifiedCode') })
+    const all = `${v.headline} ${v.sentence}`
+    for (const bad of [MARKER_REASON, MARKER_NOTE, 'ontology:', 'INVALID_VALUE', 'modifiedCode']) assert.ok(!all.includes(bad), bad)
+    assert.ok(!/validated|verified|approved by|citation|according to/i.test(v.sentence))
+  })
+})

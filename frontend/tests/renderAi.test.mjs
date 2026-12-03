@@ -7,7 +7,12 @@ import { describe, test } from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { AI_LABEL, AI_SUGGESTION_LABEL } from '../src/components/ai/aiLabel.ts'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+
+import {
+  AI_EXPLAIN_ESCALATION_LINE, AI_EXPLAIN_SOURCE_LINE, AI_LABEL, AI_SUGGEST_ESCALATION_LINE, AI_SUGGEST_SOURCE_LINE, AI_SUGGESTION_LABEL,
+} from '../src/components/ai/aiLabel.ts'
 import { ProposalCard, SavedDecision } from '../src/components/ai/ProposalCard.tsx'
 import { TEST_RUNTIME_TEXT, UNKNOWN_SOURCE_TEXT } from '../src/components/ai/provenanceNote.ts'
 import { viewOfDecision } from '../src/components/ai/viewOfDecision.ts'
@@ -174,5 +179,88 @@ describe('the Home assistant fine print, rendered', () => {
   test('it never says "Catalog text only"', () => {
     assert.ok(!/Catalog text only/i.test(text()))
     assert.ok(!/never customer data/i.test(text()))
+  })
+})
+
+describe('the honesty lines, rendered', () => {
+  const ROW = '01920a4d-1b2c-7d3e-8f40-5a6b7c8d9e01'
+  const TEXT = 'Synthetic explanation text for the row.'
+  const FAKE_PROV = { modelProfile: 'model:fake-v1', providerProfile: 'provider:fake', invocationId: 'call-1' }
+  const body = (view) => html(ExplanationBody, { view, slow: null, shownElapsed: view.elapsed, onRetry: noop, onClose: noop })
+  const reply = (over = {}) => viewOfExplanation({
+    kind: 'reply', reply: { obligationId: ROW, status: 'ANSWERED', explanation: TEXT, citedIds: [ROW], authoritative: false, provenance: FAKE_PROV, ...over },
+  }, 2000, ROW)
+  const failure = (error) => viewOfExplanation({ kind: 'failure', error }, 1000, ROW)
+  const explainLines = [AI_EXPLAIN_SOURCE_LINE, AI_EXPLAIN_ESCALATION_LINE]
+  const suggestLines = [AI_SUGGEST_SOURCE_LINE, AI_SUGGEST_ESCALATION_LINE]
+
+  test('the lines are exactly these texts', () => {
+    assert.equal(AI_EXPLAIN_SOURCE_LINE, 'Based only on the fields of this row. No tax rule or regulation was consulted, and the assessed amount was not used.')
+    assert.equal(AI_EXPLAIN_ESCALATION_LINE, 'If this looks wrong or you are unsure, do not rely on it. Ask a colleague who handles this filing.')
+    assert.equal(AI_SUGGEST_SOURCE_LINE, 'Based only on the subject reference and description you entered. No tax rule or regulation was consulted.')
+    assert.equal(AI_SUGGEST_ESCALATION_LINE, 'If you are unsure, record Escalate with a reason.')
+  })
+
+  test('none of the lines claims checking, validation or a source', () => {
+    for (const line of [...explainLines, ...suggestLines]) {
+      assert.ok(!/validated|verified|approved by|citation|according to/i.test(line), line)
+    }
+  })
+
+  test('an answered explanation shows both lines, after the text, and the old order still holds', () => {
+    const text = body(reply())
+    const label = text.indexOf(AI_LABEL)
+    const note = text.indexOf(TEST_RUNTIME_TEXT)
+    const answer = text.indexOf(TEXT)
+    const source = text.indexOf(AI_EXPLAIN_SOURCE_LINE)
+    const escalate = text.indexOf(AI_EXPLAIN_ESCALATION_LINE)
+    assert.ok(label >= 0 && note >= 0 && answer >= 0 && source >= 0 && escalate >= 0)
+    assert.ok(label < note && note < answer && answer < source && source < escalate, `${String(label)} ${String(note)} ${String(answer)} ${String(source)} ${String(escalate)}`)
+  })
+
+  test('the explain lines appear nowhere on the kill switch, review-required, abstained, refused or failed endings', () => {
+    const endings = {
+      killSwitch: failure(Object.assign(new Error('x'), { status: 403, reasonCode: 'AI_KILL_SWITCH_ENGAGED' })),
+      dataClassRefused: failure(Object.assign(new Error('x'), { status: 403, reasonCode: 'AI_DATA_CLASS_REFUSED' })),
+      unavailable: failure(Object.assign(new Error('x'), { status: 503, reasonCode: 'UNAVAILABLE' })),
+      serverError: failure(Object.assign(new Error('x'), { status: 500, reasonCode: 'INTERNAL_ERROR' })),
+      transport: failure(Object.assign(new Error('x'), { status: undefined })),
+      reviewRequired: viewOfExplanation({ kind: 'reply', reply: { status: 'REVIEW_REQUIRED', reviewReason: 'AI_GATEWAY_UNAVAILABLE', citedIds: [], authoritative: false } }, 1000, ROW),
+      reviewUnusable: viewOfExplanation({ kind: 'reply', reply: { status: 'REVIEW_REQUIRED', reviewReason: 'AI_EXPLANATION_REPLY_UNUSABLE', citedIds: [], authoritative: false } }, 1000, ROW),
+      abstained: viewOfExplanation({ kind: 'reply', reply: { status: 'ABSTAINED', citedIds: [], authoritative: false } }, 1000, ROW),
+      answeredButUnusable: reply({ explanation: '   ' }),
+    }
+    for (const [name, view] of Object.entries(endings)) {
+      const text = body(view)
+      for (const line of explainLines) assert.ok(!text.includes(line), `${name}: ${line}`)
+    }
+  })
+
+  test('the suggestion card shows both lines, after the label, and the explain lines are not on it', () => {
+    const text = html(ProposalCard, { proposal: proposal() })
+    for (const line of suggestLines) assert.ok(text.includes(line), line)
+    assert.ok(text.indexOf(AI_SUGGESTION_LABEL) < text.indexOf(AI_SUGGEST_SOURCE_LINE))
+    assert.ok(text.indexOf(AI_SUGGEST_SOURCE_LINE) < text.indexOf(AI_SUGGEST_ESCALATION_LINE))
+    for (const line of explainLines) assert.ok(!text.includes(line), line)
+  })
+
+  test('a proposal with no provenance renders nothing, so no suggestion line either', () => {
+    const text = html(ProposalCard, { proposal: { ...proposal(), provenance: undefined } })
+    for (const line of suggestLines) assert.ok(!text.includes(line), line)
+  })
+
+  test('a review-required result is not drawn as a card, and the suggestion lines live only in the card', () => {
+    const v = viewOfProposal({ kind: 'proposal', proposal: { subjectRef: 's', disposition: 'REVIEW_REQUIRED', reviewReason: 'AI_GATEWAY_UNAVAILABLE', authoritative: false } }, 1000)
+    assert.notEqual(v.state, 'proposed')
+    const root = join(process.cwd(), 'src')
+    const walk = (dir) => readdirSync(dir).flatMap((f) => {
+      const p = join(dir, f)
+      return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(f) ? [p] : []
+    })
+    const users = walk(root).filter((p) => /AI_SUGGEST_(SOURCE|ESCALATION)_LINE/.test(readFileSync(p, 'utf8')))
+      .map((p) => p.slice(root.length + 1).replaceAll('\\', '/')).sort()
+    assert.deepEqual(users, ['components/ai/ProposalCard.tsx', 'components/ai/aiLabel.ts'])
+    const page = readFileSync(join(root, 'pages', 'IntelligencePage.tsx'), 'utf8')
+    assert.match(page.replace(/\s+/g, ' '), /endView\?\.state === 'proposed' && proposal !== null \? <ProposalCard/)
   })
 })

@@ -29,6 +29,22 @@ function statusOf(error: unknown): number | null {
   return null
 }
 
+/**
+ * The service answers 400 INVALID_VALUE naming the code field when a code is not
+ * on the approved list. The screen already checks the code's format before it
+ * sends, so this answer for a code field means the list. The sentence never
+ * holds the code, the reason or the note.
+ */
+export const DECISION_NOT_APPROVED_SENTENCE =
+  'That code is not on the approved list. Choose an approved code, or record Reject or Escalate. Nothing was saved.'
+
+function codeNotApproved(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  const reason = 'reasonCode' in error ? error.reasonCode : undefined
+  const field = 'field' in error ? error.field : undefined
+  return reason === 'INVALID_VALUE' && (field === 'proposedCode' || field === 'modifiedCode')
+}
+
 const failed = (headline: string, sentence: string, nothingSaved = true): DecisionView => ({
   state: 'failed', onRecord: false, locked: false, headline, sentence: nothingSaved ? `${sentence} Nothing was saved.` : sentence,
 })
@@ -49,6 +65,9 @@ export function viewOfDecision(ending: DecisionEnding): DecisionView {
         sentence: 'A decision for this proposal is already on record. It cannot be changed here.',
       }
     case 400:
+      if (codeNotApproved(ending.error)) {
+        return failed('The decision was not accepted', DECISION_NOT_APPROVED_SENTENCE, false)
+      }
       return failed('The decision was not accepted', 'Check the fields and try again.')
     case 401:
       return failed('Your session has ended', 'Sign in again.')
