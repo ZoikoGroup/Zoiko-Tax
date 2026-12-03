@@ -1932,12 +1932,11 @@ export interface paths {
          *     when the Gateway reports `ANSWERED` and every id in `citedIds` is the
          *     row that was sent. Any other answer carries no explanation text.
          *
-         *     The row carries the assessed amount, which is class P5 fiscal data. A
-         *     use case is refused data classes it is not approved for, so until
-         *     `explain-obligation-row` is approved for P5 the Gateway refuses the
-         *     call with `403` `AI_DATA_CLASS_REFUSED` before anything leaves the
-         *     process. That is the intended state of a cell whose use case is not
-         *     approved.
+         *     The call sends only the obligation's fields that carry no amount (data
+         *     class P0). The assessed amount and the currency are withheld and are
+         *     never sent, and the call declares data class P0, so the explanation
+         *     cannot quote an amount. Sending fiscal data (class P5) to the explainer
+         *     needs a governance decision that has not been made.
          *
          *     When the AI plane cannot help, the answer is still `200`: a Gateway
          *     with no approved provider, one that is down or slow, a reply without
@@ -2053,6 +2052,14 @@ export interface paths {
          *     `reason` and `note` are free text: they are never logged and never
          *     appear in an error. How long a decision is kept is set by the evidence
          *     retention decision, which is not yet made.
+         *
+         *     When the service is configured with an approved ontology list, an
+         *     `ACCEPT` must name a `proposedCode` on that list and a `MODIFY` a
+         *     `modifiedCode` on that list, checked at decision time with the list's
+         *     effective dates. Otherwise the request is refused with `400`
+         *     `INVALID_VALUE`, naming the field (`proposedCode` or `modifiedCode`),
+         *     and nothing is recorded. `REJECT` and `ESCALATE` are not checked
+         *     against the list.
          *
          *     A cell with no decision service wired answers `503`.
          */
@@ -16473,7 +16480,15 @@ export interface operations {
                     "application/json": components["schemas"]["ClassificationDecision"];
                 };
             };
-            400: components["responses"]["Validation"];
+            /** @description The request was malformed or violated the contract, including a code that is not on the approved list. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];

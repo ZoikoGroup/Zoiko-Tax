@@ -228,10 +228,10 @@ func TestGoNeverSendsAboveTheRegistryCeiling(t *testing.T) {
 }
 
 // (b2) The obligation explanation sends the tiers the registry carries, within
-// the ceiling in both files, and declares P5 because its row carries the
-// amount. Neither registry permits P5 for it today, so the real call is
-// refused at the gate: that is the intended state until the use case is
-// approved for that class. When it is, this test is the place that changes.
+// the ceiling in both files. The call declares P0 only (the amount and
+// currency are withheld) and is accepted. This test also fails if either
+// registry starts permitting P5 for the use case, so that approval is a
+// deliberate change here.
 type explainRecorder struct {
 	tierRecorder
 	extracted []ai.Invocation
@@ -242,7 +242,7 @@ func (r *explainRecorder) Extract(_ context.Context, inv ai.Invocation) (ai.AiEx
 	return ai.AiExtraction{}, nil
 }
 
-func TestExplanationSendsTheRegistryTiersAndDeclaresItsFiscalClass(t *testing.T) {
+func TestExplanationSendsTheRegistryTiersAndNoRegistryPermitsP5(t *testing.T) {
 	row := explainRow(t, tenantID)
 	rec := &explainRecorder{}
 	reader := &explainReader{rows: map[id.ObligationID]obligation.Obligation{row.ID: row}}
@@ -269,7 +269,7 @@ func TestExplanationSendsTheRegistryTiersAndDeclaresItsFiscalClass(t *testing.T)
 			permitted = permitted || c == "P5"
 		}
 		if permitted {
-			t.Errorf("%s permits P5 for %s: the use case has been approved for fiscal data, so update this test and the refusal test together", file, sent.UseCase)
+			t.Errorf("%s permits P5 for %s: the use case has been approved for fiscal data (P5), which the call does not send: decide whether the call should declare it, and update this test with it", file, sent.UseCase)
 		}
 	}
 }

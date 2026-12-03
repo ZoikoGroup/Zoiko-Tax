@@ -1099,8 +1099,9 @@ function jsonBody(value) {
 // provider, which is every local stack.
 const ACCEPTED_OUTCOMES = {
   proposeClassification: ["422"],
-  // The row carries a P5 amount, so a Gateway whose registry does not approve
-  // that class refuses the call (403), and a cell with no service answers 503.
+  // The call sends P0 fields only (the amount and currency are withheld), so a
+  // 403 is still possible for a governance refusal (kill switch, residency,
+  // authority), and a cell with no service answers 503.
   explainObligation: ["403", "503"],
   // The example proposal id is fixed, so a second run finds its decision already
   // recorded (409), and a cell with no decision service answers 503.

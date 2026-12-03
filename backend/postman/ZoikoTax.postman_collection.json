@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "cb905e88-84e9-5651-855b-29c48a58fd33",
     "name": "ZoikoTax API (v1)",
-    "description": "**Generated from `contracts/openapi/ztax.v1.yaml` — do not edit.**\n\nRun `npm run postman` in `contracts/` after changing the contract or the overlay. A hand edit fails CI (ADR-0010 §2.1): a hand-maintained collection is a second, kinder statement of what the API is.\n\nContract digest: `sha256:54ee7494048d66e6c700e210eb8e8c28ff17c863a912dfc9caec76b34c661f77`\n\nImport and run; there is no environment to select. `baseUrl` defaults to the local cell and every other value rides along as a collection variable.\n\n## Before you run it\n\nBring the stack up (`docker compose up --build`), which bootstraps the `acme` tenant and its administrator. Then run the whole collection: `02 · Sign in` opens the session everything below depends on.\n\nFolders `05`, `07` and `90` are the ones worth reading. Each request there sends something a well-behaved client would never send, and each asserts a control from the ADRs against an endpoint that exists today.\n\nFolders `06` and `07` exercise the determination surface and are skipped unless `runDetermination` is `true`: they need a cell with a content bundle and a session holding `OPERATOR`, which the local stack's bootstrap administrator does not have. `98 · Destructive` is skipped unless `runDestructive` is `true`.",
+    "description": "**Generated from `contracts/openapi/ztax.v1.yaml` — do not edit.**\n\nRun `npm run postman` in `contracts/` after changing the contract or the overlay. A hand edit fails CI (ADR-0010 §2.1): a hand-maintained collection is a second, kinder statement of what the API is.\n\nContract digest: `sha256:8579d0ca9c2a7e9ee9d72009392b91073c528bf908f8791311266d1aabe25d52`\n\nImport and run; there is no environment to select. `baseUrl` defaults to the local cell and every other value rides along as a collection variable.\n\n## Before you run it\n\nBring the stack up (`docker compose up --build`), which bootstraps the `acme` tenant and its administrator. Then run the whole collection: `02 · Sign in` opens the session everything below depends on.\n\nFolders `05`, `07` and `90` are the ones worth reading. Each request there sends something a well-behaved client would never send, and each asserts a control from the ADRs against an endpoint that exists today.\n\nFolders `06` and `07` exercise the determination surface and are skipped unless `runDetermination` is `true`: they need a cell with a content bundle and a session holding `OPERATOR`, which the local stack's bootstrap administrator does not have. `98 · Destructive` is skipped unless `runDestructive` is `true`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -6264,7 +6264,7 @@
                 "explanation"
               ]
             },
-            "description": "Ask the AI plane to explain one obligation\n\n`OPERATOR` or `ANALYST`. Sends one obligation row of the caller's own\ntenant to the Governed Model Gateway under the `explain-obligation-row`\nuse case (ADR-0006) and returns the explanation it gives. The request\nhas no body: the tenant comes from the session and the row from the\nstore, so a caller cannot choose what is sent.\n\nThe explanation is **advisory and never authoritative**. It is not a\ndetermination, an assessment or tax advice, and nothing in this\nresponse changes an obligation. A person must read it against the row.\n\nThe answer is checked by the AI Gateway, not here. The service reads\nthe checked answer and fails closed: `explanation` is returned only\nwhen the Gateway reports `ANSWERED` and every id in `citedIds` is the\nrow that was sent. Any other answer carries no explanation text.\n\nThe row carries the assessed amount, which is class P5 fiscal data. A\nuse case is refused data classes it is not approved for, so until\n`explain-obligation-row` is approved for P5 the Gateway refuses the\ncall with `403` `AI_DATA_CLASS_REFUSED` before anything leaves the\nprocess. That is the intended state of a cell whose use case is not\napproved.\n\nWhen the AI plane cannot help, the answer is still `200`: a Gateway\nwith no approved provider, one that is down or slow, a reply without\nits provenance, or a reply that cannot be used all give\n`status: REVIEW_REQUIRED` with the reason in `reviewReason` and no\nexplanation. `status: ABSTAINED` means the Gateway answered and set the\nexplanation aside. Deterministic processing is unaffected by any of\nthem. An obligation of another tenant, or one that does not exist, is\n`404`. A cell with no obligation or no explanation service wired\nanswers `503`. A governance refusal (kill switch, residency,\nauthority, data class) is a `403` with the Gateway's reason code."
+            "description": "Ask the AI plane to explain one obligation\n\n`OPERATOR` or `ANALYST`. Sends one obligation row of the caller's own\ntenant to the Governed Model Gateway under the `explain-obligation-row`\nuse case (ADR-0006) and returns the explanation it gives. The request\nhas no body: the tenant comes from the session and the row from the\nstore, so a caller cannot choose what is sent.\n\nThe explanation is **advisory and never authoritative**. It is not a\ndetermination, an assessment or tax advice, and nothing in this\nresponse changes an obligation. A person must read it against the row.\n\nThe answer is checked by the AI Gateway, not here. The service reads\nthe checked answer and fails closed: `explanation` is returned only\nwhen the Gateway reports `ANSWERED` and every id in `citedIds` is the\nrow that was sent. Any other answer carries no explanation text.\n\nThe call sends only the obligation's fields that carry no amount (data\nclass P0). The assessed amount and the currency are withheld and are\nnever sent, and the call declares data class P0, so the explanation\ncannot quote an amount. Sending fiscal data (class P5) to the explainer\nneeds a governance decision that has not been made.\n\nWhen the AI plane cannot help, the answer is still `200`: a Gateway\nwith no approved provider, one that is down or slow, a reply without\nits provenance, or a reply that cannot be used all give\n`status: REVIEW_REQUIRED` with the reason in `reviewReason` and no\nexplanation. `status: ABSTAINED` means the Gateway answered and set the\nexplanation aside. Deterministic processing is unaffected by any of\nthem. An obligation of another tenant, or one that does not exist, is\n`404`. A cell with no obligation or no explanation service wired\nanswers `503`. A governance refusal (kill switch, residency,\nauthority, data class) is a `403` with the Gateway's reason code."
           },
           "response": [
             {
@@ -6293,7 +6293,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"obligationId\": \"01920a4d-1b2c-7d3e-8f40-5a6b7c8d9e01\",\n  \"status\": \"ANSWERED\",\n  \"explanation\": \"This VAT return for 2026-07-01 to 2026-09-30 is open and due on 2026-10-20. The assessed amount is 42.00 EUR.\",\n  \"citedIds\": [\n    \"01920a4d-1b2c-7d3e-8f40-5a6b7c8d9e01\"\n  ],\n  \"validatorVersion\": \"explanation_guard@1\",\n  \"authoritative\": false,\n  \"provenance\": {\n    \"useCase\": \"explain-obligation-row\",\n    \"modelProfile\": \"model:explain-2027.03\",\n    \"providerProfile\": \"provider:approved-a\",\n    \"promptProfile\": \"prompt:explain-obligation-row-v1\",\n    \"aiTrainVersion\": \"ai-2027.03.1\",\n    \"invocationId\": \"call-id-1\"\n  }\n}"
+              "body": "{\n  \"obligationId\": \"01920a4d-1b2c-7d3e-8f40-5a6b7c8d9e01\",\n  \"status\": \"ANSWERED\",\n  \"explanation\": \"This VAT return for 2026-07-01 to 2026-09-30 is open and due on 2026-10-20.\",\n  \"citedIds\": [\n    \"01920a4d-1b2c-7d3e-8f40-5a6b7c8d9e01\"\n  ],\n  \"validatorVersion\": \"explanation_guard@1\",\n  \"authoritative\": false,\n  \"provenance\": {\n    \"useCase\": \"explain-obligation-row\",\n    \"modelProfile\": \"model:explain-2027.03\",\n    \"providerProfile\": \"provider:approved-a\",\n    \"promptProfile\": \"prompt:explain-obligation-row-v1\",\n    \"aiTrainVersion\": \"ai-2027.03.1\",\n    \"invocationId\": \"call-id-1\"\n  }\n}"
             },
             {
               "name": "200 · The Gateway set the answer aside",
@@ -16260,7 +16260,7 @@
                 "decisions"
               ]
             },
-            "description": "Record what a reviewer decided about an AI classification proposal\n\n`OPERATOR` or `ANALYST`, signed in as themselves. Saves the reviewer's\ndecision on one proposal: `ACCEPT`, `REJECT`, `MODIFY` or `ESCALATE`,\nwith a reason. The proposal itself is advisory and is not stored, so the\nbody carries what the record needs of it: the proposal id, the subject\nreference, the proposed code and, when the proposal had one, its\n`evidenceId`. The proposal id, subject reference, proposed code and evidence id are stated by the caller; the service does not store or verify the proposal they refer to.\n\nThe reviewer and the tenant are taken from the session, never from the\nbody; a body that names either is refused. The decision is append-only:\none per proposal per tenant, and a second decision for the same proposal\nis `409 ALREADY_EXISTS` with nothing changed. `MODIFY` needs a\n`modifiedCode` in ontology format, and no other action may carry one.\n`reason` and `note` are free text: they are never logged and never\nappear in an error. How long a decision is kept is set by the evidence\nretention decision, which is not yet made.\n\nA cell with no decision service wired answers `503`."
+            "description": "Record what a reviewer decided about an AI classification proposal\n\n`OPERATOR` or `ANALYST`, signed in as themselves. Saves the reviewer's\ndecision on one proposal: `ACCEPT`, `REJECT`, `MODIFY` or `ESCALATE`,\nwith a reason. The proposal itself is advisory and is not stored, so the\nbody carries what the record needs of it: the proposal id, the subject\nreference, the proposed code and, when the proposal had one, its\n`evidenceId`. The proposal id, subject reference, proposed code and evidence id are stated by the caller; the service does not store or verify the proposal they refer to.\n\nThe reviewer and the tenant are taken from the session, never from the\nbody; a body that names either is refused. The decision is append-only:\none per proposal per tenant, and a second decision for the same proposal\nis `409 ALREADY_EXISTS` with nothing changed. `MODIFY` needs a\n`modifiedCode` in ontology format, and no other action may carry one.\n`reason` and `note` are free text: they are never logged and never\nappear in an error. How long a decision is kept is set by the evidence\nretention decision, which is not yet made.\n\nWhen the service is configured with an approved ontology list, an\n`ACCEPT` must name a `proposedCode` on that list and a `MODIFY` a\n`modifiedCode` on that list, checked at decision time with the list's\neffective dates. Otherwise the request is refused with `400`\n`INVALID_VALUE`, naming the field (`proposedCode` or `modifiedCode`),\nand nothing is recorded. `REJECT` and `ESCALATE` are not checked\nagainst the list.\n\nA cell with no decision service wired answers `503`."
           },
           "response": [
             {
@@ -16289,6 +16289,60 @@
                 }
               ],
               "body": "{\n  \"proposalId\": \"01920a4d-5a6b-7c8d-9e0f-1a2b3c4d5e6f\",\n  \"subjectRef\": \"sku:PLAN-UNL-5G\",\n  \"proposedCode\": \"ontology:telecom/voice/mobile\",\n  \"action\": \"MODIFY\",\n  \"reason\": \"The plan is data only\",\n  \"modifiedCode\": \"ontology:telecom/data/mobile\",\n  \"evidenceId\": \"call-id-1\",\n  \"tenantId\": \"01920a4c-0000-7000-8000-0000000000a0\",\n  \"reviewerUserId\": \"01920a4c-0000-7000-8000-0000000000a1\",\n  \"decidedAt\": \"2026-10-01T09:00:00.000000Z\"\n}"
+            },
+            {
+              "name": "400 · An ACCEPT or MODIFY whose code is not on the approved list, nothing recorded",
+              "originalRequest": {
+                "method": "POST",
+                "url": {
+                  "raw": "{{baseUrl}}/v1/classifications/decisions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "classifications",
+                    "decisions"
+                  ]
+                }
+              },
+              "status": "400",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://errors.zoikotax.com/v1/invalid-value\",\n  \"title\": \"Invalid value\",\n  \"status\": 400,\n  \"detail\": \"The code is not on the approved ontology list at this time.\",\n  \"instance\": \"/v1/classifications/decisions\",\n  \"ztx_reason_code\": \"INVALID_VALUE\",\n  \"ztx_request_id\": \"01JBQ0S9C3X8Q1H6M2KX5R7F4K\",\n  \"ztx_field\": \"modifiedCode\",\n  \"ztx_retryable\": false\n}"
+            },
+            {
+              "name": "400 · An undeclared field, rejected rather than ignored",
+              "originalRequest": {
+                "method": "POST",
+                "url": {
+                  "raw": "{{baseUrl}}/v1/classifications/decisions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "classifications",
+                    "decisions"
+                  ]
+                }
+              },
+              "status": "400",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://errors.zoikotax.com/v1/unknown-field\",\n  \"title\": \"Unknown field\",\n  \"status\": 400,\n  \"detail\": \"The request contained a field the contract does not declare.\",\n  \"instance\": \"/v1/classifications/decisions\",\n  \"ztx_reason_code\": \"UNKNOWN_FIELD\",\n  \"ztx_request_id\": \"01JBQ0S9C3X8Q1H6M2KX5R7F4H\",\n  \"ztx_field\": \"displayname\",\n  \"ztx_retryable\": false\n}"
             }
           ],
           "event": [
@@ -19006,7 +19060,7 @@
     },
     {
       "key": "contractDigest",
-      "value": "sha256:54ee7494048d66e6c700e210eb8e8c28ff17c863a912dfc9caec76b34c661f77",
+      "value": "sha256:8579d0ca9c2a7e9ee9d72009392b91073c528bf908f8791311266d1aabe25d52",
       "type": "string"
     }
   ]

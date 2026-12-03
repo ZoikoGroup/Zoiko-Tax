@@ -4004,12 +4004,11 @@ paths:
         when the Gateway reports `ANSWERED` and every id in `citedIds` is the
         row that was sent. Any other answer carries no explanation text.
 
-        The row carries the assessed amount, which is class P5 fiscal data. A
-        use case is refused data classes it is not approved for, so until
-        `explain-obligation-row` is approved for P5 the Gateway refuses the
-        call with `403` `AI_DATA_CLASS_REFUSED` before anything leaves the
-        process. That is the intended state of a cell whose use case is not
-        approved.
+        The call sends only the obligation's fields that carry no amount (data
+        class P0). The assessed amount and the currency are withheld and are
+        never sent, and the call declares data class P0, so the explanation
+        cannot quote an amount. Sending fiscal data (class P5) to the explainer
+        needs a governance decision that has not been made.
 
         When the AI plane cannot help, the answer is still `200`: a Gateway
         with no approved provider, one that is down or slow, a reply without
@@ -4036,7 +4035,7 @@ paths:
                   value:
                     obligationId: 01920a4d-1b2c-7d3e-8f40-5a6b7c8d9e01
                     status: ANSWERED
-                    explanation: This VAT return for 2026-07-01 to 2026-09-30 is open and due on 2026-10-20. The assessed amount is 42.00 EUR.
+                    explanation: This VAT return for 2026-07-01 to 2026-09-30 is open and due on 2026-10-20.
                     citedIds: [01920a4d-1b2c-7d3e-8f40-5a6b7c8d9e01]
                     validatorVersion: explanation_guard@1
                     authoritative: false
@@ -4235,6 +4234,14 @@ paths:
         appear in an error. How long a decision is kept is set by the evidence
         retention decision, which is not yet made.
 
+        When the service is configured with an approved ontology list, an
+        `ACCEPT` must name a `proposedCode` on that list and a `MODIFY` a
+        `modifiedCode` on that list, checked at decision time with the list's
+        effective dates. Otherwise the request is refused with `400`
+        `INVALID_VALUE`, naming the field (`proposedCode` or `modifiedCode`),
+        and nothing is recorded. `REJECT` and `ESCALATE` are not checked
+        against the list.
+
         A cell with no decision service wired answers `503`.
       requestBody:
         required: true
@@ -4274,7 +4281,36 @@ paths:
                     tenantId: 01920a4c-0000-7000-8000-0000000000a0
                     reviewerUserId: 01920a4c-0000-7000-8000-0000000000a1
                     decidedAt: "2026-10-01T09:00:00.000000Z"
-        "400": { $ref: "#/components/responses/Validation" }
+        "400":
+          description: The request was malformed or violated the contract, including a code that is not on the approved list.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                codeNotApproved:
+                  summary: An ACCEPT or MODIFY whose code is not on the approved list, nothing recorded
+                  value:
+                    type: https://errors.zoikotax.com/v1/invalid-value
+                    title: Invalid value
+                    status: 400
+                    detail: The code is not on the approved ontology list at this time.
+                    instance: /v1/classifications/decisions
+                    ztx_reason_code: INVALID_VALUE
+                    ztx_request_id: 01JBQ0S9C3X8Q1H6M2KX5R7F4K
+                    ztx_field: modifiedCode
+                    ztx_retryable: false
+                unknownField:
+                  summary: An undeclared field, rejected rather than ignored
+                  value:
+                    type: https://errors.zoikotax.com/v1/unknown-field
+                    title: Unknown field
+                    status: 400
+                    detail: The request contained a field the contract does not declare.
+                    instance: /v1/classifications/decisions
+                    ztx_reason_code: UNKNOWN_FIELD
+                    ztx_request_id: 01JBQ0S9C3X8Q1H6M2KX5R7F4H
+                    ztx_field: displayname
+                    ztx_retryable: false
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Conflict" }
