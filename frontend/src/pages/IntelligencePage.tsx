@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 
 import type { S } from '@zoikotax/sdk'
 
-import { AI_DECISION_SAVED_LINE } from '../components/ai/aiLabel'
+import { AI_ASSISTANT_NAME, AI_DECISION_SAVED_LINE } from '../components/ai/aiLabel'
 import { ProposalCard } from '../components/ai/ProposalCard'
+import { SAMPLE_ITEMS } from '../components/ai/sampleItems'
 import { ztax } from '../platform/client'
 import { Card, Columns, Field, PageHeader, Submit, useAction } from '../ui/kit'
 import { ProposalStatus } from './intelligence/ProposalStatus'
@@ -15,23 +16,6 @@ import './obligations.css'
 import './intelligence/intelligence.css'
 
 type Proposal = S<'ClassificationProposal'>
-
-/**
- * Four invented, public, non-personal catalog items plus one deliberately
- * ambiguous bundle (spans voice, messaging, data and content at once), so a
- * reviewer can see both a clean proposal and a harder case. Picking one
- * fills the form below; the fields stay editable afterwards.
- */
-const sampleItems: ReadonlyArray<{ subjectRef: string; description: string }> = [
-  { subjectRef: 'sku:PLAN-UNL-5G', description: 'Unlimited 5G mobile plan with 20 GB hotspot' },
-  { subjectRef: 'sku:PLAN-PRE-VOICE-500', description: 'Prepaid voice bundle, 500 minutes, no data included' },
-  { subjectRef: 'sku:PLAN-FIBER-500', description: 'Fixed broadband plan, 500 Mbps symmetric fiber' },
-  { subjectRef: 'sku:ADDON-SMS-1000', description: 'SMS add-on, 1000 messages for 30 days' },
-  {
-    subjectRef: 'sku:BUNDLE-AMBIGUOUS-01',
-    description: 'Monthly bundle: unlimited calls, 50 SMS, 10 GB data and a streaming video subscription',
-  },
-]
 
 export const IntelligencePage = ({ session, route }: PageProps) => {
   const canAsk = session.user.roles.some((r) => r === 'OPERATOR' || r === 'ANALYST')
@@ -54,6 +38,8 @@ export const IntelligencePage = ({ session, route }: PageProps) => {
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
+    // A press while a request is running is ignored: the button stays focusable but does nothing.
+    if (action.busy) return
     // Over the service limit: nothing is sent. The sentence is already under the box.
     const ref = subjectRefToSend(subjectRef)
     if (ref === null) return
@@ -84,7 +70,7 @@ export const IntelligencePage = ({ session, route }: PageProps) => {
 
   return (
     <div className="ztax-page">
-      <PageHeader title="Intelligence" subtitle="AI-assisted classification suggestions · advisory only" />
+      <PageHeader title={AI_ASSISTANT_NAME} subtitle="AI-assisted classification suggestions · advisory only" />
 
       <div className="ztax-intel-banner">
         <span className="ztax-intel-banner-icon" aria-hidden="true">ℹ</span>
@@ -101,7 +87,7 @@ export const IntelligencePage = ({ session, route }: PageProps) => {
               <select
                 value=""
                 onChange={(e) => {
-                  const item = sampleItems.find((s) => s.subjectRef === e.target.value)
+                  const item = SAMPLE_ITEMS.find((s) => s.subjectRef === e.target.value)
                   if (item !== undefined) {
                     setSubjectRef(item.subjectRef)
                     setDescription(item.description)
@@ -109,7 +95,7 @@ export const IntelligencePage = ({ session, route }: PageProps) => {
                 }}
               >
                 <option value="">Choose a sample…</option>
-                {sampleItems.map((s) => (
+                {SAMPLE_ITEMS.map((s) => (
                   <option key={s.subjectRef} value={s.subjectRef}>{s.description}</option>
                 ))}
               </select>
@@ -136,7 +122,7 @@ export const IntelligencePage = ({ session, route }: PageProps) => {
               />
             </Field>
             <div className="ztax-form-actions">
-              <Submit busy={action.busy}>Propose a classification</Submit>
+              <Submit busy={action.busy} keepFocus>Propose a classification</Submit>
             </div>
           </form>
           {canAsk ? null : (
@@ -148,7 +134,7 @@ export const IntelligencePage = ({ session, route }: PageProps) => {
           {/* One status region that is always on the page, so a change in it is announced. */}
           <ProposalStatus busy={action.busy} waiting={waitingView} end={endView} hasEnding={ending !== null} decisionLine={decisionLine} />
           {/* The seconds count sits outside the live region, so it is not read out every second. */}
-          {shownElapsed === null || (endView?.state === 'proposed' && proposal !== null) ? null : <p className="ztax-note muted" style={{ marginTop: 0 }}>{shownElapsed}</p>}
+          {shownElapsed === null || (endView?.state === 'proposed' && proposal !== null) ? null : <p className="ztax-note muted ztax-intel-flush">{shownElapsed}</p>}
           {!action.busy && endView?.state === 'proposed' && proposal !== null ? <ProposalCard proposal={proposal} elapsed={shownElapsed} signedIn={session.user} onDecided={(view) => { setDecisionLine(view.state === 'saved' ? AI_DECISION_SAVED_LINE : view.headline) }} /> : null}
         </Card>
       </Columns>

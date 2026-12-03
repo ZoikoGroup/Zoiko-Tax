@@ -75,7 +75,8 @@ describe('a saved decision, rendered', () => {
   test('it says who decided, by name, with the time', () => {
     const text = out({ id: ID, displayName: 'Grace Hopper', email: 'grace@acme.example' })
     assert.ok(text.includes('Decided by Grace Hopper'))
-    assert.ok(text.includes('2026-12-01T09:00:00.000000Z'))
+    assert.ok(text.includes('01 Dec 2026, 09:00 (UTC)'))
+    assert.ok(!text.includes('2026-12-01T09:00:00'))
   })
 
   test('with no name in the session it says "you", and never shows an id', () => {

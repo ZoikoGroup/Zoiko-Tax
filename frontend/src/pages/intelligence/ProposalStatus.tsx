@@ -1,13 +1,6 @@
 import { AI_PROPOSAL_READY_LINE } from '../../components/ai/aiLabel'
+import { EndingText } from '../../components/ai/EndingText'
 import { emptyNoteVisible, type ProposalView } from './viewOfProposal'
-
-/** The words of an ending: headline and what to do next. The time is shown apart, outside the live region. */
-const EndingText = ({ view }: { view: ProposalView }) => (
-  <div className="ztax-stepper">
-    <p className="ztax-note" style={{ fontWeight: 600, marginBottom: 4 }}>{view.headline}</p>
-    <p className="ztax-note" style={{ marginTop: 0 }}>{view.sentence}</p>
-  </div>
-)
 
 /**
  * The one status region of the Intelligence page, always on the page so a change

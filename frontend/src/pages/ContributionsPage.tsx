@@ -268,7 +268,7 @@ const Move = ({ contribution, roles, onMoved }: { contribution: Contribution; ro
   if (!allowed) {
     return (
       <p className="ztax-note" style={{ marginTop: 12 }}>
-        {quarantining ? 'Quarantine needs the OPERATOR or ANALYST role.' : 'Release needs the ANALYST role, and someone other than the person who quarantined it.'}
+        {quarantining ? 'Quarantine needs the Operator or Analyst role.' : 'Release needs the Analyst role, and someone other than the person who quarantined it.'}
       </p>
     )
   }
@@ -397,7 +397,7 @@ const Record = ({ canRecord, onOpen }: { canRecord: boolean; onOpen: (id: string
   const set = (k: keyof typeof form) => (v: string | boolean) => { setForm((f) => ({ ...f, [k]: v })) }
 
   if (!canRecord) {
-    return <Card><p className="ztax-note">Recording a contribution needs the OPERATOR role.</p></Card>
+    return <Card><p className="ztax-note">Recording a contribution needs the Operator role.</p></Card>
   }
 
   const submit = (e: FormEvent) => {

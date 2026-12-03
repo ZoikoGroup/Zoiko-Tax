@@ -12,6 +12,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { AI_EXPLAIN_ESCALATION_LINE, AI_EXPLAIN_SOURCE_LINE, AI_LABEL } from '../../components/ai/aiLabel'
+import { EndingText } from '../../components/ai/EndingText'
 import { EvidenceIdValue } from '../../components/ai/EvidenceIdValue'
 import { ztax } from '../../platform/client'
 import { Id } from '../../ui/kit'
@@ -21,14 +22,6 @@ import {
 } from './viewOfExplanation'
 
 type Phase = { readonly kind: 'asking' } | { readonly kind: 'done'; readonly view: ExplanationView }
-
-/** The words of an ending: headline and what to do next. The time is shown apart, outside the live region. */
-const EndingText = ({ view }: { view: ExplanationView }) => (
-  <div className="ztax-stepper">
-    <p className="ztax-note" style={{ fontWeight: 600, marginBottom: 4 }}>{view.headline}</p>
-    <p className="ztax-note" style={{ marginTop: 0 }}>{view.sentence}</p>
-  </div>
-)
 
 /**
  * What the panel shows once it has something to show: the status region, the
@@ -48,17 +41,17 @@ export const ExplanationBody = ({ view, slow, shownElapsed, onRetry, onClose }: 
     <div role="status" aria-live="polite">
       {view === null ? (
         <>
-          <p className="ztax-empty-note">Asking the AI...</p>
+          <p className="ztax-empty-note">Asking the AI…</p>
           {slow === null ? null : <EndingText view={slow} />}
         </>
       ) : <EndingText view={view} />}
     </div>
     {/* The seconds count sits outside the live region, so it is not read out every second. */}
-    {shownElapsed === null ? null : <p className="ztax-note muted" style={{ marginTop: 0 }}>{shownElapsed}</p>}
+    {shownElapsed === null ? null : <p className="ztax-note muted ztax-intel-flush">{shownElapsed}</p>}
 
     {view === null || view.explanation === null ? null : (
       <>
-        <p className="ztax-note" role="note" style={{ fontWeight: 600 }}>{AI_LABEL}</p>
+        <p className="ztax-note ztax-intel-strong" role="note">{AI_LABEL}</p>
         {view.sourceNote === null ? null : view.sourceNote.tone === 'badge' ? (
           <p className="ztax-error-note" role="note" style={{ marginTop: 8, marginBottom: 0 }}><strong>{view.sourceNote.text}</strong></p>
         ) : (
@@ -66,13 +59,13 @@ export const ExplanationBody = ({ view, slow, shownElapsed, onRetry, onClose }: 
         )}
         <p style={{ margin: '8px 0' }}>{view.explanation}</p>
         <p className="ztax-note muted" style={{ marginTop: 0, marginBottom: 4 }}>{AI_EXPLAIN_SOURCE_LINE}</p>
-        <p className="ztax-note muted" style={{ marginTop: 0 }}>{AI_EXPLAIN_ESCALATION_LINE}</p>
+        <p className="ztax-note muted ztax-intel-flush">{AI_EXPLAIN_ESCALATION_LINE}</p>
         <dl className="ztax-kv">
           <dt>Cited row</dt>
           <dd>{view.citedIds.map((id) => <span key={id}><Id value={id} />{' '}</span>)}</dd>
           {view.evidenceId === null ? null : (
             <>
-              <dt>Evidence id</dt>
+              <dt>Call record id</dt>
               <dd className="mono"><EvidenceIdValue id={view.evidenceId} /></dd>
             </>
           )}

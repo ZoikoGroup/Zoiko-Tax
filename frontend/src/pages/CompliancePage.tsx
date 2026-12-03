@@ -515,7 +515,7 @@ const Queue = ({ session, selected, setSelected }: {
         />
       ) : (
         <Card title="Start a package">
-          <p className="ztax-note">Starting a compliance package needs the OPERATOR role.</p>
+          <p className="ztax-note">Starting a compliance package needs the Operator role.</p>
         </Card>
       )}
     </>
@@ -821,7 +821,7 @@ const NextStep = ({ p, canOperate, canReview, onDone }: {
   }
   if (p.status === 'IN_REVIEW' && current !== undefined) {
     if (!canReview) {
-      forms.push(<p key="r" className="ztax-note">Reviewing needs the OPERATOR or ANALYST role.</p>)
+      forms.push(<p key="r" className="ztax-note">Reviewing needs the Operator or Analyst role.</p>)
     } else if (!reviewed) {
       forms.push(
         <StepForm key="review" label={`Record review of v${current.version}`} busy={action.busy} error={null}

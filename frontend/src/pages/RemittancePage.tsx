@@ -799,7 +799,7 @@ const NextStep = ({ r, canOperate, canApprove, onDone }: {
       <StepForm key="approve" label="Approve this exact instruction" busy={action.busy}
         onSubmit={() => { run(() => ztax.approveRemittance(r.id, { instructionHash: r.instructionHash })) }}
         help="Binds the instruction hash. The maker and the payee version’s author cannot approve." />
-    ) : <p key="a" className="ztax-note">Approving needs the OPERATOR or ANALYST role.</p>)
+    ) : <p key="a" className="ztax-note">Approving needs the Operator or Analyst role.</p>)
   }
   if (canOperate && r.status === 'APPROVED') {
     forms.push(

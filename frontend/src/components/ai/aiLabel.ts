@@ -51,3 +51,12 @@ export const AI_DECISION_SAVED_LINE = 'Decision saved.'
 
 /** What a proposal card says when the answer came back without its provenance. */
 export const AI_NO_USABLE_PROPOSAL = 'No usable proposal came back. Describe the item again, or classify it yourself.'
+
+/** The one name of the classification screen: the page title, both menu entries and the Home card. */
+export const AI_ASSISTANT_NAME = 'Classification Assistant'
+
+/** Said of a decision read back after a 409 when it cannot be shown to be the signed-in person's. */
+export const AI_DECIDED_BY_OTHER = 'Decided by another person'
+
+/** Shown in place of the Decided time when the service's value is missing or not a time. */
+export const AI_TIME_NOT_AVAILABLE = 'Time not available'

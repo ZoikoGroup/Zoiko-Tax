@@ -300,9 +300,9 @@ describe('the evidence id', () => {
     }
   })
 
-  test('the card shows the Evidence id row only behind the helper check', () => {
+  test('the card shows the Call record id row only behind the helper check', () => {
     const src = readFileSync(join(process.cwd(), 'src', 'components', 'ai', 'ProposalCard.tsx'), 'utf8')
-    const row = src.indexOf('Evidence id')
+    const row = src.indexOf('Call record id')
     assert.ok(row > 0)
     assert.match(src.slice(Math.max(0, row - 200), row), /evidenceId === null \? null/)
   })

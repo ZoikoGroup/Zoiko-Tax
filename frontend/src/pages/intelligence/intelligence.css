@@ -69,12 +69,6 @@
   letter-spacing: 0.01em;
 }
 
-.ztax-intel-badge--advisory {
-  background: var(--ztax-advisory-bg, #fff3e0);
-  color: var(--ztax-advisory-fg, #b45309);
-  border: 1px solid var(--ztax-advisory-border, #fcd34d);
-}
-
 .ztax-intel-badge--warning {
   background: var(--ztax-warn-bg, #fff1f2);
   color: var(--ztax-warn-fg, #be123c);
@@ -147,7 +141,7 @@
   margin: 12px 0;
 }
 
-/* ── Evidence id row ─────────────────────────────────────────────────── */
+/* ── Call record id row ──────────────────────────────────────────────── */
 .ztax-intel-evidence-row {
   display: flex;
   align-items: center;
@@ -204,6 +198,20 @@
 
 .ztax-intel-details[open] summary::before {
   transform: rotate(90deg);
+}
+
+/* Small text styles shared by the AI screens (they replace repeated inline styles). */
+.ztax-note.ztax-intel-lead {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.ztax-note.ztax-intel-flush {
+  margin-top: 0;
+}
+
+.ztax-note.ztax-intel-strong {
+  font-weight: 600;
 }
 
 .ztax-intel-table-scroll {

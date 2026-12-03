@@ -201,7 +201,7 @@ describe('the card', () => {
     const src = card()
     assert.match(src, /ztax\.recordClassificationDecision\(built\.request\)/)
     assert.match(src, /buildDecisionRequest\(/)
-    assert.match(src, /viewOfDecision\(/)
+    assert.match(readFileSync(join(process.cwd(), 'src', 'components', 'ai', 'settleDecision.ts'), 'utf8'), /viewOfDecision\(/)
   })
 
   test('the Review paragraph says a saved decision does not change the classification', () => {
@@ -218,7 +218,7 @@ describe('the card', () => {
 
   test('the ontology sentence says the approved list is checked only when one is configured', () => {
     const src = card().replace(/\s+/g, ' ')
-    assert.match(src, /checked for ontology format; whether it is an approved ontology node is checked only when an approved list is configured\./)
+    assert.match(src, /checked for ontology format; whether it is an approved classification code is checked only when an approved list is configured\./)
     assert.ok(!src.includes('is not verified here. A person confirms'))
   })
 

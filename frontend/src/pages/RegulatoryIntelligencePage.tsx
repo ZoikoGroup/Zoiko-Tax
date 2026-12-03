@@ -509,7 +509,7 @@ const AssessmentDetail = ({ id, roles, onDrafted, onClose }: {
               </table>
             </div>
             {a.current && hasRole(roles, 'ANALYST') ? <DraftForm assessment={a} onDrafted={onDrafted} /> : (
-              <p className="ztax-note">{a.current ? 'Drafting a recommendation needs the ANALYST role.' : 'Recommendations are drafted on the current assessment only.'}</p>
+              <p className="ztax-note">{a.current ? 'Drafting a recommendation needs the Analyst role.' : 'Recommendations are drafted on the current assessment only.'}</p>
             )}
           </>
         )}

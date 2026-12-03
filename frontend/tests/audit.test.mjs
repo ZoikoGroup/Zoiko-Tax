@@ -197,7 +197,7 @@ describe('B2: focus after a decision is saved and after a failed save', () => {
 
   test('the saved-decision headline can take focus and is not in the tab order', () => {
     const out = html(SavedDecision, { view: viewOfDecision({ ok: true }), saved: null, proposal, signedIn: null })
-    assert.match(out, /<p tabindex="-1" class="ztax-note"[^>]*>Decision saved<\/p>/)
+    assert.match(out, /<p tabindex="-1" class="ztax-note ztax-intel-lead">Decision saved<\/p>/)
   })
 
   test('a decision that was already on record gets the same focus target', () => {
@@ -209,13 +209,14 @@ describe('B2: focus after a decision is saved and after a failed save', () => {
     const s = code(read('components', 'ai', 'ProposalCard.tsx'))
     assert.equal((s.match(/tabIndex=\{-1\} className="ztax-error-note" role="alert"/g) ?? []).length, 2)
     assert.equal((s.match(/ref=\{\(el\) => \{ errorRef\.current = el \}\}/g) ?? []).length, 2)
-    assert.equal((s.match(/setErrorTick\(\(n\) => n \+ 1\)/g) ?? []).length, 3)
+    // The form problem, and onFailure (a refused save and a thrown send both end there).
+    assert.equal((s.match(/setErrorTick\(\(n\) => n \+ 1\)/g) ?? []).length, 2)
     assert.match(s, /if \(errorTick > 0\) errorRef\.current\?\.focus\(\)/)
     assert.match(s, /useEffect\(\(\) => \{ headlineRef\.current\?\.focus\(\) \}, \[\]\)/)
   })
 
-  test('the submit button is left as it was', () => {
-    assert.match(code(read('ui', 'kit.tsx')), /<button type="submit" className="ztax-btn-copper" disabled=\{busy\}>/)
+  test('the submit button stays disabled by default, and keepFocus is opt-in', () => {
+    assert.match(code(read('ui', 'kit.tsx')), /<button type="submit" className="ztax-btn-copper" disabled=\{busy && !keepFocus\}/)
   })
 })
 
