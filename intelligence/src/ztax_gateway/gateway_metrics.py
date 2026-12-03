@@ -155,11 +155,14 @@ class GatewayMetrics:
             if self._pricing_configured:
                 self._cost_usd_total += cost_usd
 
-            self._latency_count += 1
-            self._latency_sum += latency_ms
-            for idx, bound in enumerate(LATENCY_BUCKETS_MS):
-                if latency_ms <= bound:
-                    self._latency_bucket_counts[idx] += 1
+            # A BLOCK record with 0 ms was refused before the runtime ran; counting
+            # it would drag the latency distribution towards zero.
+            if latency_ms > 0 or record.invocation_outcome is not InvocationOutcome.BLOCK:
+                self._latency_count += 1
+                self._latency_sum += latency_ms
+                for idx, bound in enumerate(LATENCY_BUCKETS_MS):
+                    if latency_ms <= bound:
+                        self._latency_bucket_counts[idx] += 1
 
     def observe_check_block(self, reason: CheckReason | str) -> None:
         """Increment ``ztax_gateway_check_blocks_total`` for an S4 check refusal."""

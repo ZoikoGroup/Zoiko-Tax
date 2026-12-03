@@ -318,7 +318,8 @@ The four response shapes are (all have the same seven keys, plus `proposed_code`
 ### Evidence record vs answer-checked event
 
 Two separate records are logged:
-1. **Gateway evidence record**: `Gateway.invoke_with_id()` emits one tamper-evident record
+1. **Gateway evidence record**: `Gateway.invoke_with_id()` emits one record (private
+   append-only storage; not sealed and not tamper-evident)
    via logger `ztax_gateway.evidence` at level `INFO`. The outcome recorded there is always
    `PROPOSE` (reflecting the authority state at model invocation time).
 2. **Linked answer-checked event**: `_record_answer_check_safe()` records an `AnswerCheckedEvent`
@@ -373,7 +374,7 @@ This script maps the five demonstration capabilities to what is operational in t
 | **1. Classify** | Submit item description on the Intelligence UI page or via `POST /demo/classify`. | • **Main page (Go gRPC path):** Runs format check only (`ontology:*`). The Go path has an approved-list check built (`backend/internal/app/classification.go`) but it is off unless `ZTAX_ONTOLOGY_APPROVED_LIST` names a file; no demo stack sets it on the Go path. UI disclaimer *"whether that code is a real ontology node is not verified here"* is correct for all current stacks.<br>• **HTTP endpoint (`/demo/classify`):** Runs the approved-list check against `config/approved_ontology.live-demo.json`; returns `PROPOSED` or `ABSTAIN`. |
 | **2. Explain** | Open Reports (demo) page and click Explain on any row. | `report_ai_http.py` (`POST /demo/explain`) runs `explanation_guard`. Checks model reply against cited row IDs, numbers, and statuses; returns `EXPLAINED` or `ABSTAINED`. |
 | **3. Kill switch** | Edit `intelligence/config/registry.live-demo.json` in place to add a use case to `"killed"` or set `"global_kill": true`. | Python gateway re-reads flags on the next request without container restart (`Gateway._refresh_kill_state`). Call is immediately refused with `KILL_SWITCH_ENGAGED` / `REVIEW_REQUIRED` (explain route). The classify route answers `REFUSED` with `AI_KILL_SWITCH_ENGAGED`. |
-| **4. Evidence & events** | Inspect container logs (`docker compose logs ztax-model-gateway`). | Every model invocation seals a tamper-evident `PROPOSE` record (`ztax_gateway.evidence`) with prompt hash, latency, and token metrics (`UsageMetrics`, with `prompt_tokens` and `completion_tokens` captured from hosted providers; zero when unreported). `TokenPricing` calculates cost in USD with price caps. Answer checks append a linked `AnswerCheckedEvent` naming the invocation ID. |
+| **4. Evidence & events** | Inspect container logs (`docker compose logs ztax-model-gateway`). | Every model invocation writes one `PROPOSE` record (`ztax_gateway.evidence`; private append-only storage, not sealed) with prompt hash, latency, and token metrics (`UsageMetrics`, with `prompt_tokens` and `completion_tokens` captured from hosted providers; zero when unreported). `TokenPricing` calculates cost in USD with price caps. Answer checks append a linked `AnswerCheckedEvent` naming the invocation ID. |
 | **5. Governed fallback** | Cause a model failure, timeout (>4 s), or format error. | The UI never crashes with an unhandled exception. It degrades gracefully to human review (screen: "Set aside for a person to review" or "The AI could not be reached"; in API responses and logs: `AI_PROPOSAL_NOT_AN_ONTOLOGY_NODE`, `AI_GATEWAY_UNAVAILABLE`, `REVIEW_REQUIRED`), proving fail-closed governance. The classify route answers `REFUSED` with `AI_GATEWAY_UNAVAILABLE`. Release gates run the full 21-case adversarial suite (`ADV-001` through `ADV-021`) by default. |
 
 ## Fallback: no frontend, no Docker

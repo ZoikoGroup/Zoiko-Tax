@@ -259,8 +259,9 @@ docker compose logs ztax-model-gateway
    - The actual guard decision (`PASS` or `ABSTAIN`) lives here, **not** in the initial record.
    - Source: `LIVE_DEMO.md §6` "Evidence record vs answer-checked event".
 
-**Say aloud:** Evidence records are sealed but not tamper-evident in the sense that an
-independent audit system would require. Source: `EVIDENCE.md`.
+**Say aloud:** Evidence records are private append-only storage. They are not sealed and
+not tamper-evident in the sense that an independent audit system would require. Source:
+`EVIDENCE.md`.
 
 **Failure signs**
 
@@ -275,7 +276,7 @@ independent audit system would require. Source: `EVIDENCE.md`.
 
 **What to do**
 
-Cause a model failure, timeout (> 45 s), or format error. Options:
+Cause a model failure, timeout (> 4 s, the gateway's per-call deadline), or format error. Options:
 
 - Stop the Groq key from working (temporarily use a bad key in `.env` and restart the container).
 - Use a description that reliably makes the model produce a non-`ontology:` reply on the main
@@ -374,7 +375,7 @@ box is what **not** to claim.
 |---|---|
 | Any accuracy figure | No gold set has been evaluated; thresholds are null drafts. |
 | "This is the approved list" | The list is synthetic (`synthetic-demo-v0`). The real list awaits D-05. |
-| "Evidence is tamper-evident" | Records are sealed but independent audit-system tamper-evidence is not in place. |
+| "Evidence is tamper-evident" | Records are private append-only storage. They are not sealed, and independent audit-system tamper-evidence is not in place. |
 | "The local runtime enforces loopback" | `LocalModelRuntime` validates the endpoint is HTTP/HTTPS with a non-empty hostname; it does not yet enforce that the host is loopback-only. Source: `LIVE_DEMO.md §Evaluation harness`. |
 | "Cost is calculated" | `monetary_cost_usd` defaults to `0.0`; no `TokenPricing` is wired in `gateway_factory.py` for the demo. |
 
@@ -386,16 +387,16 @@ Fill in one row per step immediately after running it.
 
 | Step | Description | Pass / Fail | Notes | Date | Run by |
 |---|---|---|---|---|---|
-| 1 — Classify (main page) | Submit description on Intelligence UI | | | | |
-| 1 — Classify (HTTP `/demo/classify`) | `curl` PROPOSED and ABSTAIN cases | | | | |
-| 2 — Explain | Click Explain on a Reports (demo) row | | | | |
-| 3 — Kill switch (per use case) | Add `classification-review` to `"killed"`, send classify | | | | |
-| 3 — Kill switch (global) | Set `"global_kill": true`, send classify and explain | | | | |
-| 3 — Kill release | Remove kill, confirm service restores | | | | |
-| 4 — Evidence record | `docker compose logs ztax-model-gateway`; identify evidence record and check event | | | | |
-| 5 — Screen: governed fallback | Trigger a gateway failure (`AI_GATEWAY_UNAVAILABLE` in logs); confirm "The AI could not be reached", no crash | | | | |
-| 5 — Screen: slow service | Stand-in waits > 30 s; confirm timeout headline and "Try again" | | | | |
-| 5 — Screen: unknown result | Stand-in returns `SOMETHING_NEW`; confirm "could not be interpreted" | | | | |
+| 1 — Classify (main page) | Submit description on Intelligence UI | Not run | Needs a signed-in browser session; not done in this run | 03-12-2026 | Claude Code on Srividya's machine |
+| 1 — Classify (HTTP `/demo/classify`) | `curl` PROPOSED and ABSTAIN cases | Pass | PROPOSED with `ontology:telecom/voice/mobile` (list `synthetic-demo-v0`, confidence not calibrated). ABSTAIN with `GUARD_ONTOLOGY_UNKNOWN` for an invented description. A fibre broadband description also ABSTAINED: the model returned a code that is not on the list | 03-12-2026 | Claude Code on Srividya's machine |
+| 2 — Explain | Click Explain on a Reports (demo) row | Pass (HTTP only) | `POST /demo/explain` for `OBL-001` returned EXPLAINED and cited `OBL-001`. The button click on the screen was not tried | 03-12-2026 | Claude Code on Srividya's machine |
+| 3 — Kill switch (per use case) | Add `classification-review` to `"killed"`, send classify | Pass | REFUSED with `AI_KILL_SWITCH_ENGAGED`, no restart | 03-12-2026 | Claude Code on Srividya's machine |
+| 3 — Kill switch (global) | Set `"global_kill": true`, send classify and explain | Pass | Classify REFUSED, explain REVIEW_REQUIRED, both `AI_KILL_SWITCH_ENGAGED` | 03-12-2026 | Claude Code on Srividya's machine |
+| 3 — Kill release | Remove kill, confirm service restores | Pass | Classify PROPOSED and explain EXPLAINED again with no restart. File edited in place and restored byte for byte | 03-12-2026 | Claude Code on Srividya's machine |
+| 4 — Evidence record | `docker compose logs ztax-model-gateway`; identify evidence record and check event | Pass | Evidence record and answer-checked events found (`gateway_checks@1`, `ontology_guard@1`, `explanation_guard@1`), linked by evidence id. The Groq key does not appear in the logs | 03-12-2026 | Claude Code on Srividya's machine |
+| 5 — Screen: governed fallback | Trigger a gateway failure (`AI_GATEWAY_UNAVAILABLE` in logs); confirm "The AI could not be reached", no crash | Partial | Gateway container stopped: core, web and postgres stayed up and the demo endpoint was unreachable. Recovered after restart. The screen text and `AI_GATEWAY_UNAVAILABLE` from a real request were not checked | 03-12-2026 | Claude Code on Srividya's machine |
+| 5 — Screen: slow service | Stand-in waits > 30 s; confirm timeout headline and "Try again" | Not run | Needs a stand-in service and a browser | 03-12-2026 | Claude Code on Srividya's machine |
+| 5 — Screen: unknown result | Stand-in returns `SOMETHING_NEW`; confirm "could not be interpreted" | Not run | Needs a stand-in service and a browser | 03-12-2026 | Claude Code on Srividya's machine |
 
 ---
 

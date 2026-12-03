@@ -929,9 +929,11 @@ class Gateway:
         their error at the call site and set original_error=None).
         """
         failed = False
+        # Count the call before the write: a call whose record cannot be written
+        # still happened, and it is the one an operator most needs to see.
+        self._observe_record(record)
         try:
             self._evidence_sink.write(record)
-            self._observe_record(record)
         except Exception as exc:
             # Class name only: the exception text and traceback can carry
             # provider or store text, which must not reach the logs.
@@ -959,9 +961,9 @@ class Gateway:
         existing runtime-failure error path with no new reason code
         (StatusCode.UNAVAILABLE, REASON_UNAVAILABLE).
         """
+        self._observe_record(record)  # counted even if the write below fails
         try:
             self._evidence_sink.write(record)
-            self._observe_record(record)
         except Exception as exc:
             log.error(
                 "gateway: evidence sink write failed",
@@ -1189,7 +1191,9 @@ def _runtime_kind_name(runtime: ModelRuntime) -> str:
     cls_name = type(runtime).__name__
     if cls_name == "HostedRuntime":
         return "hosted"
-    if cls_name == "LocalRuntime":
+    # Matched by class-name prefix only: this module must stay free of any
+    # reference to that runtime's module (a test guards that it is unwired).
+    if cls_name.startswith("LocalModel"):
         return "local"
     return cls_name
 
@@ -1383,6 +1387,10 @@ def main() -> int:
         health_server = start_health_server_from_env(gateway.metrics, readiness)
     except HealthServerConfigError as exc:
         print(f"gateway: {exc}", file=sys.stderr)
+        return 2
+    except OSError:
+        # Port already in use or not bindable: fixed text, no address or errno.
+        print("gateway: the health server could not bind its address", file=sys.stderr)
         return 2
     server, _ = serve(gateway, address, tls, insecure_local=insecure)
     log.info(
