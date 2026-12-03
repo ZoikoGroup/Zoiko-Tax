@@ -3659,6 +3659,15 @@ paths:
         (`vault://`, `awssm://`, `gcpsm://`, `azkv://`) and never the
         credential (ZTAX-LEG-REQ-0017, -0018). Naming `supersedes` closes that
         grant in the same act (ZTAX-LEG-REQ-0015).
+
+        A `PAYMENT_MANDATE` is the customer's authorization to submit payment
+        instructions to the authority: a payment is submitted only on one in
+        force (ZTAX-REM-REQ-0001). It grants only the payment permissions, and
+        they are granted by nothing else — `PAY_INSTRUCT` for the modes in
+        which the customer, its bank, treasury platform or partner executes,
+        and `PAY_DIRECT_DEBIT` and `PAY_MANAGED_ORCHESTRATION`, each granted
+        explicitly, for those two modes. Any other combination is
+        `400 INVALID_VALUE`.
       requestBody:
         required: true
         content:
@@ -5847,6 +5856,14 @@ paths:
         still owes exactly the instructed amount (ZTAX-REM-REQ-0018 to -0022). The
         payment is `SUBMITTED`, which is not accepted and not settled
         (ZTAX-REM-REQ-0037).
+
+        A payment is submitted only on a `PAYMENT_MANDATE` customer authorization
+        in force for its legal entity and the payee authority, reaching the
+        obligation's period and type, and granting the permission its mode
+        needs: `PAY_DIRECT_DEBIT` for `DIRECT_DEBIT_AUTHORITY`,
+        `PAY_MANAGED_ORCHESTRATION` for `MANAGED_ORCHESTRATION`, `PAY_INSTRUCT`
+        for the rest. Without one it is `403 PAYMENT_MANDATE_MISSING`, and the
+        payment's `MANDATE_READY` readiness says why (ZTAX-REM-REQ-0001).
       parameters:
         - $ref: "#/components/parameters/RemittanceId"
       requestBody:
@@ -5932,7 +5949,11 @@ paths:
 
         `SETTLED` needs settlement evidence and its reference; provider acceptance,
         a processing reference or a payer debit are not settlement
-        (ZTAX-REM-REQ-0043, -0044, -0075). Settlement records the obligation as
+        (ZTAX-REM-REQ-0043, -0044, -0075). Which evidence settles is the provider
+        profile's for the payment's mode; the default profile accepts
+        `BENEFICIARY_CREDIT`, `AUTHORITY_RECEIPT`, `BANK_STATEMENT`,
+        `PROVIDER_SETTLED` and `MANUAL_EVIDENCE`, and a mode with a narrower
+        profile refuses the rest as `PAYMENT_BLOCKED`. Settlement records the obligation as
         `PAID`. An answer nobody can read is `UNCERTAIN_PAYMENT`, never a failure
         (ZTAX-REM-REQ-0040).
       parameters:
@@ -19754,14 +19775,14 @@ components:
       x-ztax-privacy: { class: P0 }
       type: string
       title: AuthorizationType
-      enum: [NONE, CONTRACT, DECLARATION, POA, TAX_INFORMATION, PORTAL_DELEGATION, FILING_MANDATE]
+      enum: [NONE, CONTRACT, DECLARATION, POA, TAX_INFORMATION, PORTAL_DELEGATION, FILING_MANDATE, PAYMENT_MANDATE]
       example: FILING_MANDATE
 
     AuthorizationPermission:
       x-ztax-privacy: { class: P0 }
       type: string
       title: AuthorizationPermission
-      enum: [READ_INFO, PREPARE, SUBMIT, RECEIVE_NOTICE, REPRESENT, SIGN]
+      enum: [READ_INFO, PREPARE, SUBMIT, RECEIVE_NOTICE, REPRESENT, SIGN, PAY_INSTRUCT, PAY_DIRECT_DEBIT, PAY_MANAGED_ORCHESTRATION]
       example: SUBMIT
 
     FundsPosture:

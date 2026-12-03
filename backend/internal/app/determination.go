@@ -412,8 +412,13 @@ func (s *DeterminationService) Commit(ctx context.Context, in CommitInput) (Sett
 	if err != nil {
 		return Settled{}, err
 	}
+	seller, err := s.sellerScope(ctx, in.Determination.Document)
+	if err != nil {
+		return Settled{}, err
+	}
 	return s.idempotency.Do(ctx, Call{
 		Key:       idempotency.Key{TenantID: sc.Tenant(), Endpoint: scopeOr(in.Scope, CommitEndpoint), Value: in.IdempotencyKey},
+		Seller:    seller,
 		Digest:    digest,
 		Retention: CommitRetention,
 		Execute: func(ctx context.Context) (Response, error) {
@@ -475,8 +480,13 @@ func (s *DeterminationService) Adjust(ctx context.Context, in CommitInput) (Sett
 	if err != nil {
 		return Settled{}, err
 	}
+	seller, err := s.sellerScope(ctx, in.Determination.Document)
+	if err != nil {
+		return Settled{}, err
+	}
 	return s.idempotency.Do(ctx, Call{
 		Key:       idempotency.Key{TenantID: sc.Tenant(), Endpoint: scopeOr(in.Scope, AdjustEndpoint), Value: in.IdempotencyKey},
+		Seller:    seller,
 		Digest:    digest,
 		Retention: CommitRetention,
 		Execute: func(ctx context.Context) (Response, error) {

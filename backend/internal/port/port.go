@@ -251,12 +251,20 @@ type IdempotencyRepository interface {
 	Get(ctx context.Context, key idempotency.Key) (idempotency.Record, error)
 	// Complete settles a PENDING record. It runs in the transaction that
 	// applies the domain effect (ADR-0013 §2.6), and refuses a record that is
-	// no longer PENDING.
+	// no longer PENDING or no longer held under r.ClaimToken: a holder whose
+	// claim was reclaimed gets CategoryUnavailable, and its transaction must
+	// roll back.
 	Complete(ctx context.Context, r idempotency.Record) error
-	// Release deletes a PENDING record after a transient failure, so a retry is
-	// a genuine new attempt (ADR-0013 §2.7). A settled record is never deleted
-	// by this.
-	Release(ctx context.Context, key idempotency.Key) error
+	// Release deletes a PENDING record held under r.ClaimToken after a
+	// transient failure, so a retry is a genuine new attempt (ADR-0013 §2.7).
+	// A settled record, or a claim held under another token, is never deleted.
+	Release(ctx context.Context, r idempotency.Record) error
+	// Reclaim takes over a PENDING claim whose lease has lapsed at now
+	// (ZTAX-EXC-2026-0017): it moves the record from stale's token to fresh's
+	// token, seller and lease, and reports whether it did. It does nothing,
+	// and reports false, if the record was settled, released or reclaimed by
+	// someone else first, or its lease has not lapsed.
+	Reclaim(ctx context.Context, stale, fresh idempotency.Record, now time.Time) (bool, error)
 	// Expire deletes the record for a key if it expired at or before now, and
 	// reports whether it did. An expired key behaves as a new key (§2.9).
 	Expire(ctx context.Context, key idempotency.Key, now time.Time) (bool, error)

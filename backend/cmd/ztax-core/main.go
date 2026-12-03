@@ -205,8 +205,11 @@ func run() error {
 		// determination surface is.
 		router.Compliance = app.NewComplianceService(store.Compliance(), store.Obligations(), router.Determination,
 			router.Legal, store, clk, ids)
+		// Remittance reads the customer's payment mandates from the same
+		// customer authorizations the legal service records, and blocks a
+		// submission without one (ZTAX-EXC-2026-0018).
 		router.Remittance = app.NewRemittanceService(store.Remittances(), store.Obligations(), router.Determination,
-			store, clk, ids)
+			store.Authorizations(), store, clk, ids)
 		// Shadow reads committed decisions' sealed results and writes only
 		// its own runs.
 		objects, err := adapterevidence.NewFileStore(cfg.EvidenceDir)

@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "cb905e88-84e9-5651-855b-29c48a58fd33",
     "name": "ZoikoTax API (v1)",
-    "description": "**Generated from `contracts/openapi/ztax.v1.yaml` — do not edit.**\n\nRun `npm run postman` in `contracts/` after changing the contract or the overlay. A hand edit fails CI (ADR-0010 §2.1): a hand-maintained collection is a second, kinder statement of what the API is.\n\nContract digest: `sha256:54ee7494048d66e6c700e210eb8e8c28ff17c863a912dfc9caec76b34c661f77`\n\nImport and run; there is no environment to select. `baseUrl` defaults to the local cell and every other value rides along as a collection variable.\n\n## Before you run it\n\nBring the stack up (`docker compose up --build`), which bootstraps the `acme` tenant and its administrator. Then run the whole collection: `02 · Sign in` opens the session everything below depends on.\n\nFolders `05`, `07` and `90` are the ones worth reading. Each request there sends something a well-behaved client would never send, and each asserts a control from the ADRs against an endpoint that exists today.\n\nFolders `06` and `07` exercise the determination surface and are skipped unless `runDetermination` is `true`: they need a cell with a content bundle and a session holding `OPERATOR`, which the local stack's bootstrap administrator does not have. `98 · Destructive` is skipped unless `runDestructive` is `true`.",
+    "description": "**Generated from `contracts/openapi/ztax.v1.yaml` — do not edit.**\n\nRun `npm run postman` in `contracts/` after changing the contract or the overlay. A hand edit fails CI (ADR-0010 §2.1): a hand-maintained collection is a second, kinder statement of what the API is.\n\nContract digest: `sha256:2ee2b5fa9d6d5ecb20cb727e594b45ab246c1bd065bbc023838c7d3ae30b77d5`\n\nImport and run; there is no environment to select. `baseUrl` defaults to the local cell and every other value rides along as a collection variable.\n\n## Before you run it\n\nBring the stack up (`docker compose up --build`), which bootstraps the `acme` tenant and its administrator. Then run the whole collection: `02 · Sign in` opens the session everything below depends on.\n\nFolders `05`, `07` and `90` are the ones worth reading. Each request there sends something a well-behaved client would never send, and each asserts a control from the ADRs against an endpoint that exists today.\n\nFolders `06` and `07` exercise the determination surface and are skipped unless `runDetermination` is `true`: they need a cell with a content bundle and a session holding `OPERATOR`, which the local stack's bootstrap administrator does not have. `98 · Destructive` is skipped unless `runDestructive` is `true`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -2609,7 +2609,7 @@
                 "authorizations"
               ]
             },
-            "description": "Record a customer authorization\n\n`ADMIN`, signed in as themselves — never system work or a model\n(ZTAX-LEG-REQ-0044). A customer's grant to one authority: a power of\nattorney, a filing mandate, a portal delegation, an information\nauthorization — which is not representation (ZTAX-LEG-REQ-0013). It\nnames the legal entity granting it (the tenant's default when\nomitted), the permissions, matters and periods it covers, when it\ntakes effect and lapses, and the evidence of the grant\n(ZTAX-LEG-REQ-0014). An authority credential is a vault reference\n(`vault://`, `awssm://`, `gcpsm://`, `azkv://`) and never the\ncredential (ZTAX-LEG-REQ-0017, -0018). Naming `supersedes` closes that\ngrant in the same act (ZTAX-LEG-REQ-0015)."
+            "description": "Record a customer authorization\n\n`ADMIN`, signed in as themselves — never system work or a model\n(ZTAX-LEG-REQ-0044). A customer's grant to one authority: a power of\nattorney, a filing mandate, a portal delegation, an information\nauthorization — which is not representation (ZTAX-LEG-REQ-0013). It\nnames the legal entity granting it (the tenant's default when\nomitted), the permissions, matters and periods it covers, when it\ntakes effect and lapses, and the evidence of the grant\n(ZTAX-LEG-REQ-0014). An authority credential is a vault reference\n(`vault://`, `awssm://`, `gcpsm://`, `azkv://`) and never the\ncredential (ZTAX-LEG-REQ-0017, -0018). Naming `supersedes` closes that\ngrant in the same act (ZTAX-LEG-REQ-0015).\n\nA `PAYMENT_MANDATE` is the customer's authorization to submit payment\ninstructions to the authority: a payment is submitted only on one in\nforce (ZTAX-REM-REQ-0001). It grants only the payment permissions, and\nthey are granted by nothing else — `PAY_INSTRUCT` for the modes in\nwhich the customer, its bank, treasury platform or partner executes,\nand `PAY_DIRECT_DEBIT` and `PAY_MANAGED_ORCHESTRATION`, each granted\nexplicitly, for those two modes. Any other combination is\n`400 INVALID_VALUE`."
           },
           "response": [
             {
@@ -8627,7 +8627,7 @@
                 "submission"
               ]
             },
-            "description": "Record the instruction's submission\n\n`OPERATOR`, signed in as themselves.\n\nRecords the approved instruction leaving for the customer's provider, after\nrevalidating it: the payee version is still payable, and the obligation\nstill owes exactly the instructed amount (ZTAX-REM-REQ-0018 to -0022). The\npayment is `SUBMITTED`, which is not accepted and not settled\n(ZTAX-REM-REQ-0037)."
+            "description": "Record the instruction's submission\n\n`OPERATOR`, signed in as themselves.\n\nRecords the approved instruction leaving for the customer's provider, after\nrevalidating it: the payee version is still payable, and the obligation\nstill owes exactly the instructed amount (ZTAX-REM-REQ-0018 to -0022). The\npayment is `SUBMITTED`, which is not accepted and not settled\n(ZTAX-REM-REQ-0037).\n\nA payment is submitted only on a `PAYMENT_MANDATE` customer authorization\nin force for its legal entity and the payee authority, reaching the\nobligation's period and type, and granting the permission its mode\nneeds: `PAY_DIRECT_DEBIT` for `DIRECT_DEBIT_AUTHORITY`,\n`PAY_MANAGED_ORCHESTRATION` for `MANAGED_ORCHESTRATION`, `PAY_INSTRUCT`\nfor the rest. Without one it is `403 PAYMENT_MANDATE_MISSING`, and the\npayment's `MANDATE_READY` readiness says why (ZTAX-REM-REQ-0001)."
           },
           "response": [
             {
@@ -8708,7 +8708,7 @@
                 "provider-status"
               ]
             },
-            "description": "Record what the provider reported\n\n`OPERATOR`, signed in as themselves.\n\n`SETTLED` needs settlement evidence and its reference; provider acceptance,\na processing reference or a payer debit are not settlement\n(ZTAX-REM-REQ-0043, -0044, -0075). Settlement records the obligation as\n`PAID`. An answer nobody can read is `UNCERTAIN_PAYMENT`, never a failure\n(ZTAX-REM-REQ-0040)."
+            "description": "Record what the provider reported\n\n`OPERATOR`, signed in as themselves.\n\n`SETTLED` needs settlement evidence and its reference; provider acceptance,\na processing reference or a payer debit are not settlement\n(ZTAX-REM-REQ-0043, -0044, -0075). Which evidence settles is the provider\nprofile's for the payment's mode; the default profile accepts\n`BENEFICIARY_CREDIT`, `AUTHORITY_RECEIPT`, `BANK_STATEMENT`,\n`PROVIDER_SETTLED` and `MANUAL_EVIDENCE`, and a mode with a narrower\nprofile refuses the rest as `PAYMENT_BLOCKED`. Settlement records the obligation as\n`PAID`. An answer nobody can read is `UNCERTAIN_PAYMENT`, never a failure\n(ZTAX-REM-REQ-0040)."
           },
           "response": [
             {
@@ -19006,7 +19006,7 @@
     },
     {
       "key": "contractDigest",
-      "value": "sha256:54ee7494048d66e6c700e210eb8e8c28ff17c863a912dfc9caec76b34c661f77",
+      "value": "sha256:2ee2b5fa9d6d5ecb20cb727e594b45ab246c1bd065bbc023838c7d3ae30b77d5",
       "type": "string"
     }
   ]

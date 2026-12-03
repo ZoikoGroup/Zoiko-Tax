@@ -10,6 +10,7 @@ import (
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/errs"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/fiscal"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/id"
+	"github.com/zoikogroup/zoikotax/backend/internal/domain/legal"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/obligation"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/remittance"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/security"
@@ -28,6 +29,15 @@ import (
 // nothing (ZTAX-REM-REQ-0001). A cell that wanted otherwise would need a
 // separate legal and architectural review, not a setting.
 //
+// The posture is a constant; the authority to act inside it is not. A
+// payment is submitted only on the customer's PAYMENT_MANDATE — a customer
+// authorization recorded through the legal service, in force for the legal
+// entity, the payee authority and the instruction's operating mode — and
+// direct debit and managed orchestration each need a mandate that names them
+// (ZTAX-EXC-2026-0018). No mandate, or no mandate store, blocks submission.
+// What settles a payment is the provider profile's to say, per mode, rather
+// than a global list (ZTAX-REM-REQ-0043).
+//
 // Every write is a person's act, so maker-checker is a comparison of people
 // and models never approve (ZTAX-REM-REQ-0029).
 
@@ -39,16 +49,28 @@ type RemittanceService struct {
 	store       port.RemittanceRepository
 	obligations port.ObligationRepository
 	payments    *DeterminationService
+	mandates    port.AuthorizationRepository
+	profiles    remittance.ProviderProfiles
 	tx          port.TxManager
 	clock       clock.Clock
 	ids         idgen.Generator
 }
 
 // NewRemittanceService wires the service. payments moves obligations on
-// payment evidence.
+// payment evidence; mandates holds the customer authorizations a payment
+// mandate is read from, and nil blocks every submission. Payments are judged
+// by the default provider profile until WithProviderProfiles says otherwise.
 func NewRemittanceService(store port.RemittanceRepository, obligations port.ObligationRepository, payments *DeterminationService,
-	tx port.TxManager, clk clock.Clock, ids idgen.Generator) *RemittanceService {
-	return &RemittanceService{store: store, obligations: obligations, payments: payments, tx: tx, clock: clk, ids: ids}
+	mandates port.AuthorizationRepository, tx port.TxManager, clk clock.Clock, ids idgen.Generator) *RemittanceService {
+	return &RemittanceService{store: store, obligations: obligations, payments: payments, mandates: mandates,
+		profiles: remittance.DefaultProviderProfiles(), tx: tx, clock: clk, ids: ids}
+}
+
+// WithProviderProfiles replaces the provider profiles payments are judged
+// by. A mode the set does not name settles on nothing (ZTAX-REM-REQ-0043).
+func (s *RemittanceService) WithProviderProfiles(profiles remittance.ProviderProfiles) *RemittanceService {
+	s.profiles = profiles
+	return s
 }
 
 func (s *RemittanceService) now() time.Time { return s.clock.Now().UTC().Truncate(time.Microsecond) }
@@ -418,8 +440,9 @@ func (s *RemittanceService) ApproveRemittance(ctx context.Context, remittanceID 
 
 // SubmitRemittance records the approved instruction leaving for the
 // customer's provider, after revalidating it: the payee version is still
-// payable, and the obligation still owes exactly the instructed amount
-// (ZTAX-REM-REQ-0018 to -0022, -0072).
+// payable, a payment mandate in force authorizes this payment in this mode,
+// and the obligation still owes exactly the instructed amount
+// (ZTAX-REM-REQ-0001, -0018 to -0022, -0072; ZTAX-EXC-2026-0018).
 func (s *RemittanceService) SubmitRemittance(ctx context.Context, remittanceID id.RemittanceID, note string) (RemittanceView, error) {
 	sc, err := requirePerson(ctx, remittanceOperators...)
 	if err != nil {
@@ -444,6 +467,14 @@ func (s *RemittanceService) SubmitRemittance(ctx context.Context, remittanceID i
 		cur, err := s.obligations.Current(ctx, r.ObligationKey)
 		if err != nil {
 			return remittance.Step{}, err
+		}
+		res, err := s.mandate(ctx, r, ben, cur.Type)
+		if err != nil {
+			return remittance.Step{}, err
+		}
+		if !res.Allowed {
+			return remittance.Step{}, errs.New(errs.CategoryPolicy, remittance.ReasonMandateMissing,
+				fmt.Sprintf("No payment mandate authorizes this %s payment to %s %s: %s (%s).", r.Mode, ben.Country, ben.Authority, res.Detail, res.Reason))
 		}
 		if cur.Status != obligation.StatusPaymentDue {
 			return remittance.Step{}, errs.New(errs.CategoryConflict, remittance.ReasonPaymentBlocked,
@@ -477,7 +508,7 @@ func (s *RemittanceService) RecordStatus(ctx context.Context, remittanceID id.Re
 		return RemittanceView{}, err
 	}
 	return s.act(ctx, remittanceID, func(ctx context.Context, r remittance.Remittance) (remittance.Step, error) {
-		step, err := r.RecordStatus(in.Status, in.Evidence, in.ProviderRef, in.Raw, strings.TrimSpace(in.Note), sc.Subject(), s.now())
+		step, err := r.RecordStatus(in.Status, in.Evidence, s.profile(r.Mode), in.ProviderRef, in.Raw, strings.TrimSpace(in.Note), sc.Subject(), s.now())
 		if err != nil {
 			return remittance.Step{}, err
 		}
@@ -493,7 +524,7 @@ func (s *RemittanceService) ResolveRemittance(ctx context.Context, remittanceID 
 		return RemittanceView{}, err
 	}
 	return s.act(ctx, remittanceID, func(ctx context.Context, r remittance.Remittance) (remittance.Step, error) {
-		step, err := r.Resolve(res, evidence, providerRef, raw, sc.Subject(), s.now())
+		step, err := r.Resolve(res, evidence, s.profile(r.Mode), providerRef, raw, sc.Subject(), s.now())
 		if err != nil {
 			return remittance.Step{}, err
 		}
@@ -535,6 +566,33 @@ func (s *RemittanceService) settle(ctx context.Context, r remittance.Remittance,
 		return errs.New(errs.CategoryUnavailable, errs.ReasonUnavailable, "Obligations are not wired in this cell.")
 	}
 	return s.payments.advancePayment(ctx, r.ObligationKey, obligation.StatusPaid, by)
+}
+
+// profile is the provider profile a mode's payments are judged by. A mode
+// with none gets the zero profile, which settles nothing.
+func (s *RemittanceService) profile(m remittance.Mode) remittance.ProviderProfile {
+	p, _ := s.profiles.For(m)
+	return p
+}
+
+// mandate is the payment-mandate gate (ZTAX-REM-REQ-0001,
+// ZTAX-EXC-2026-0018): the customer's mandates as they stand, against the
+// legal entity, the payee authority the verified beneficiary names, the
+// permission the mode needs, and the obligation's period and type. A cell
+// with no mandate store blocks every submission rather than assuming one.
+func (s *RemittanceService) mandate(ctx context.Context, r remittance.Remittance, ben remittance.Beneficiary, matter string) (legal.Resolution, error) {
+	if s.mandates == nil {
+		return legal.Resolution{Reason: legal.ReasonAuthMissing,
+			Detail: "Payment mandates are not wired in this cell; every payment submission is blocked."}, nil
+	}
+	auths, err := s.mandates.List(ctx)
+	if err != nil {
+		return legal.Resolution{}, err
+	}
+	return legal.ResolvePayment(auths, legal.Payment{
+		LegalEntity: r.LegalEntity, Country: ben.Country, Authority: ben.Authority,
+		Permission: r.Mode.MandatePermission(), Period: r.PeriodStart.Format("2006-01"), Matter: matter,
+	}, s.now()), nil
 }
 
 // liability is what an obligation owes now: the sum of its contributions.
@@ -619,6 +677,19 @@ func (s *RemittanceService) view(ctx context.Context, r remittance.Remittance) (
 		check("AUTHORIZATION_READY", true, "The exact instruction is approved.")
 	default:
 		check("AUTHORIZATION_READY", false, "Awaiting approval by someone other than its maker.")
+	}
+	if sent {
+		check("MANDATE_READY", true, "Sent under the payment mandate in force at submission.")
+	} else {
+		res, err := s.mandate(ctx, r, v.Beneficiary, cur.Type)
+		if err != nil {
+			return RemittanceView{}, err
+		}
+		detail := res.Detail
+		if res.Allowed {
+			detail = fmt.Sprintf("Payment mandate %s authorizes %s payments to %s %s.", res.Authorization, r.Mode, v.Beneficiary.Country, v.Beneficiary.Authority)
+		}
+		check("MANDATE_READY", res.Allowed, detail)
 	}
 	dueDay := time.Date(r.PaymentDue.Year(), r.PaymentDue.Month(), r.PaymentDue.Day(), 0, 0, 0, 0, r.PaymentDue.Location())
 	check("DEADLINE_READY", !r.ExecutionDate.After(dueDay),

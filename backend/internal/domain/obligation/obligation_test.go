@@ -408,9 +408,17 @@ func TestOBLREQ0066ComparatorIsExplicit(t *testing.T) {
 	}
 }
 
-func TestDETREQ0026CrossingModeIsDeclaredAndCapDefaultsToSplit(t *testing.T) {
+func TestDETREQ0026CrossingModeIsDeclaredForEveryKindIncludingCap(t *testing.T) {
 	before := eur(t, "9900.00")
-	split, err := threshold(t, obligation.ThresholdCap, accumulator.AtOrAbove, "").Evaluate(&before, eur(t, "250.00"), false)
+	// ZTAX-EXC-2026-0012: an undeclared CAP no longer defaults to SPLIT. It
+	// abstains: neither validates nor evaluates.
+	if err := threshold(t, obligation.ThresholdCap, accumulator.AtOrAbove, "").Validate(); err == nil {
+		t.Fatal("a CAP with no crossing mode was accepted; it must abstain, not default to SPLIT")
+	}
+	if _, err := threshold(t, obligation.ThresholdCap, accumulator.AtOrAbove, "").Evaluate(&before, eur(t, "250.00"), false); err == nil {
+		t.Fatal("a CAP with no crossing mode was evaluated")
+	}
+	split, err := threshold(t, obligation.ThresholdCap, accumulator.AtOrAbove, obligation.CrossSplit).Evaluate(&before, eur(t, "250.00"), false)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -299,7 +299,16 @@ exceptions:
       negative adjustments, credits or negative compounding, and none selecting unrounded compounding.
     impact: "Where law requires the unrounded prior component, the engine cannot express it."
     owner: "Head of Determination"
-    proposed_resolution: "Tax Content decides whether the prior-component basis is declared per component in content; if so, redline §6.2 and DET-REQ-0015, add the declaration, and add independently sourced goldens (inclusive/exclusive, compound, negative)."
+    proposed_resolution: >-
+      Tax Content decides whether the prior-component basis is declared per component in content; if so, redline
+      §6.2 and DET-REQ-0015. Implemented for review, not yet decided: Base.PriorBasis (ROUNDED default, UNROUNDED
+      declared) in domain/determination/schedule.go, honoured by resolveBase from each component's full-precision
+      amount (evaluate.go), declared in content as base.priorBasis (domain/taxation/profile.go), absent from the
+      canonical profile unless set so existing digests are unchanged; a prior basis on a non-compounding base or an
+      unknown value is refused at compile. Verified by domain/determination/prior_basis_test.go (exclusive
+      COMPONENT_SUM and NET_PLUS_COMPONENTS, negative compounding, trace, refusals) with hand-worked figures.
+      Still open: which basis each US jurisdiction requires, and goldens sourced from an authority rather than
+      worked by hand.
     target_date: "2026-12-11"
     decision_authority: "Tax Content + Legal"
     status: OPEN
@@ -324,7 +333,14 @@ exceptions:
       amendment and restatement documents are refused UNSUPPORTED (app/documents.go:43-46).
     impact: "Cap and correction semantics are undefined in production and inconsistent between endpoints."
     owner: "Head of Determination"
-    proposed_resolution: "Remove the SPLIT default: crossing mode declared in content or the cap abstains. One correction path choosing tax point and rule version by an approved rule. Tests for retroactive law and partial credit."
+    proposed_resolution: >-
+      Remove the SPLIT default: crossing mode declared in content or the cap abstains. One correction path choosing
+      tax point and rule version by an approved rule. Tests for retroactive law and partial credit. Implemented for
+      review, not yet decided: Threshold.Mode no longer defaults a CAP to SPLIT, so an undeclared CAP fails Validate
+      and abstains (domain/obligation/threshold.go), verified by
+      TestDETREQ0026CrossingModeIsDeclaredForEveryKindIncludingCap. Still open, needing Tax Content + Legal: content
+      thresholds still carry no kind or mode, and the single correction path (which rule version and tax point a
+      correction takes) is a legal rule not yet approved.
     target_date: "2026-12-11"
     decision_authority: "Tax Content + Legal"
     status: OPEN
@@ -419,7 +435,15 @@ exceptions:
       ZTAX_BOOTSTRAP_ADMIN_PASSWORD=local-dev-only-password and a base64 ZTAX_WEBHOOK_KEY literal.
     impact: "The control does not enforce the requirement as now worded."
     owner: "CISO"
-    proposed_resolution: "Replace path allowlists with exact-value placeholder allowlists; add negative fixtures (a real-shaped secret in each formerly sanctioned file); confirm secret manager, rotation, access logs and backup-restore controls per SEC-001."
+    proposed_resolution: >-
+      Replace path allowlists with exact-value placeholder allowlists; add negative fixtures (a real-shaped secret in
+      each formerly sanctioned file); confirm secret manager, rotation, access logs and backup-restore controls per
+      SEC-001. Implemented for review, not yet decided: SANCTIONED_FILES removed from
+      docs/tools/check_secrets_manifest.py and the paths allowlist removed from .gitleaks.toml; both now allow only
+      exact placeholder values tied to their variable. docs/tools/tests/secret_fixtures.py injects run-time-generated
+      real-shaped secrets into each formerly exempt file, and CI asserts gitleaks flags all of them. Still open,
+      organisational: secret manager, rotation, access logging and backup-restore per SEC-001, and CISO review of
+      the placeholder allowlist.
     target_date: "2026-12-11"
     decision_authority: "CISO"
     status: OPEN
@@ -443,7 +467,18 @@ exceptions:
       crash-after-commit or outbox-redelivery test. DET-0027/0028 have controls and tests but null refs.
     impact: "A crash during commit strands the customer's retry indefinitely; cross-seller key reuse depends on the digest, not the scope."
     owner: "Lead Engineer"
-    proposed_resolution: "Bind scope to tenant, seller, operation and canonical payload hash; recover stale PENDING claims by lease; add crash-injection and outbox-redelivery tests; link DET-0027/0028 to their existing tests."
+    proposed_resolution: >-
+      Bind scope to tenant, seller, operation and canonical payload hash; recover stale PENDING claims by lease; add
+      crash-injection and outbox-redelivery tests; link DET-0027/0028 to their existing tests. Implemented for
+      review, not yet decided: migration 000041 adds seller_scope, claim_token and lease_expires_at. A claim is bound
+      to its seller (legal entity, plus the document's seller party), and the same key for another seller is refused
+      as IDEMPOTENCY_KEY_REUSE, failing closed rather than widening the primary key. A PENDING claim whose lease
+      (default 5 minutes) lapsed is taken over by an identical retry, and Complete and Release are fenced by the
+      claim token, so a pre-empted holder's transaction rolls back (app/idempotency.go,
+      adapter/postgres/idempotency_repo.go, domain/idempotency). Verified by TestDecideForBindsSellerAndLease,
+      app/idempotency_lease_test.go, TestIntegrationCrashedCommitIsRecoveredOnceAfterItsLease (a real crash, then
+      eight racing retries, exactly one executes) and TestIntegrationOutboxRedeliversAfterARelayCrash. Still open:
+      linking DET-0027/0028 refs.
     target_date: "2026-12-11"
     decision_authority: "CTO"
     status: OPEN
@@ -468,7 +503,17 @@ exceptions:
       constant (app/remittance.go:24-34) while MANAGED_ORCHESTRATION and DIRECT_DEBIT modes are accepted ungated.
     impact: "G4 cannot be evidenced; the adapter template contradicts COMP-REQ-0055."
     owner: "Head of Global Compliance"
-    proposed_resolution: "Adapter returns UNCERTAIN/TRANSMITTED until a verified receipt; mandate gate on remittance; ProviderProfile-defined settlement evidence; gate non-custodial modes by legal authorization."
+    proposed_resolution: >-
+      Adapter returns UNCERTAIN/TRANSMITTED until a verified receipt; mandate gate on remittance;
+      ProviderProfile-defined settlement evidence; gate non-custodial modes by legal authorization. Implemented for
+      review, not yet decided: adapter/authority/http.go returns only PREPARED, TRANSMITTED or UNCERTAIN; a receipt
+      counts only when it echoes the submission digest; redirects are not followed (http_test.go covers every
+      branch). Remittance submission requires an in-force PAYMENT_MANDATE customer authorization for the entity,
+      payee and mode, with PAY_DIRECT_DEBIT and PAY_MANAGED_ORCHESTRATION granted separately (migration 000042,
+      domain/legal, app/remittance.go). Settlement evidence is per provider profile; the default profile keeps
+      today's kinds. Still open, needing CFO + Reg Ops + General Counsel: evidence kinds per real US provider (EFTPS,
+      state portals, ACH), per-authority receipt mapping (IRS MeF, state e-file), and whether CUSTOMER_EXECUTES and
+      OFFLINE_MANUAL need a mandate.
     target_date: "2026-12-11"
     decision_authority: "CFO + Reg Ops + General Counsel"
     status: OPEN

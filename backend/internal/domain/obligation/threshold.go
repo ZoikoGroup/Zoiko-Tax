@@ -55,9 +55,11 @@ type Threshold struct {
 	// one minor unit at exactly the limit (ZTAX-OBL-REQ-0066,
 	// ZTAX-DET-REQ-0029).
 	Comparison accumulator.Comparison
-	// Crossing is declared. A CAP that does not declare one is SPLIT, the one
-	// default DET-001 §9.5 states; every other kind must declare
-	// (ZTAX-DET-REQ-0026).
+	// Crossing is declared, for every kind (ZTAX-DET-REQ-0026). DET-001 §9.5
+	// defaulted an undeclared CAP to SPLIT; that default is removed
+	// (ZTAX-EXC-2026-0012): whether a straddling transaction splits is a legal
+	// fact the pack states, and a cap that does not state it abstains rather
+	// than guessing.
 	Crossing CrossingMode
 	// DeMinimisState is the pack's name for the legal state below a
 	// de-minimis limit (ZTAX-OBL-REQ-0070). De minimis is a legal status a
@@ -67,13 +69,9 @@ type Threshold struct {
 	Window *PeriodRule
 }
 
-// Mode returns the effective crossing mode.
-func (t Threshold) Mode() CrossingMode {
-	if t.Crossing == "" && t.Kind == ThresholdCap {
-		return CrossSplit
-	}
-	return t.Crossing
-}
+// Mode returns the declared crossing mode. There is no default: an undeclared
+// mode fails Validate, so the threshold abstains (ZTAX-EXC-2026-0012).
+func (t Threshold) Mode() CrossingMode { return t.Crossing }
 
 // Validate refuses a threshold that does not say what it means.
 func (t Threshold) Validate() error {
