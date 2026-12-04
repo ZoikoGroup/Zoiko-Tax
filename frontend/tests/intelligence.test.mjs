@@ -252,7 +252,8 @@ describe('a request the service did not accept, and an ended session', () => {
 
   test('the description limit is the service limit (classification.go) and is named in the 400 sentence', () => {
     assert.equal(DESCRIPTION_MAX, 2000)
-    assert.match(viewOfProposal(failure(apiError(400)), 1).sentence, new RegExp(String(DESCRIPTION_MAX)))
+    // The limit is named for the description only when the service named the description field.
+    assert.match(viewOfProposal(failure(Object.assign(apiError(400), { field: 'description' })), 1).sentence, new RegExp(String(DESCRIPTION_MAX)))
     const goFile = join(process.cwd(), '..', 'backend', 'internal', 'app', 'classification.go')
     if (existsSync(goFile)) {
       const m = /len\(in\.Description\) > (\d+)/.exec(readFileSync(goFile, 'utf8'))
@@ -373,11 +374,11 @@ describe('the subject reference limit', () => {
 
   test('submit refuses an over-limit value before any request is made', () => {
     const src = page()
-    const guard = src.indexOf('subjectRefToSend(subjectRef)')
+    const guard = src.indexOf('prepareProposal(subjectRef, description)')
     const call = src.indexOf('proposeClassification(')
     assert.ok(guard > 0 && call > guard, 'the limit check must come before the call')
-    assert.match(src.slice(guard, call), /if \(ref === null\) return/)
-    assert.match(src.slice(call, call + 80), /subjectRef: ref,/)
+    assert.match(src.slice(guard, call), /if \(prepared\.kind === 'too-long'\) return/)
+    assert.match(src.slice(call, call + 60), /proposeClassification\(prepared\.request\)/)
   })
 })
 

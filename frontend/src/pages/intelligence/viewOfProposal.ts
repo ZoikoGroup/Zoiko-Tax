@@ -53,6 +53,31 @@ export function subjectRefToSend(value: string): string | null {
   return subjectRefTooLong(value) ? null : value.trim()
 }
 
+export const SUBJECT_REF_MISSING_SENTENCE = 'Enter a subject reference.'
+export const DESCRIPTION_MISSING_SENTENCE = 'Enter a description.'
+
+export type EmptyField = 'subjectRef' | 'description'
+
+/** What the form may do with what was typed: send it, or say which fields are empty, or stop (over the limit). */
+export type Prepared =
+  | { readonly kind: 'send'; readonly request: { readonly subjectRef: string; readonly description: string } }
+  | { readonly kind: 'empty'; readonly fields: readonly EmptyField[] }
+  | { readonly kind: 'too-long' }
+
+/**
+ * The one gate before a proposal is asked for. A value of only spaces is empty
+ * (the service trims, and refuses it): the fields are named in form order and
+ * nothing is sent. Over the subject reference limit nothing is sent either.
+ */
+export function prepareProposal(subjectRef: string, description: string): Prepared {
+  const fields: EmptyField[] = []
+  if (subjectRef.trim() === '') fields.push('subjectRef')
+  if (description.trim() === '') fields.push('description')
+  if (fields.length > 0) return { kind: 'empty', fields }
+  const ref = subjectRefToSend(subjectRef)
+  return ref === null ? { kind: 'too-long' } : { kind: 'send', request: { subjectRef: ref, description: description.trim() } }
+}
+
 export type ViewState = 'proposed' | 'review' | 'unavailable' | 'slow'
 
 export interface ProposalView {
@@ -153,6 +178,13 @@ function statusOf(error: unknown): number | null {
   return null
 }
 
+function fieldOf(error: unknown): string | null {
+  if (typeof error === 'object' && error !== null && 'field' in error) {
+    return typeof error.field === 'string' ? error.field : null
+  }
+  return null
+}
+
 const unavailable = (elapsedMs: number): ProposalView => ({
   state: 'unavailable',
   headline: 'The AI could not be reached',
@@ -214,12 +246,16 @@ export function viewOfProposal(ending: Ending, elapsedMs: number): ProposalView 
     }
     // The service did not accept the request (for example a description over
     // the limit): that is for the person to fix, not an outage.
+    // The limit is named only for the field the service named: the same sentence for a
+    // subject reference problem would send the person to the wrong box.
     if (status === 400 || status === 422) {
-      return review(
-        elapsedMs,
-        `Check the fields and try again. The description can be at most ${String(DESCRIPTION_MAX)} characters. Nothing was changed.`,
-        'The request was not accepted',
-      )
+      const field = fieldOf(ending.error)
+      const detail = field === 'description'
+        ? ` The description can be at most ${String(DESCRIPTION_MAX)} characters.`
+        : field === 'subjectRef'
+          ? ` The subject reference can be at most ${String(SUBJECT_REF_MAX)} characters.`
+          : ''
+      return review(elapsedMs, `Check the fields and try again.${detail} Nothing was changed.`, 'The request was not accepted')
     }
     // Asking again cannot help a cell with no AI set up, or a request that is not found;
     // waiting can help a rate limit. Each has its own words and none says "could not be reached".

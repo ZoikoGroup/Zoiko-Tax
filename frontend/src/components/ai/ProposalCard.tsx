@@ -17,7 +17,6 @@ import { provenanceKind } from './provenanceKind'
 import { provenanceNote } from './provenanceNote'
 import {
   acceptedCode,
-  canRecordDecision,
   reviewerActions,
   type ReviewerActionKind,
 } from './reviewDecision'
@@ -134,11 +133,10 @@ const ReviewerPanel = ({ proposal, onAccept, onDecided, signedIn }: {
     setFailure(null)
   }
 
-  const canRecord = canRecordDecision(pending, reason, modifiedCode)
-
   const record = async (e: FormEvent) => {
     e.preventDefault()
-    if (pending === null || !canRecord || inFlight.current) {
+    // An empty reason or Modify code is not ignored: buildDecisionRequest names it below, and the note takes focus.
+    if (pending === null || inFlight.current) {
       return
     }
     const built = buildDecisionRequest(proposal, { action: pending, reason, note, modifiedCode })
