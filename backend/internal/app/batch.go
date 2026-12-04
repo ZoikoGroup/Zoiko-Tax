@@ -118,8 +118,13 @@ func (s *BatchService) Submit(ctx context.Context, in SubmitInput) (Settled, err
 	if err != nil {
 		return Settled{}, errs.Wrap(err, errs.CategoryValidation, errs.ReasonInvalidValue, "The batch cannot be put in canonical form.")
 	}
+	seller, err := s.det.sellerScope(ctx, nil)
+	if err != nil {
+		return Settled{}, err
+	}
 	return s.idempotency.Do(ctx, Call{
 		Key:       idempotency.Key{TenantID: sc.Tenant(), Endpoint: BatchEndpoint, Value: in.IdempotencyKey},
+		Seller:    seller,
 		Digest:    digest,
 		Retention: CommitRetention,
 		Execute: func(ctx context.Context) (Response, error) {

@@ -191,6 +191,13 @@ jobs:
             | tar -xz -C /usr/local/bin gitleaks
           gitleaks git --config .gitleaks.toml --redact --verbose --log-opts="${BASE}..${HEAD}"
 
+      # ZTAX-SEC-REQ-0136 / ZTAX-EXC-2026-0016: no file is exempt. A
+      # real-shaped secret (AWS key id, base64 token, password) injected into
+      # each file .gitleaks.toml once allowlisted by path must be flagged, and
+      # the untouched copies must not be.
+      - name: gitleaks flags secrets in every formerly exempted file
+        run: python docs/tools/tests/secret_fixtures.py --gitleaks gitleaks
+
       - name: no secrets in deployment manifests
         run: python docs/tools/check_secrets_manifest.py
 

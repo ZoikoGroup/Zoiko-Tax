@@ -3,29 +3,53 @@
 # by docs/tools/check_secrets_manifest.py.
 #
 # This config EXTENDS the default gitleaks ruleset — it does not replace it.
-# The allowlist below covers the known, deliberately-fake dev/CI placeholders
-# in the repo; .env.example holds the local stack's, moved there from
-# docker-compose.yml. Each entry is path-scoped, so a new secret-shaped string
-# in any other file is still caught. Adding a 4th placeholder requires a
-# deliberate edit to this file.
+#
+# ZTAX-SEC-REQ-0136: an allowlist MUST NOT admit a real credential or exempt a
+# whole file. There is no `paths` allowlist here (ZTAX-EXC-2026-0016 removed
+# the ones for docker-compose.yml, .env.example, backend/.env.local.example,
+# the CI workflow and the secrets-manifest tests). Every entry below names one
+# exact value, anchored at both ends; the dev-stack placeholders are further
+# keyed to the one variable allowed to carry them. A new secret-shaped string
+# anywhere — those files included — is caught.
+#
+# docs/tools/tests/secret_fixtures.py injects real-shaped secrets into copies
+# of the formerly exempted files and checks that this config flags each one
+# and nothing in the untouched copies (CI's secrets job runs it).
 
 [extend]
 useDefault = true
 
-[allowlist]
-description = "Known fake dev/CI credentials — path-scoped only"
-# docs/tools/tests/test_check_secrets_manifest.py intentionally contains fake secret-shaped strings as planted test fixtures.
-paths = [
-    '''docker-compose\.yml''',
-    '''^\.env\.example$''',
-    '''backend/\.env\.local\.example''',
-    '''\.github/workflows/(?i:ci)\.yml''',
-    '''docs/tools/tests/test_check_secrets_manifest\.py'''
-]
-# Exact values, not patterns. The contract once used this random-looking
-# string as the example set-password link token; it was never issued by any
-# cell and is now AAAA…, but it stays in this branch's history, which CI scans.
+[[allowlists]]
+description = "Local dev-stack placeholders, each keyed to its one variable"
+# The whole match -- variable name, separator and value -- must be exactly
+# this; the same value under any other name, or any other value under this
+# name, is still a finding.
+regexTarget = "match"
 regexes = [
-    '''^q9Zl3m0rYV8c2oQF6wq1n0Cw5hJ1tKx8bF3pTqYk2sA$''',
+    # .env.example: the local stack's webhook sealing key. 32 bytes, so it
+    # has to be base64; it decodes to "local-dev-only-webhook-key-32byt".
+    '''^ZTAX_WEBHOOK_KEY=bG9jYWwtZGV2LW9ubHktd2ViaG9vay1rZXktMzJieXQ=$''',
+    # The same entry in check_secrets_manifest.py's PLACEHOLDER_ALLOWLIST.
+    '''^ZTAX_WEBHOOK_KEY", "bG9jYWwtZGV2LW9ubHktd2ViaG9vay1rZXktMzJieXQ="$''',
 ]
 
+[[allowlists]]
+description = "Published example and test-vector values, exact"
+regexes = [
+    # The contract once used this random-looking string as the example
+    # set-password link token; it was never issued by any cell and is now
+    # AAAA…, but it stays in this branch's history, which CI scans.
+    '''^q9Zl3m0rYV8c2oQF6wq1n0Cw5hJ1tKx8bF3pTqYk2sA$''',
+    # contracts/openapi example webhook signing secrets: base64 of the byte
+    # sequences 0x00..0x1f and 0x20..0x3f.
+    '''^whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=$''',
+    '''^whsec_ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=$''',
+    # backend/internal/domain/webhook/webhook_test.go: the Standard Webhooks
+    # specification's published test-vector message id.
+    '''^msg_p5jXN8AQM9LWM0D4loKWxJek$''',
+    # backend/internal/domain/content/governance_test.go: a requirement id
+    # that follows the word "key" in a fixture, not a credential. The group
+    # changes nothing about what matches; it only stops reconcile_estate.py
+    # reading this line as a citation of that requirement.
+    '''^ZTAX-CONT-REQ-(0012)$''',
+]

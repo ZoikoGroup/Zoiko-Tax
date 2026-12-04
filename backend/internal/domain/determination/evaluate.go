@@ -112,6 +112,11 @@ type lineState struct {
 	// gross is the stated gross: net plus every inclusive amount.
 	gross   fiscal.Money
 	amounts map[ComponentID]fiscal.Money
+	// raw is each component's full-precision amount before its rounding
+	// point, for a base that compounds on the unrounded prior component
+	// (ZTAX-EXC-2026-0011). An inclusive proportional component's entry is
+	// its extracted share, which is already its amount.
+	raw     map[ComponentID]fiscal.Money
 	results map[ComponentID]*ComponentResult
 }
 
@@ -175,7 +180,7 @@ func (ev *evaluation) newLine(l Line) (*lineState, error) {
 	}
 	st := &lineState{
 		line: l, applies: map[ComponentID]bool{},
-		amounts: map[ComponentID]fiscal.Money{}, results: map[ComponentID]*ComponentResult{},
+		amounts: map[ComponentID]fiscal.Money{}, raw: map[ComponentID]fiscal.Money{}, results: map[ComponentID]*ComponentResult{},
 	}
 	for _, id := range l.Applicable {
 		if _, ok := ev.plan.index[id]; !ok {
@@ -216,6 +221,7 @@ func (ev *evaluation) evaluateLine(st *lineState) error {
 			Base: base, Raw: raw,
 		}
 		st.results[c.ID] = res
+		st.raw[c.ID] = raw
 		if coarse(c.Policy) {
 			// Rounded with its pool once every line is evaluated (§8.2).
 			continue
@@ -271,6 +277,7 @@ func (ev *evaluation) extract(st *lineState) error {
 			return err
 		}
 		st.amounts[id] = amount
+		st.raw[id] = raw
 		st.results[id] = &ComponentResult{
 			Component: id, Jurisdiction: c.JurisdictionID, TaxType: c.TaxType, Inclusive: true, Raw: raw, Amount: amount,
 		}
@@ -358,6 +365,7 @@ func (ev *evaluation) extract(st *lineState) error {
 	for i, id := range ids {
 		c := p.components[p.index[id]]
 		st.amounts[id] = parts[i]
+		st.raw[id] = parts[i]
 		st.results[id] = &ComponentResult{
 			Component: id, Jurisdiction: c.JurisdictionID, TaxType: c.TaxType, Inclusive: true,
 			Raw: parts[i], Amount: parts[i],
@@ -369,8 +377,10 @@ func (ev *evaluation) extract(st *lineState) error {
 }
 
 // resolveBase resolves a base declaration at full precision from the line's
-// net and the rounded amounts of components already evaluated (DET-001 §6.2,
-// DET-REQ-0015), then applies the declared adjustments in order.
+// net and the amounts of components already evaluated, then applies the
+// declared adjustments in order. A compounding base takes its prior
+// components rounded (DET-001 §6.2, DET-REQ-0015) unless content declares
+// the unrounded basis for it (ZTAX-EXC-2026-0011).
 func (ev *evaluation) resolveBase(st *lineState, c Component) (*fiscal.Money, error) {
 	key := st.line.Key
 	var base fiscal.Money
@@ -398,8 +408,12 @@ func (ev *evaluation) resolveBase(st *lineState, c Component) (*fiscal.Money, er
 		} else {
 			base = st.net.Zero()
 		}
+		prior := st.amounts
+		if c.Base.Prior() == PriorUnrounded {
+			prior = st.raw
+		}
 		for _, ref := range c.Base.Components {
-			amt, ok := st.amounts[ref]
+			amt, ok := prior[ref]
 			if !ok {
 				// DET-REQ-0014: the one permitted zero substitution, and it is
 				// recorded so the thin base is visible.
@@ -413,7 +427,13 @@ func (ev *evaluation) resolveBase(st *lineState, c Component) (*fiscal.Money, er
 	default:
 		return nil, fmt.Errorf("determination: base kind %s is not resolved per line", c.Base.Kind)
 	}
-	ev.step(key, c.ID, StepBase, "%s %s", c.Base.Kind, base.CanonicalString())
+	if c.Base.Prior() == PriorUnrounded {
+		// Only the declared unrounded basis changes the trace, so every trace
+		// recorded before the basis existed reads as it always did.
+		ev.step(key, c.ID, StepBase, "%s on UNROUNDED prior components %s", c.Base.Kind, base.CanonicalString())
+	} else {
+		ev.step(key, c.ID, StepBase, "%s %s", c.Base.Kind, base.CanonicalString())
+	}
 	return ev.adjust(key, c, base)
 }
 

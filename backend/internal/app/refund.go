@@ -139,8 +139,13 @@ func (s *RefundService) Request(ctx context.Context, in RefundInput) (Settled, e
 	if err != nil {
 		return Settled{}, err
 	}
+	seller, err := s.sellerScope(ctx, in.Decision)
+	if err != nil {
+		return Settled{}, err
+	}
 	return s.idempotency.Do(ctx, Call{
 		Key:    idempotency.Key{TenantID: sc.Tenant(), Endpoint: RefundEndpoint, Value: in.IdempotencyKey},
+		Seller: seller,
 		Digest: digest,
 		// A refund key lives as long as a commit key, for the same reason: a
 		// late retry of an expired key would request the refund again.

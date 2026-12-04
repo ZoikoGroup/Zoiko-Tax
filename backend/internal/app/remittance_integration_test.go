@@ -9,6 +9,7 @@ import (
 	"github.com/zoikogroup/zoikotax/backend/internal/app"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/compliance"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/errs"
+	"github.com/zoikogroup/zoikotax/backend/internal/domain/legal"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/obligation"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/remittance"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/security"
@@ -69,7 +70,7 @@ func (c *fiscalCell) verifiedPayee(t *testing.T, svc *app.RemittanceService, mak
 // ZTAX-REM-REQ-0005, -0007, -0015, -0024, -0026, -0031, -0037, -0043.
 func TestIntegrationREMREQ0005AnAcceptedReturnIsPaidOnSettlementEvidence(t *testing.T) {
 	c := openFiscalCell(t)
-	svc := app.NewRemittanceService(c.store.Remittances(), c.store.Obligations(), c.svc, c.store, c.clock, idgen.V7{})
+	svc := app.NewRemittanceService(c.store.Remittances(), c.store.Obligations(), c.svc, c.store.Authorizations(), c.store, c.clock, idgen.V7{})
 	o := c.acceptedObligation(t)
 	if o.Status != obligation.StatusAccepted {
 		t.Fatalf("obligation is %s", o.Status)
@@ -118,6 +119,18 @@ func TestIntegrationREMREQ0005AnAcceptedReturnIsPaidOnSettlementEvidence(t *test
 	independent := c.as(security.RoleAnalyst)
 	if _, err := svc.ApproveRemittance(independent, v.ID, v.InstructionHash, ""); err != nil {
 		t.Fatalf("an independent approver was refused: %v", err)
+	}
+	// No payment mandate, no submission (ZTAX-REM-REQ-0001,
+	// ZTAX-EXC-2026-0018). A filing mandate is not one.
+	if _, err := svc.SubmitRemittance(c.ctx, v.ID, ""); errs.ReasonOf(err) != remittance.ReasonMandateMissing {
+		t.Fatalf("a payment was submitted with no payment mandate: %v", err)
+	}
+	if _, err := c.legal(t, true).Grant(admin, app.GrantInput{
+		Country: payee.Country, Authority: payee.Authority, Type: legal.AuthPaymentMandate,
+		Permissions:   []legal.Permission{legal.PermPayInstruct},
+		EffectiveFrom: c.clock.t.AddDate(0, -1, 0), Evidence: []string{"doc:payment-mandate-2026.pdf"},
+	}); err != nil {
+		t.Fatal(err)
 	}
 	if v, err = svc.SubmitRemittance(c.ctx, v.ID, ""); err != nil || v.Status != remittance.StatusSubmitted {
 		t.Fatalf("submit: %v %s", err, v.Status)

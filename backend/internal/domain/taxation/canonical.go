@@ -125,6 +125,9 @@ func (p Profile) Canonical() canonical.Value {
 			canonical.F("base", canonical.Object(
 				canonical.F("kind", canonical.String(c.Base.Kind)),
 				canonical.F("components", stringArray(c.Base.Components)),
+				// Absent unless declared, so every profile digest taken before the
+				// declaration existed still matches.
+				canonical.F("priorBasis", optionalString(c.Base.PriorBasis)),
 			)),
 			canonical.F("rounding", policyValue(&rounding)),
 			canonical.F("exemptBy", stringArray(c.ExemptBy)),
@@ -155,4 +158,12 @@ func policyValue(p *fiscal.RoundingPolicy) canonical.Value {
 		canonical.F("scale", canonical.Integer(int64(p.Scale()))),
 		canonical.F("basis", canonical.String(string(p.Basis()))),
 	)
+}
+
+// optionalString is s, or absent when s is empty.
+func optionalString(s string) canonical.Value {
+	if s == "" {
+		return canonical.Absent()
+	}
+	return canonical.String(s)
 }
