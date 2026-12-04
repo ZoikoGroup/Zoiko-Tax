@@ -50,13 +50,16 @@ func TestIntegrationCrashedCommitIsRecoveredOnceAfterItsLease(t *testing.T) {
 		executed, replayed, busy int
 		unexpected               []error
 	)
+	// One guarded service, built before the race: guarded() wires the service,
+	// so calling it per goroutine would race on the wiring.
+	svc := c.guarded()
 	start := make(chan struct{})
 	for range callers {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			<-start
-			settled, err := c.guarded().Commit(c.ctx, commitInput(t, "k-crash", "100.00"))
+			settled, err := svc.Commit(c.ctx, commitInput(t, "k-crash", "100.00"))
 			mu.Lock()
 			defer mu.Unlock()
 			switch {
