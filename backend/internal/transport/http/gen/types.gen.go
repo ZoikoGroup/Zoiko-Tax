@@ -155,17 +155,26 @@ func (e AuthorizationEventKind) Valid() bool {
 
 // Defines values for AuthorizationPermission.
 const (
-	AuthorizationPermissionPREPARE       AuthorizationPermission = "PREPARE"
-	AuthorizationPermissionREADINFO      AuthorizationPermission = "READ_INFO"
-	AuthorizationPermissionRECEIVENOTICE AuthorizationPermission = "RECEIVE_NOTICE"
-	AuthorizationPermissionREPRESENT     AuthorizationPermission = "REPRESENT"
-	AuthorizationPermissionSIGN          AuthorizationPermission = "SIGN"
-	AuthorizationPermissionSUBMIT        AuthorizationPermission = "SUBMIT"
+	AuthorizationPermissionPAYDIRECTDEBIT          AuthorizationPermission = "PAY_DIRECT_DEBIT"
+	AuthorizationPermissionPAYINSTRUCT             AuthorizationPermission = "PAY_INSTRUCT"
+	AuthorizationPermissionPAYMANAGEDORCHESTRATION AuthorizationPermission = "PAY_MANAGED_ORCHESTRATION"
+	AuthorizationPermissionPREPARE                 AuthorizationPermission = "PREPARE"
+	AuthorizationPermissionREADINFO                AuthorizationPermission = "READ_INFO"
+	AuthorizationPermissionRECEIVENOTICE           AuthorizationPermission = "RECEIVE_NOTICE"
+	AuthorizationPermissionREPRESENT               AuthorizationPermission = "REPRESENT"
+	AuthorizationPermissionSIGN                    AuthorizationPermission = "SIGN"
+	AuthorizationPermissionSUBMIT                  AuthorizationPermission = "SUBMIT"
 )
 
 // Valid indicates whether the value is a known member of the AuthorizationPermission enum.
 func (e AuthorizationPermission) Valid() bool {
 	switch e {
+	case AuthorizationPermissionPAYDIRECTDEBIT:
+		return true
+	case AuthorizationPermissionPAYINSTRUCT:
+		return true
+	case AuthorizationPermissionPAYMANAGEDORCHESTRATION:
+		return true
 	case AuthorizationPermissionPREPARE:
 		return true
 	case AuthorizationPermissionREADINFO:
@@ -189,6 +198,7 @@ const (
 	AuthorizationTypeDECLARATION      AuthorizationType = "DECLARATION"
 	AuthorizationTypeFILINGMANDATE    AuthorizationType = "FILING_MANDATE"
 	AuthorizationTypeNONE             AuthorizationType = "NONE"
+	AuthorizationTypePAYMENTMANDATE   AuthorizationType = "PAYMENT_MANDATE"
 	AuthorizationTypePOA              AuthorizationType = "POA"
 	AuthorizationTypePORTALDELEGATION AuthorizationType = "PORTAL_DELEGATION"
 	AuthorizationTypeTAXINFORMATION   AuthorizationType = "TAX_INFORMATION"
@@ -204,6 +214,8 @@ func (e AuthorizationType) Valid() bool {
 	case AuthorizationTypeFILINGMANDATE:
 		return true
 	case AuthorizationTypeNONE:
+		return true
+	case AuthorizationTypePAYMENTMANDATE:
 		return true
 	case AuthorizationTypePOA:
 		return true

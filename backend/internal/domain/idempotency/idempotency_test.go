@@ -193,3 +193,46 @@ func validKey(t *testing.T) idempotency.Key {
 		Value:    "client-supplied-key-0001",
 	}
 }
+
+// ZTAX-EXC-2026-0017: seller binding and the claim lease, decided in one pure
+// function so every branch is asserted without a database.
+func TestDecideForBindsSellerAndLease(t *testing.T) {
+	now := time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC)
+	var gen idgen.Sequential
+	tenant, err := idgen.TenantID(&gen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := idempotency.Key{TenantID: tenant, Endpoint: "commit", Value: "k"}
+	base, err := idempotency.NewPending(key, digest("a"), now, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	held := base.Claimed("legal-entity:1", "t1", now, time.Minute)
+	incoming := base.Claimed("legal-entity:1", "t2", now, time.Minute)
+
+	cases := []struct {
+		name     string
+		existing idempotency.Record
+		incoming idempotency.Record
+		at       time.Time
+		want     idempotency.Disposition
+		reason   errs.ReasonCode
+	}{
+		{"same seller, lease running", held, incoming, now.Add(30 * time.Second), idempotency.InProgress, errs.ReasonRequestInProgress},
+		{"same seller, lease lapsed", held, incoming, now.Add(time.Minute), idempotency.Reclaim, ""},
+		{"another seller", held, base.Claimed("legal-entity:2", "t2", now, time.Minute), now, idempotency.Conflict, errs.ReasonIdempotencyKeyReuse},
+		{"another seller beats a lapsed lease", held, base.Claimed("legal-entity:2", "t2", now, time.Minute), now.Add(time.Hour), idempotency.Conflict, errs.ReasonIdempotencyKeyReuse},
+		{"another body, lease lapsed", held, func() idempotency.Record { r := incoming; r.RequestDigest = digest("b"); return r }(), now.Add(time.Hour), idempotency.Conflict, errs.ReasonIdempotencyKeyReuse},
+		{"unbound legacy record, any seller", func() idempotency.Record { r := held; r.Seller, r.SellerUnbound = "", true; return r }(), incoming, now, idempotency.InProgress, errs.ReasonRequestInProgress},
+		{"settled, lease lapsed, replays", held.Complete(201, []byte("{}"), nil, now), incoming, now.Add(time.Hour), idempotency.Replay, ""},
+	}
+	for _, c := range cases {
+		existing := c.existing
+		got, err := idempotency.DecideFor(&existing, c.incoming, c.at)
+		wrongErr := (c.reason == "" && err != nil) || (c.reason != "" && errs.ReasonOf(err) != c.reason)
+		if got != c.want || wrongErr {
+			t.Errorf("%s: got %v/%v, want %v/%s", c.name, got, err, c.want, c.reason)
+		}
+	}
+}

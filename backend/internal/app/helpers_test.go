@@ -414,20 +414,39 @@ func (r *memIdempotency) Get(_ context.Context, key idempotency.Key) (idempotenc
 func (r *memIdempotency) Complete(_ context.Context, rec idempotency.Record) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if old, ok := r.rows[rec.Key]; !ok || old.State != idempotency.StatePending {
-		return errs.New(errs.CategoryInternal, errs.ReasonInternal, "not pending")
+	if old, ok := r.rows[rec.Key]; !ok || old.State != idempotency.StatePending || old.ClaimToken != rec.ClaimToken {
+		return errs.New(errs.CategoryUnavailable, errs.ReasonUnavailable, "claim lost")
 	}
 	r.rows[rec.Key] = rec
 	return nil
 }
 
-func (r *memIdempotency) Release(_ context.Context, key idempotency.Key) error {
+func (r *memIdempotency) Release(_ context.Context, rec idempotency.Record) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if rec, ok := r.rows[key]; ok && rec.State == idempotency.StatePending {
-		delete(r.rows, key)
+	if old, ok := r.rows[rec.Key]; ok && old.State == idempotency.StatePending && old.ClaimToken == rec.ClaimToken {
+		delete(r.rows, rec.Key)
 	}
 	return nil
+}
+
+func (r *memIdempotency) Reclaim(_ context.Context, stale, fresh idempotency.Record, now time.Time) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	old, ok := r.rows[fresh.Key]
+	if !ok || old.State != idempotency.StatePending || old.ClaimToken != stale.ClaimToken || old.LeaseExpiresAt.After(now) {
+		return false, nil
+	}
+	old.ClaimToken, old.LeaseExpiresAt, old.Seller, old.SellerUnbound = fresh.ClaimToken, fresh.LeaseExpiresAt, fresh.Seller, false
+	r.rows[fresh.Key] = old
+	return true, nil
+}
+
+// put plants a record, as a process that crashed mid-request leaves one.
+func (r *memIdempotency) put(rec idempotency.Record) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.rows[rec.Key] = rec
 }
 
 func (r *memIdempotency) Expire(_ context.Context, key idempotency.Key, now time.Time) (bool, error) {

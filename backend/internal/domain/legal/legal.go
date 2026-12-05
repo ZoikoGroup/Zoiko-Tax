@@ -109,12 +109,19 @@ const (
 	AuthTaxInformation   AuthorizationType = "TAX_INFORMATION"
 	AuthPortalDelegation AuthorizationType = "PORTAL_DELEGATION"
 	AuthFilingMandate    AuthorizationType = "FILING_MANDATE"
+	// AuthPaymentMandate is the customer's authorization for ZoikoTax to
+	// prepare and submit payment instructions to an authority on its behalf,
+	// in the operating modes its permissions name (ZTAX-REM-REQ-0001,
+	// ZTAX-EXC-2026-0018). It authorizes instructing the customer's own
+	// provider; it is never custody of the customer's funds.
+	AuthPaymentMandate AuthorizationType = "PAYMENT_MANDATE"
 )
 
 // Valid reports whether t is a type.
 func (t AuthorizationType) Valid() bool {
 	switch t {
-	case AuthNone, AuthContract, AuthDeclaration, AuthPowerOfAttorney, AuthTaxInformation, AuthPortalDelegation, AuthFilingMandate:
+	case AuthNone, AuthContract, AuthDeclaration, AuthPowerOfAttorney, AuthTaxInformation, AuthPortalDelegation, AuthFilingMandate,
+		AuthPaymentMandate:
 		return true
 	}
 	return false
@@ -131,15 +138,32 @@ const (
 	PermReceiveNotice Permission = "RECEIVE_NOTICE"
 	PermRepresent     Permission = "REPRESENT"
 	PermSign          Permission = "SIGN"
+
+	// The payment permissions, granted only by a PAYMENT_MANDATE
+	// (ZTAX-EXC-2026-0018). PAY_INSTRUCT covers the modes in which ZoikoTax
+	// prepares an instruction that the customer, its bank, its treasury
+	// platform or a local partner executes. The two modes in which money
+	// moves on ZoikoTax's initiative each need their own, explicit grant: an
+	// authority pulling funds by direct debit, and managed orchestration. A
+	// mandate for one is not a mandate for another.
+	PermPayInstruct    Permission = "PAY_INSTRUCT"
+	PermPayDirectDebit Permission = "PAY_DIRECT_DEBIT"
+	PermPayManaged     Permission = "PAY_MANAGED_ORCHESTRATION"
 )
 
 // Valid reports whether p is a permission.
 func (p Permission) Valid() bool {
 	switch p {
-	case PermReadInfo, PermPrepare, PermSubmit, PermReceiveNotice, PermRepresent, PermSign:
+	case PermReadInfo, PermPrepare, PermSubmit, PermReceiveNotice, PermRepresent, PermSign,
+		PermPayInstruct, PermPayDirectDebit, PermPayManaged:
 		return true
 	}
 	return false
+}
+
+// Payment reports whether p is one of the payment permissions.
+func (p Permission) Payment() bool {
+	return p == PermPayInstruct || p == PermPayDirectDebit || p == PermPayManaged
 }
 
 // Needs is the permission a service state requires of an authorization, or
@@ -444,6 +468,12 @@ func (a Authorization) Validate() error {
 		if !p.Valid() {
 			return fmt.Errorf("legal: permission %q", p)
 		}
+		// Filing authority and payment authority are separate grants: a
+		// power of attorney to file is not a mandate to pay, and a payment
+		// mandate files nothing (ZTAX-EXC-2026-0018).
+		if p.Payment() != (a.Type == AuthPaymentMandate) {
+			return fmt.Errorf("legal: permission %s is not granted by a %s authorization", p, a.Type)
+		}
 	}
 	if a.Type == AuthTaxInformation && (slices.Contains(a.Permissions, PermRepresent) || slices.Contains(a.Permissions, PermSubmit)) {
 		// Access to information is not authority to act (ZTAX-LEG-REQ-0013).
@@ -664,6 +694,80 @@ func Resolve(m Matrix, auths []Authorization, act Action, now time.Time) Resolut
 		ReasonAuthExpired:       "The authorization that granted this has expired, or is not yet in effect (ZTAX-LEG-REQ-0016).",
 		ReasonAuthOutOfScope:    "No authorization reaches this period or matter (ZTAX-LEG-REQ-0101).",
 		ReasonCredentialMissing: "The authority needs a credential, and the authorization binds none: " + rule.Credential,
+	}
+	return block(best, details[best])
+}
+
+// ---------------------------------------------------------------------------
+// the payment-mandate gate
+// ---------------------------------------------------------------------------
+
+// Payment is a payment instruction somebody means to submit to an authority
+// on a legal entity's behalf.
+type Payment struct {
+	LegalEntity id.LegalEntityID
+	// Country and Authority are the payee authority's, as its verified
+	// beneficiary details name them.
+	Country   string
+	Authority string
+	// Permission is what the instruction's operating mode needs: PAY_INSTRUCT,
+	// PAY_DIRECT_DEBIT or PAY_MANAGED_ORCHESTRATION.
+	Permission Permission
+	// Period and Matter are the obligation's legal period (YYYY-MM) and type,
+	// matched against a mandate that names periods or matters.
+	Period string
+	Matter string
+}
+
+// ResolvePayment decides whether a payment may be submitted at now on the
+// customer's mandates as they stand (ZTAX-REM-REQ-0001, ZTAX-EXC-2026-0018).
+//
+// It fails closed exactly as Resolve does for a filing: the payment proceeds
+// only on a PAYMENT_MANDATE that is recorded for this legal entity and this
+// authority, grants the permission the operating mode needs, is active, in
+// effect and unexpired, and reaches the obligation's period and matter. A
+// mandate that names periods or matters does not reach a payment that names
+// neither. Anything else blocks, and says which of those failed.
+func ResolvePayment(auths []Authorization, p Payment, now time.Time) Resolution {
+	res := Resolution{}
+	block := func(r Reason, detail string) Resolution {
+		res.Allowed, res.Reason, res.Detail = false, r, detail
+		return res
+	}
+	if p.LegalEntity.IsZero() || !countryShape.MatchString(p.Country) || strings.TrimSpace(p.Authority) == "" ||
+		!p.Permission.Payment() || (p.Period != "" && !periodShape.MatchString(p.Period)) {
+		return block(ReasonActionNotWellFormed, "A payment names its legal entity, its payee authority's country and authority, the permission its mode needs, and its period as YYYY-MM.")
+	}
+	best := ReasonAuthMissing
+	rank := map[Reason]int{ReasonAuthMissing: 0, ReasonAuthRevoked: 1, ReasonAuthExpired: 2, ReasonAuthOutOfScope: 3}
+	note := func(r Reason) {
+		if rank[r] > rank[best] {
+			best = r
+		}
+	}
+	for _, a := range auths {
+		if a.Type != AuthPaymentMandate || a.LegalEntity != p.LegalEntity || a.Country != p.Country || a.Authority != p.Authority ||
+			!slices.Contains(a.Permissions, p.Permission) {
+			continue
+		}
+		switch {
+		case a.Status != AuthActive:
+			note(ReasonAuthRevoked)
+		case a.Expired(now) || now.Before(a.EffectiveFrom):
+			note(ReasonAuthExpired)
+		case a.PeriodFrom != "" && (p.Period == "" || p.Period < a.PeriodFrom || p.Period > a.PeriodTo),
+			len(a.Matters) > 0 && (p.Matter == "" || !slices.Contains(a.Matters, p.Matter)):
+			note(ReasonAuthOutOfScope)
+		default:
+			res.Allowed, res.Authorization = true, a.ID
+			return res
+		}
+	}
+	details := map[Reason]string{
+		ReasonAuthMissing:    fmt.Sprintf("No PAYMENT_MANDATE granting %s to pay %s %s is on record for the legal entity.", p.Permission, p.Country, p.Authority),
+		ReasonAuthRevoked:    "The payment mandate that granted this has been revoked or superseded.",
+		ReasonAuthExpired:    "The payment mandate that granted this has expired, or is not yet in effect.",
+		ReasonAuthOutOfScope: "No payment mandate reaches this obligation's period or matter.",
 	}
 	return block(best, details[best])
 }

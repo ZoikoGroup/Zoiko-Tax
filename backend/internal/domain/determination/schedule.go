@@ -120,6 +120,29 @@ type Base struct {
 	// AllowNegative permits adjustments to take the base below zero. Without
 	// it the base floors at zero and the trace says so (DET-REQ-0006).
 	AllowNegative bool
+	// PriorBasis is whether a compounding base takes its prior components
+	// as rounded or at full precision (ZTAX-EXC-2026-0011). Empty is ROUNDED,
+	// DET-001 §6.2's rule and the only behaviour before the declaration
+	// existed; UNROUNDED is for a law that taxes the unrounded prior amount.
+	// Which applies is a legal fact content states per component.
+	PriorBasis PriorBasis
+}
+
+// PriorBasis is the basis a compounding base reads its prior components on.
+type PriorBasis string
+
+// The prior-component bases.
+const (
+	PriorRounded   PriorBasis = "ROUNDED"
+	PriorUnrounded PriorBasis = "UNROUNDED"
+)
+
+// Prior returns the effective prior basis.
+func (b Base) Prior() PriorBasis {
+	if b.PriorBasis == "" {
+		return PriorRounded
+	}
+	return b.PriorBasis
 }
 
 // RateKind is how a component's rate applies (DET-001 §4.1). Closed set.
@@ -284,6 +307,14 @@ func validateComponent(c Component) error {
 	}
 	if !c.Base.Kind.valid() {
 		return fmt.Errorf("determination: component %s has base kind %q", c.ID, c.Base.Kind)
+	}
+	switch c.Base.PriorBasis {
+	case "", PriorRounded, PriorUnrounded:
+	default:
+		return fmt.Errorf("determination: component %s's base has prior basis %q", c.ID, c.Base.PriorBasis)
+	}
+	if c.Base.PriorBasis != "" && !c.Base.Kind.compounding() {
+		return fmt.Errorf("determination: component %s declares a prior basis on a %s base, which compounds on nothing", c.ID, c.Base.Kind)
 	}
 	if c.Base.Kind.compounding() {
 		if len(c.Base.Components) == 0 {
