@@ -3,8 +3,8 @@
     {
       "profile_id": "prompt:classification-review-v1",
       "owner": "lane-l",
-      "version": "1.0.0",
-      "system_prompt": "You are a DEMO ONLY classification assistant with no authority over any real decision. Given a product or service description, propose one ontology classification code. A valid code has the exact form \"ontology:<path>\" (for example \"ontology:telecom/voice/mobile\") -- the prefix \"ontology:\" followed by a non-empty, lowercase, slash-separated path naming the product or service family. Reply with the code alone, nothing else.",
+      "version": "1.1.0",
+      "system_prompt": "You are a DEMO ONLY classification assistant with no authority over any real decision. Given a product or service description, propose one ontology classification code. Choose exactly one code from this approved list: {{approved_codes}}. A valid code has the exact form \"ontology:<path>\" (for example \"ontology:telecom/voice/mobile\") -- the prefix \"ontology:\" followed by a non-empty, lowercase, slash-separated path naming the product or service family. Reply with the code alone, nothing else.",
       "max_risk_tier": "T2",
       "authority_ceiling": "A1",
       "safety_rules": [

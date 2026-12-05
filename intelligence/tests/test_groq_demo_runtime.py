@@ -194,12 +194,12 @@ def test_build_request_sets_reasoning_effort_temperature_and_max_tokens() -> Non
     assert body["max_tokens"] >= 16
 
 
-def test_classification_prompt_states_the_real_ontology_grammar_not_a_fabricated_list() -> None:
-    """The system prompt tells the model the one real, checkable constraint
-    the Go backend enforces (OntologyID.Validate: an "ontology:" prefix with
-    a non-empty path) -- it must not claim to hand over a closed list of
-    real node ids, because no such list is reachable from either half of
-    the Gateway (see the module-level comment by _ONTOLOGY_GRAMMAR_HINT)."""
+def test_classification_prompt_states_the_grammar_and_the_approved_codes() -> None:
+    """The system prompt states the grammar the Go backend enforces
+    (OntologyID.Validate: an "ontology:" prefix with a non-empty path) and
+    offers the codes of the approved list the core's check also reads. The
+    codes are filled in from that list's file, never typed into the prompt
+    (see test_prompt_approved_codes.py)."""
     system_prompt = _classification_prompt()
     call = _make_call()
     request = build_request(_FAKE_MODEL, _FAKE_KEY, call)

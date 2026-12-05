@@ -117,6 +117,7 @@ With neither variable set (the default), the Gateway behaves exactly as before: 
 | `ZTAX_HOSTED_RUNTIME_SYNTHETIC_ONLY` | must be `true` (an explicit acknowledgement) |
 | `ZTAX_ENVIRONMENT` | must be set and must not be `production` |
 | `ZTAX_GATEWAY_PROMPT_PROFILES` | must be set |
+| `ZTAX_ONTOLOGY_APPROVED_LIST` | must be set when the prompt profile file holds the `{{approved_codes}}` placeholder (the shipped classification prompt does). The approved codes are filled into the prompt from this file, the same file the core's approved-code check reads, so the two cannot differ. A missing or invalid file stops start-up with a fixed message |
 | `ZTAX_HOSTED_API_KEY_FILE` or `ZTAX_HOSTED_API_KEY` | the key; a missing or empty key stops start-up, and the key never appears in logs, evidence, errors or `repr` |
 | `ZTAX_HOSTED_MODEL` | an exact model name; floating names (`latest`, `default`, `stable`, `preview`) are refused, and it must match the route profile |
 | `ZTAX_GATEWAY_RUNTIME_TIMEOUT_SECONDS` | optional; default `4.0`; must be strictly between 3 and 5 (the runtime's own limit is 3 s and the Go call is 5 s) |

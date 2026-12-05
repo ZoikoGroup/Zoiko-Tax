@@ -105,7 +105,8 @@ _LOG_SNIPPET_CHARS = 120
 # The real grammar the Go backend enforces for a proposed ontology node
 # (backend/internal/domain/classification/classification.go, OntologyID.Validate)
 # is stated only in the shipped profile file (prompt_profiles.live-demo.json);
-# this module no longer holds a copy. See the profile file for the rationale.
+# this module no longer holds a copy. The approved codes the prompt offers are filled
+# in from the approved list file at load time (prompt_profile_file.py), never typed here.
 
 _SYSTEM_PROMPTS: dict[Kind, str] = {
     Kind.EXTRACTION: (
