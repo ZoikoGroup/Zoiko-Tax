@@ -219,7 +219,7 @@ export const GrantForm = ({ admin, onGranted }: { admin: boolean; onGranted: () 
     return (
       <Card title="Record a customer authorization">
         <p className="muted zp-intro">
-          Recording or revoking an authorization needs the ADMIN role, signed in as yourself — never system work or a
+          Recording or revoking an authorization needs the Admin role, signed in as yourself — never system work or a
           model.
         </p>
       </Card>

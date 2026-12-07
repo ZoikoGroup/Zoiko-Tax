@@ -47,8 +47,10 @@ func (s *ClassificationDecisionService) WithApprovedCodes(c ApprovedCodes) *Clas
 }
 
 // checkApproved refuses a decision that relies on a code that is not approved
-// now: the proposed code for ACCEPT, the modified code for MODIFY. REJECT and
-// ESCALATE rely on no code. The message is fixed and never holds a code.
+// at the decision's own time (DecidedAt, the value that is stored and audited,
+// so the check and the record see the same day): the proposed code for ACCEPT,
+// the modified code for MODIFY. REJECT and ESCALATE rely on no code. The message
+// is fixed and never holds a code.
 func (s *ClassificationDecisionService) checkApproved(d classification.ReviewDecision) error {
 	if s.approved == nil {
 		return nil
@@ -62,7 +64,7 @@ func (s *ClassificationDecisionService) checkApproved(d classification.ReviewDec
 	default:
 		return nil
 	}
-	if !s.approved.Approved(code, s.clock.Now()) {
+	if !s.approved.Approved(code, d.DecidedAt) {
 		return errs.Invalid(field, errs.ReasonInvalidValue, "The code is not on the approved ontology list at this time.")
 	}
 	return nil

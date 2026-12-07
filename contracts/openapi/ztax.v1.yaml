@@ -4318,7 +4318,6 @@ paths:
                     instance: /v1/classifications/decisions
                     ztx_reason_code: UNKNOWN_FIELD
                     ztx_request_id: 01JBQ0S9C3X8Q1H6M2KX5R7F4H
-                    ztx_field: displayname
                     ztx_retryable: false
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }

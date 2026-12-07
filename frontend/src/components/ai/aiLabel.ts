@@ -45,6 +45,14 @@ export const AI_MODIFY_CODE_HELP =
   'A code in ontology format, e.g. ontology:telecom/voice/mobile. ' +
   'If the service has an approved list, a code that is not on it is refused and nothing is saved.'
 
+/**
+ * The service's fixed detail for a decision whose code is not on the approved list
+ * (backend app/classification_decision.go, checkApproved, and the contract's
+ * codeNotApproved example). A format error on the same field has other text, so
+ * this is what tells the two apart. A Go test pins the server's side of it.
+ */
+export const APPROVED_LIST_REFUSAL_DETAIL = 'The code is not on the approved ontology list at this time.'
+
 /** Read out by the status region on the Intelligence page, and not shown. */
 export const AI_PROPOSAL_READY_LINE = 'A proposal is ready for your review.'
 export const AI_DECISION_SAVED_LINE = 'Decision saved.'

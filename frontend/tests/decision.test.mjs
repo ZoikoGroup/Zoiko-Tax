@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
 import { CODE_MAX, NOTE_MAX, REASON_MAX, buildDecisionRequest, isOntologyCode } from '../src/components/ai/decisionRequest.ts'
+import { APPROVED_LIST_REFUSAL_DETAIL } from '../src/components/ai/aiLabel.ts'
 import { viewOfDecision } from '../src/components/ai/viewOfDecision.ts'
 
 const PROPOSAL = {
@@ -247,10 +248,36 @@ describe('the card', () => {
 })
 
 describe('a code that is not on the approved list', () => {
-  const refusal = (field, over = {}) => Object.assign(new Error(`POST failed ${MARKER_REASON} ${MARKER_NOTE} ontology:typed/code`), {
+  // The service's fixed detail for the approved-list refusal (backend checkApproved; a Go test pins it).
+  const APPROVED_DETAIL = 'The code is not on the approved ontology list at this time.'
+  const refusal = (field, over = {}, message = APPROVED_DETAIL) => Object.assign(new Error(message), {
     status: 400, reasonCode: 'INVALID_VALUE', field, ...over,
   })
   const SENTENCE = 'That code is not on the approved list. Choose an approved code, or record Reject or Escalate. Nothing was saved.'
+
+  test('(a) the approved-list detail on either code field shows the approved-list sentence', () => {
+    assert.equal(APPROVED_LIST_REFUSAL_DETAIL, APPROVED_DETAIL)
+    for (const field of ['proposedCode', 'modifiedCode']) {
+      assert.equal(viewOfDecision({ ok: false, error: refusal(field) }).sentence, SENTENCE, field)
+    }
+  })
+
+  test('(b) a format error on proposedCode shows the generic sentence', () => {
+    const v = viewOfDecision({ ok: false, error: refusal('proposedCode', {}, 'The proposed code must be in ontology format.') })
+    assert.notEqual(v.sentence, SENTENCE)
+    assert.equal(v.sentence, 'Check the fields and try again. Nothing was saved.')
+    assert.equal(v.locked, false)
+  })
+
+  test('(c) "Only MODIFY carries a modified code" shows the generic sentence', () => {
+    const v = viewOfDecision({ ok: false, error: refusal('modifiedCode', {}, 'Only MODIFY carries a modified code.') })
+    assert.notEqual(v.sentence, SENTENCE)
+    assert.equal(v.sentence, 'Check the fields and try again. Nothing was saved.')
+    // the other format message on that field, and an empty message, also stay generic
+    for (const message of ['The modified code must be in ontology format.', '']) {
+      assert.notEqual(viewOfDecision({ ok: false, error: refusal('modifiedCode', {}, message) }).sentence, SENTENCE, message)
+    }
+  })
 
   test('400 INVALID_VALUE on a code field gives the sentence, keeps the form open and allows another try', () => {
     for (const field of ['proposedCode', 'modifiedCode']) {

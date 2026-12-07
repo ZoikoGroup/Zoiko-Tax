@@ -98,7 +98,7 @@ export const RetentionTab = ({ admin }: { admin: boolean }) => {
         <PolicyForm onRecorded={reload} />
       ) : (
         <Card title="Record a policy version">
-          <p className="muted zp-intro">Recording a retention policy needs the ADMIN role.</p>
+          <p className="muted zp-intro">Recording a retention policy needs the Admin role.</p>
         </Card>
       )}
     </>

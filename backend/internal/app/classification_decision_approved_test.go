@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -134,6 +135,30 @@ func TestTheApprovedListRefusalNamesNoCodeReasonOrNote(t *testing.T) {
 	_, err = h.svc.Record(asReviewer(security.RoleOperator), decisionFor(classification.ActionModify, approvedCode, unapprovedCode))
 	if err == nil || strings.Contains(err.Error(), "data/mobile") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// The refusal names the field the decision relied on, which the contract's
+// ztx_field and the screen's wording follow.
+func TestTheApprovedListRefusalNamesTheFieldRelied(t *testing.T) {
+	for name, c := range map[string]struct {
+		in    app.DecisionInput
+		field string
+	}{
+		"ACCEPT": {decisionFor(classification.ActionAccept, unapprovedCode, ""), "proposedCode"},
+		"MODIFY": {decisionFor(classification.ActionModify, approvedCode, unapprovedCode), "modifiedCode"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newApprovedDecisionHarness(t, decisionAt)
+			_, err := h.svc.Record(asReviewer(security.RoleOperator), c.in)
+			var e *errs.Error
+			if !errors.As(err, &e) || e.Field != c.field {
+				t.Fatalf("err = %v, want a refusal naming %s", err, c.field)
+			}
+			if e.Detail != "The code is not on the approved ontology list at this time." {
+				t.Errorf("detail = %q", e.Detail)
+			}
+		})
 	}
 }
 
