@@ -1027,6 +1027,17 @@
         "evidencePolicy": "RAW_REQUIRED",
         "aiAllowed": "NONE",
         "note": "The verbatim response replayed to a retry; carries whatever the fiscal response carried."
+      },
+      "seller_scope": {
+        "class": "P0",
+        "note": "The seller a claim is bound to: a legal entity ID and the seller's own business reference. Identifies the selling business, not a person."
+      },
+      "claim_token": {
+        "class": "P0",
+        "note": "A random fencing token for a PENDING claim."
+      },
+      "lease_expires_at": {
+        "class": "P0"
       }
     },
     "jurisdiction": {

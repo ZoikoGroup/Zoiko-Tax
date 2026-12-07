@@ -34,6 +34,7 @@ import (
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/errs"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/fiscal"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/id"
+	"github.com/zoikogroup/zoikotax/backend/internal/domain/legal"
 	"github.com/zoikogroup/zoikotax/backend/internal/platform/canonical"
 )
 
@@ -56,6 +57,13 @@ var (
 	ReasonPaymentBlocked = errs.Register("PAYMENT_BLOCKED", errs.CategoryPolicy,
 		"lane-m",
 		"This payment may not proceed now. The detail says which readiness check failed.")
+
+	// ReasonMandateMissing is a submission with no payment mandate in force
+	// for the legal entity, the payee authority and the operating mode
+	// (ZTAX-REM-REQ-0001, ZTAX-EXC-2026-0018).
+	ReasonMandateMissing = errs.Register("PAYMENT_MANDATE_MISSING", errs.CategoryPolicy,
+		"lane-m",
+		"No payment mandate in force authorizes this payment: the legal entity has granted none for this authority and operating mode, or the one it granted is revoked, expired or does not reach this period. An administrator records the customer's PAYMENT_MANDATE as a customer authorization, then the payment is submitted again.")
 )
 
 // ---------------------------------------------------------------------------
@@ -282,6 +290,24 @@ func (m Mode) Valid() bool {
 	return false
 }
 
+// MandatePermission is the payment permission a mandate must grant for a
+// payment in this mode to be submitted (ZTAX-EXC-2026-0018). Direct debit and
+// managed orchestration — the modes in which money moves on an initiative
+// other than the customer's own release — each need a grant naming them; the
+// rest need the customer's mandate to instruct. An unknown mode needs a
+// permission nobody can grant, so it never passes.
+func (m Mode) MandatePermission() legal.Permission {
+	switch m {
+	case ModeDirectDebit:
+		return legal.PermPayDirectDebit
+	case ModeManaged:
+		return legal.PermPayManaged
+	case ModeCustomerExecutes, ModeBankAPIInitiation, ModeTreasuryPlatform, ModeLocalPartner, ModeOfflineManual:
+		return legal.PermPayInstruct
+	}
+	return ""
+}
+
 // Status is where a payment is (ZTAX-REM-001 §10).
 type Status string
 
@@ -341,15 +367,84 @@ func (e Evidence) Valid() bool {
 	return false
 }
 
-// Settles reports whether the evidence proves completion. Acceptance, a
-// processing reference and a payer debit do not: a debited payment can
-// still be returned (ZTAX-REM-REQ-0043, -0044, -0075).
-func (e Evidence) Settles() bool {
-	switch e {
-	case EvidenceBeneficiaryCredit, EvidenceAuthorityReceipt, EvidenceBankStatement, EvidenceProviderSettled, EvidenceManual:
-		return true
+// neverSettles are the evidence kinds no provider profile may count as
+// settlement. Acceptance, a processing reference and a payer debit do not
+// prove completion — a debited payment can still be returned — and NONE is
+// no evidence at all (ZTAX-REM-REQ-0043, -0044, -0075).
+var neverSettles = []Evidence{EvidenceProviderAcceptance, EvidenceProcessingRef, EvidenceAccountDebit, EvidenceNone}
+
+// ProviderProfile is what a payment provider's evidence proves
+// (ZTAX-REM-REQ-0043: SETTLED requires ProviderProfile-defined evidence).
+//
+// Which evidence settles is a fact about the provider and rail, not a global
+// list: one provider's settlement webhook is final, another's statement line
+// is the only proof, and a person's account of a portal screen
+// (MANUAL_EVIDENCE) proves settlement only where the profile says it can
+// (ZTAX-EXC-2026-0018).
+type ProviderProfile struct {
+	// ID names the profile; it is recorded nowhere yet, but it is what a
+	// reviewer asks about.
+	ID string
+	// SettlementEvidence are the evidence kinds that settle a payment made
+	// through this provider.
+	SettlementEvidence []Evidence
+}
+
+// Validate refuses a profile that would let non-settlement evidence settle.
+func (p ProviderProfile) Validate() error {
+	if strings.TrimSpace(p.ID) == "" {
+		return fmt.Errorf("remittance: a provider profile has an id")
 	}
-	return false
+	if len(p.SettlementEvidence) == 0 {
+		return fmt.Errorf("remittance: provider profile %s names no settlement evidence", p.ID)
+	}
+	for _, e := range p.SettlementEvidence {
+		if !e.Valid() {
+			return fmt.Errorf("remittance: provider profile %s names evidence kind %q", p.ID, e)
+		}
+		if slices.Contains(neverSettles, e) {
+			return fmt.Errorf("remittance: provider profile %s counts %s as settlement, which it never is (ZTAX-REM-REQ-0043)", p.ID, e)
+		}
+	}
+	return nil
+}
+
+// Settles reports whether the evidence proves completion under this profile.
+// An invalid profile settles nothing.
+func (p ProviderProfile) Settles(e Evidence) bool {
+	return p.Validate() == nil && slices.Contains(p.SettlementEvidence, e)
+}
+
+// DefaultProviderProfile is the profile a payment is judged by when its
+// provider has none of its own. It keeps the settlement evidence this service
+// accepted before profiles existed, so that behaviour is now a stated
+// profile rather than an unstated global — including MANUAL_EVIDENCE, which
+// a provider-specific profile should drop unless a person's account is the
+// only proof that provider offers.
+var DefaultProviderProfile = ProviderProfile{
+	ID: "DEFAULT",
+	SettlementEvidence: []Evidence{EvidenceBeneficiaryCredit, EvidenceAuthorityReceipt, EvidenceBankStatement,
+		EvidenceProviderSettled, EvidenceManual},
+}
+
+// ProviderProfiles maps each operating mode to the profile its payments are
+// judged by. A mode with no profile settles nothing.
+type ProviderProfiles map[Mode]ProviderProfile
+
+// DefaultProviderProfiles judges every mode by DefaultProviderProfile.
+func DefaultProviderProfiles() ProviderProfiles {
+	out := ProviderProfiles{}
+	for _, m := range []Mode{ModeCustomerExecutes, ModeBankAPIInitiation, ModeTreasuryPlatform, ModeDirectDebit,
+		ModeLocalPartner, ModeManaged, ModeOfflineManual} {
+		out[m] = DefaultProviderProfile
+	}
+	return out
+}
+
+// For returns the profile a mode's payments are judged by.
+func (ps ProviderProfiles) For(m Mode) (ProviderProfile, bool) {
+	p, ok := ps[m]
+	return p, ok
 }
 
 // Resolution settles an uncertain payment (ZTAX-REM-001 §19).
@@ -631,10 +726,11 @@ func (r Remittance) Submit(attempt id.SubmissionAttemptID, note string, by id.Us
 	return s, nil
 }
 
-// RecordStatus records what the provider reported. SETTLED needs settlement
-// evidence and the provider's reference; an answer nobody can read is
-// UNCERTAIN_PAYMENT (ZTAX-REM-REQ-0040, -0043, -0044).
-func (r Remittance) RecordStatus(to Status, evidence Evidence, providerRef, raw, note string, by id.UserID, at time.Time) (Step, error) {
+// RecordStatus records what the provider reported. SETTLED needs evidence
+// the provider's profile defines as settlement, and the provider's
+// reference; an answer nobody can read is UNCERTAIN_PAYMENT
+// (ZTAX-REM-REQ-0040, -0043, -0044).
+func (r Remittance) RecordStatus(to Status, evidence Evidence, profile ProviderProfile, providerRef, raw, note string, by id.UserID, at time.Time) (Step, error) {
 	switch to {
 	case StatusAccepted, StatusProcessing, StatusSettled, StatusRejected, StatusUncertain:
 	default:
@@ -649,9 +745,9 @@ func (r Remittance) RecordStatus(to Status, evidence Evidence, providerRef, raw,
 			"An uncertain payment is resolved with what was established, not with another provider status.")
 	}
 	if to == StatusSettled {
-		if !evidence.Settles() {
+		if !profile.Settles(evidence) {
 			return Step{}, errs.New(errs.CategoryConflict, ReasonPaymentBlocked,
-				fmt.Sprintf("%s is not settlement evidence; a debited or accepted payment can still be returned (ZTAX-REM-REQ-0043).", evidence))
+				fmt.Sprintf("%s is not settlement evidence under provider profile %q; a debited or accepted payment can still be returned (ZTAX-REM-REQ-0043).", evidence, profile.ID))
 		}
 		if strings.TrimSpace(providerRef) == "" {
 			return Step{}, errs.Invalid("providerReference", errs.ReasonMissingField, "Settlement names the reference that evidences it.")
@@ -672,8 +768,9 @@ func (r Remittance) RecordStatus(to Status, evidence Evidence, providerRef, raw,
 }
 
 // Resolve settles an uncertain payment with what was established. Every
-// attempt stays in the history (ZTAX-REM-001 §19).
-func (r Remittance) Resolve(res Resolution, evidence Evidence, providerRef, raw string, by id.UserID, at time.Time) (Step, error) {
+// attempt stays in the history (ZTAX-REM-001 §19). Confirming settlement
+// needs the same profile-defined evidence a provider status does.
+func (r Remittance) Resolve(res Resolution, evidence Evidence, profile ProviderProfile, providerRef, raw string, by id.UserID, at time.Time) (Step, error) {
 	to, ok := res.Outcome()
 	if !ok {
 		return Step{}, errs.Invalid("resolution", errs.ReasonInvalidValue, fmt.Sprintf("%q is not a resolution.", res))
@@ -685,7 +782,7 @@ func (r Remittance) Resolve(res Resolution, evidence Evidence, providerRef, raw 
 	if strings.TrimSpace(raw) == "" {
 		return Step{}, errs.Invalid("raw", errs.ReasonMissingField, "A resolution records what was established, and how.")
 	}
-	if res == ResolutionSettled && (!evidence.Settles() || strings.TrimSpace(providerRef) == "") {
+	if res == ResolutionSettled && (!profile.Settles(evidence) || strings.TrimSpace(providerRef) == "") {
 		return Step{}, errs.New(errs.CategoryConflict, ReasonPaymentBlocked,
 			"Confirming settlement names settlement evidence and its reference (ZTAX-REM-REQ-0043).")
 	}

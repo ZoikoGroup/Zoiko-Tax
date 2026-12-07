@@ -114,14 +114,14 @@ Owner: Lead Engineer + QA. Per requirement: [`requirement_crosswalk.csv`](requir
 | `ZTAX-FIN-001` | 123 | 0 | 0 | 123 | 0 | 0 | 0 | 82 | 82 | 72 | 9 |
 | `ZTAX-ARCH-001` | 2 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 2 | 0 | 0 |
 | `ZTAX-GOV-001` | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 1 | 1 | 0 | 0 |
-| `ZTAX-INT-001` | 1 | 1 | 0 | 0 | 0 | 1 | 0 | 1 | 1 | 0 | 1 |
+| `ZTAX-INT-001` | 1 | 1 | 0 | 0 | 0 | 1 | 0 | 1 | 1 | 1 | 1 |
 | `ZTAX-AI-001` | 19 | 19 | 0 | 0 | 0 | 19 | 0 | 13 | 13 | 9 | 2 |
 | `ZTAX-QA-001` | 120 | 120 | 0 | 0 | 0 | 120 | 0 | 5 | 5 | 3 | 0 |
 | `ZTAX-COMP-001` | 131 | 131 | 0 | 0 | 0 | 131 | 0 | 23 | 23 | 30 | 9 |
-| `ZTAX-REM-001` | 126 | 126 | 0 | 0 | 0 | 126 | 0 | 17 | 17 | 21 | 5 |
+| `ZTAX-REM-001` | 126 | 126 | 0 | 0 | 0 | 126 | 0 | 17 | 17 | 21 | 7 |
 | `ZTAX-SHD-001` | 116 | 116 | 0 | 0 | 0 | 116 | 0 | 16 | 16 | 1 | 1 |
 | `ZTAX-MIG-001` | 118 | 118 | 0 | 0 | 0 | 118 | 0 | 19 | 19 | 0 | 2 |
-| **Total** | 2008 | 631 | 65 | 1373 | 2 | 633 | 0 | 419 | 419 | 521 | 81 |
+| **Total** | 2008 | 631 | 65 | 1373 | 2 | 633 | 0 | 419 | 419 | 522 | 83 |
 
 Source → registry: 14 sources are held and parsed. Every requirement they state is in the registry.
 
@@ -131,6 +131,7 @@ Registry → source: requirements whose governing source is held but does not st
 
 | Requirement | Change | Fields |
 |---|---|---|
+| `ZTAX-DET-REQ-0026` | MODIFIED | verification_ref |
 | `ZTAX-SEC-REQ-0136` | MODIFIED | statement |
 
 No ID was added, removed or renumbered; every status is unchanged (all PROPOSED).

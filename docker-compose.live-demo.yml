@@ -39,11 +39,9 @@
 # as before this line existed, is still what the container's own lifecycle
 # follows). Plain `sh -c` -- no new dependency, no change to the image.
 #
-# GROQ_API_KEY and GROQ_MODEL use the plain ${VAR} form on purpose, not
-# ${VAR:?...} or ${VAR:-...}: docs/tools/check_secrets_manifest.py exempts
-# docker-compose.yml by name (it is on the sanctioned-files list) but this
-# file is not, and its secret-shaped-value check only recognises the plain
-# form as a safe reference.
+# GROQ_API_KEY and GROQ_MODEL use the plain ${VAR} form: a reference, which
+# docs/tools/check_secrets_manifest.py accepts. It scans every compose file
+# (no file is exempt); a ${VAR:-default} form would be checked on its default.
 
 services:
   ztax-model-gateway:

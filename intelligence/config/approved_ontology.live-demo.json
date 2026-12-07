@@ -10,7 +10,7 @@
       "effective_from": "2024-01-01"
     },
     {
-      "code": "ontology:telecom/data/broadband",
+      "code": "ontology:telecom/data/fixed-broadband",
       "effective_from": "2024-01-01"
     },
     {
@@ -22,7 +22,7 @@
       "effective_from": "2024-01-01"
     },
     {
-      "code": "ontology:telecom/voice/roaming",
+      "code": "ontology:telecom/roaming/retail",
       "effective_from": "2024-01-01"
     },
     {

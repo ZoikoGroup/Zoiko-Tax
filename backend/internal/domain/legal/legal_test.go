@@ -207,3 +207,99 @@ func TestLEGREQ0014AuthorizationsAreWellFormedAndKeepTheirHistory(t *testing.T) 
 		t.Fatal("a grant revoked twice folded")
 	}
 }
+
+// payMandate is a US payment mandate to the IRS for the 2026 periods.
+func payMandate(mut func(*legal.Authorization)) legal.Authorization {
+	return mandate(func(a *legal.Authorization) {
+		a.Country, a.Authority, a.Type = "US", "US-IRS", legal.AuthPaymentMandate
+		a.Permissions = []legal.Permission{legal.PermPayInstruct}
+		a.CredentialRef = ""
+		if mut != nil {
+			mut(a)
+		}
+	})
+}
+
+func pay(perm legal.Permission, period string) legal.Payment {
+	return legal.Payment{LegalEntity: entity, Country: "US", Authority: "US-IRS", Permission: perm, Period: period, Matter: "941"}
+}
+
+// ZTAX-REM-REQ-0001, ZTAX-EXC-2026-0018: a payment is submitted only on a
+// PAYMENT_MANDATE in force for the legal entity, the payee authority and the
+// mode's permission, reaching the period and matter. Everything else fails
+// closed and says why.
+func TestREMREQ0001PaymentNeedsAMandateInForceForTheModeAndScope(t *testing.T) {
+	ok := payMandate(nil)
+	if err := ok.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if r := legal.ResolvePayment([]legal.Authorization{ok}, pay(legal.PermPayInstruct, "2026-07"), now); !r.Allowed || r.Authorization != ok.ID {
+		t.Fatalf("a mandate in force did not authorize the payment: %+v", r)
+	}
+	for _, c := range []struct {
+		name  string
+		auths []legal.Authorization
+		p     legal.Payment
+		want  legal.Reason
+	}{
+		{"none recorded", nil, pay(legal.PermPayInstruct, "2026-07"), legal.ReasonAuthMissing},
+		{"a filing mandate is not a payment mandate", []legal.Authorization{mandate(func(a *legal.Authorization) { a.Country, a.Authority = "US", "US-IRS" })},
+			pay(legal.PermPayInstruct, "2026-07"), legal.ReasonAuthMissing},
+		{"another legal entity's", []legal.Authorization{payMandate(func(a *legal.Authorization) { a.LegalEntity = other })},
+			pay(legal.PermPayInstruct, "2026-07"), legal.ReasonAuthMissing},
+		{"another authority's", []legal.Authorization{payMandate(func(a *legal.Authorization) { a.Authority = "US-CA-CDTFA" })},
+			pay(legal.PermPayInstruct, "2026-07"), legal.ReasonAuthMissing},
+		{"an instruct mandate does not authorize direct debit", []legal.Authorization{ok},
+			pay(legal.PermPayDirectDebit, "2026-07"), legal.ReasonAuthMissing},
+		{"an instruct mandate does not authorize managed orchestration", []legal.Authorization{ok},
+			pay(legal.PermPayManaged, "2026-07"), legal.ReasonAuthMissing},
+		{"revoked", []legal.Authorization{payMandate(func(a *legal.Authorization) { a.Status = legal.AuthRevoked })},
+			pay(legal.PermPayInstruct, "2026-07"), legal.ReasonAuthRevoked},
+		{"superseded", []legal.Authorization{payMandate(func(a *legal.Authorization) { a.Status = legal.AuthSuperseded })},
+			pay(legal.PermPayInstruct, "2026-07"), legal.ReasonAuthRevoked},
+		{"expired", []legal.Authorization{payMandate(func(a *legal.Authorization) { a.ExpiresAt = now })},
+			pay(legal.PermPayInstruct, "2026-07"), legal.ReasonAuthExpired},
+		{"not yet in effect", []legal.Authorization{payMandate(func(a *legal.Authorization) { a.EffectiveFrom = now.Add(time.Hour) })},
+			pay(legal.PermPayInstruct, "2026-07"), legal.ReasonAuthExpired},
+		{"outside its periods", []legal.Authorization{ok}, pay(legal.PermPayInstruct, "2025-12"), legal.ReasonAuthOutOfScope},
+		{"a payment naming no period against a period-scoped mandate", []legal.Authorization{ok}, pay(legal.PermPayInstruct, ""), legal.ReasonAuthOutOfScope},
+		{"outside its matters", []legal.Authorization{payMandate(func(a *legal.Authorization) { a.Matters = []string{"1120"} })},
+			pay(legal.PermPayInstruct, "2026-07"), legal.ReasonAuthOutOfScope},
+		{"an unknown mode's permission", []legal.Authorization{ok}, pay("", "2026-07"), legal.ReasonActionNotWellFormed},
+		{"a filing permission", []legal.Authorization{ok}, pay(legal.PermSubmit, "2026-07"), legal.ReasonActionNotWellFormed},
+	} {
+		if r := legal.ResolvePayment(c.auths, c.p, now); r.Allowed || r.Reason != c.want || r.Detail == "" {
+			t.Errorf("%s: %+v, want %s", c.name, r, c.want)
+		}
+	}
+	dd := payMandate(func(a *legal.Authorization) {
+		a.Permissions = []legal.Permission{legal.PermPayDirectDebit, legal.PermPayManaged}
+		a.PeriodFrom, a.PeriodTo = "", ""
+	})
+	for _, perm := range []legal.Permission{legal.PermPayDirectDebit, legal.PermPayManaged} {
+		if r := legal.ResolvePayment([]legal.Authorization{dd}, pay(perm, ""), now); !r.Allowed {
+			t.Fatalf("a mandate naming %s did not authorize it: %+v", perm, r)
+		}
+	}
+}
+
+// ZTAX-EXC-2026-0018: filing authority and payment authority are separate
+// grants.
+func TestREMREQ0001PaymentAndFilingPermissionsAreSeparateGrants(t *testing.T) {
+	for _, a := range []legal.Authorization{
+		payMandate(func(a *legal.Authorization) {
+			a.Permissions = []legal.Permission{legal.PermPayInstruct, legal.PermSubmit}
+		}),
+		mandate(func(a *legal.Authorization) {
+			a.Permissions = []legal.Permission{legal.PermSubmit, legal.PermPayInstruct}
+		}),
+		mandate(func(a *legal.Authorization) {
+			a.Type = legal.AuthPowerOfAttorney
+			a.Permissions = []legal.Permission{legal.PermPayDirectDebit}
+		}),
+	} {
+		if err := a.Validate(); err == nil {
+			t.Fatalf("%s granting %v validated", a.Type, a.Permissions)
+		}
+	}
+}

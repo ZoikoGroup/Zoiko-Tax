@@ -116,7 +116,9 @@ than the claim's full text. It reports FAIL if they do not pass.
 
 These tests prove that **gateway governance is independent of model output**.
 The base stack runs against a fake runtime; no live model is connected on that path. (The live-demo overlay connects to a hosted model on synthetic data only; neither is an approved model.) They do not prove that a live, unverified model would produce accurate tax
-answers. Connecting an approved model provider requires Security, Privacy and Legal approval (D-01)
+answers. No real end-to-end call (screen, Go backend, Python gateway, hosted model, checked reply, evidence record,
+back to the screen) has been proven. Production is NO-GO and all data is synthetic.
+Connecting an approved model provider requires Security, Privacy and Legal approval (D-01)
 and vault credentials (ADR-0017 §2.5) and is outside the scope of this demo.
 
 ---

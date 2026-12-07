@@ -160,8 +160,13 @@ func (s *DocumentService) Issue(ctx context.Context, in IssueInput) (Settled, er
 	if err != nil {
 		return Settled{}, errs.Wrap(err, errs.CategoryValidation, errs.ReasonInvalidValue, "The document cannot be put in canonical form.")
 	}
+	seller, err := s.det.sellerScope(ctx, nil)
+	if err != nil {
+		return Settled{}, err
+	}
 	return s.idempotency.Do(ctx, Call{
 		Key:       idempotency.Key{TenantID: sc.Tenant(), Endpoint: DocumentEndpoint, Value: in.IdempotencyKey},
+		Seller:    seller,
 		Digest:    digest,
 		Retention: CommitRetention,
 		Execute: func(ctx context.Context) (Response, error) {
@@ -243,8 +248,13 @@ func (s *DocumentService) Correct(ctx context.Context, in CorrectionInput) (Sett
 	if err != nil {
 		return Settled{}, errs.Wrap(err, errs.CategoryValidation, errs.ReasonInvalidValue, "The correction cannot be put in canonical form.")
 	}
+	seller, err := s.det.sellerScope(ctx, nil)
+	if err != nil {
+		return Settled{}, err
+	}
 	return s.idempotency.Do(ctx, Call{
 		Key:       idempotency.Key{TenantID: sc.Tenant(), Endpoint: CorrectionEndpoint, Value: in.IdempotencyKey},
+		Seller:    seller,
 		Digest:    digest,
 		Retention: CommitRetention,
 		Execute: func(ctx context.Context) (Response, error) {

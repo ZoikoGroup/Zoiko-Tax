@@ -341,3 +341,72 @@ class TestS5AndS7ClosingChecks:
 
         assert len(captured_bodies) == 1
         assert captured_bodies[0]["max_tokens"] == 256
+
+
+class _FailingSink(InMemoryEvidenceSink):
+    """An evidence sink whose write always fails."""
+
+    def write(self, record: Any) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+
+class TestReviewFixesForPr116:
+    """Pins the review fixes made after PR #116."""
+
+    def test_a_call_is_counted_even_when_its_evidence_write_fails(self) -> None:
+        gw = Gateway(
+            _make_registry(),
+            _make_routes(),
+            _OKRuntime(),
+            _REGION,
+            _TRAIN,
+            evidence_sink=_FailingSink(),
+            check_event_sink=InMemoryCheckEventSink(),
+        )
+        with pytest.raises(GatewayError):
+            gw.invoke(_call_bytes())
+        text = gw.metrics.render_prometheus()
+        assert (
+            'ztax_gateway_calls_total{use_case="classification-review",outcome="PROPOSE"} 1'
+            in text
+        )
+
+    def test_a_refusal_that_never_reached_the_runtime_is_not_timed(self) -> None:
+        gw = Gateway(
+            _make_registry(),
+            _make_routes(),
+            _OKRuntime(),
+            _REGION,
+            _TRAIN,
+            evidence_sink=InMemoryEvidenceSink(),
+            check_event_sink=InMemoryCheckEventSink(),
+        )
+        with pytest.raises(GatewayError):
+            gw.invoke(_call_bytes(use_case="not-a-registered-use-case"))
+        text = gw.metrics.render_prometheus()
+        assert 'ztax_gateway_calls_total{use_case="unregistered",outcome="BLOCK"} 1' in text
+        assert "ztax_gateway_call_latency_ms_count 0" in text
+
+        gw.invoke(_call_bytes())  # one call that does reach the runtime
+        text = gw.metrics.render_prometheus()
+        assert "ztax_gateway_call_latency_ms_count 1" in text
+
+    def test_runtime_kind_names(self) -> None:
+        from ztax_gateway.fake_runtime import FakeRuntime
+        from ztax_gateway.runtime import UnconfiguredRuntime
+        from ztax_gateway.server import _runtime_kind_name
+
+        class HostedRuntime(_OKRuntime):  # matched by class name only
+            pass
+
+        class LocalModelRuntime(_OKRuntime):  # matched by class-name prefix only
+            pass
+
+        class SomethingElse(_OKRuntime):
+            pass
+
+        assert _runtime_kind_name(UnconfiguredRuntime()) == "unconfigured"
+        assert _runtime_kind_name(FakeRuntime()) == "fake"
+        assert _runtime_kind_name(HostedRuntime()) == "hosted"
+        assert _runtime_kind_name(LocalModelRuntime()) == "local"
+        assert _runtime_kind_name(SomethingElse()) == "SomethingElse"

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/errs"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/id"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/idempotency"
@@ -29,15 +31,45 @@ import (
 //     no binding to the key that created it.
 //  3. A deterministic failure is completed FAILED and replayed; a transient
 //     one releases the key so a retry is a genuine attempt (§2.7).
+//  4. The claim is leased and fenced (ZTAX-EXC-2026-0017). A process that
+//     crashes between steps 1 and 2 leaves a PENDING record and no effect;
+//     once its lease lapses, the next identical request takes the claim over
+//     under a new token instead of being refused until the record expires.
+//     Completion and release name the token, so the old holder, if it was
+//     only slow, cannot settle or delete the claim that replaced it.
+//  5. The claim is bound to the seller the request acts for, so a key reused
+//     for another seller is refused whatever its body.
 type Idempotency struct {
 	repo  port.IdempotencyRepository
 	tx    port.TxManager
 	clock clock.Clock
+	lease time.Duration
+	token func() (string, error)
 }
 
 // NewIdempotency wires the guard.
 func NewIdempotency(repo port.IdempotencyRepository, tx port.TxManager, clk clock.Clock) *Idempotency {
-	return &Idempotency{repo: repo, tx: tx, clock: clk}
+	return &Idempotency{repo: repo, tx: tx, clock: clk, lease: idempotency.DefaultClaimLease, token: randomToken}
+}
+
+// WithLease sets how long a PENDING claim is held before a retry may take it
+// over. It must exceed the longest a request may run.
+func (g *Idempotency) WithLease(d time.Duration) *Idempotency {
+	if d > 0 {
+		g.lease = d
+	}
+	return g
+}
+
+// randomToken is a claim's fencing token. It is random rather than drawn from
+// the request, because two attempts at the same request must hold different
+// tokens.
+func randomToken() (string, error) {
+	u, err := uuid.NewRandom()
+	if err != nil {
+		return "", err
+	}
+	return u.String(), nil
 }
 
 // Response is what a request answered, as the bytes a retry is given.
@@ -60,6 +92,10 @@ type Call struct {
 	Key       idempotency.Key
 	Digest    canonical.Digest
 	Retention time.Duration
+	// Seller is the seller scope the request acts for (sellerScope). It is
+	// bound to the key when claimed, and a retry under another seller is
+	// refused as a reuse of the key.
+	Seller string
 	// Execute applies the effect inside the transaction that settles the
 	// record, and returns the response. Everything it writes through the
 	// context's transaction commits with the record or not at all.
@@ -81,6 +117,11 @@ func (g *Idempotency) Do(ctx context.Context, c Call) (Settled, error) {
 	if err != nil {
 		return Settled{}, err
 	}
+	token, err := g.token()
+	if err != nil {
+		return Settled{}, internal(err, "The request could not be claimed.")
+	}
+	pending = pending.Claimed(c.Seller, token, g.clock.Now(), g.lease)
 	existing, err := g.claim(ctx, pending)
 	if err != nil {
 		return Settled{}, err
@@ -98,8 +139,8 @@ func (g *Idempotency) Do(ctx context.Context, c Call) (Settled, error) {
 	if !recordable(err) {
 		// A released key is the whole point of a transient failure, so a
 		// failure to release is reported with it: the client's retry will be
-		// told the request is in progress until the sweep reaps the record.
-		if rerr := g.repo.Release(ctx, pending.Key); rerr != nil {
+		// told the request is in progress until the claim's lease lapses.
+		if rerr := g.repo.Release(ctx, pending); rerr != nil {
 			return Settled{}, errors.Join(err, rerr)
 		}
 		return Settled{}, err
@@ -107,7 +148,7 @@ func (g *Idempotency) Do(ctx context.Context, c Call) (Settled, error) {
 
 	failure := c.RenderFailure(err)
 	if serr := g.settle(ctx, pending.Complete(failure.Status, failure.Body, nil, g.clock.Now())); serr != nil {
-		if rerr := g.repo.Release(ctx, pending.Key); rerr != nil {
+		if rerr := g.repo.Release(ctx, pending); rerr != nil {
 			return Settled{}, errors.Join(err, serr, rerr)
 		}
 		return Settled{}, err
@@ -118,10 +159,11 @@ func (g *Idempotency) Do(ctx context.Context, c Call) (Settled, error) {
 // claim inserts the PENDING record, or classifies the one already there.
 // It returns a settled record to replay, nil to proceed, or the refusal.
 func (g *Idempotency) claim(ctx context.Context, pending idempotency.Record) (*idempotency.Record, error) {
-	// Twice at most: once for the key as it stands, and once more if the
+	// Three times at most: once for the key as it stands, once more if the
 	// record found was expired, or vanished between the insert and the read
-	// because a transient failure released it.
-	for range 2 {
+	// because a transient failure released it, and once more if a stale claim
+	// was reclaimed by a concurrent retry first.
+	for range 3 {
 		inserted, err := g.repo.Insert(ctx, pending)
 		if err != nil {
 			return nil, err
@@ -142,9 +184,20 @@ func (g *Idempotency) claim(ctx context.Context, pending idempotency.Record) (*i
 			}
 			continue
 		}
-		disposition, err := idempotency.Decide(&existing, pending.RequestDigest)
-		if disposition == idempotency.Replay {
+		disposition, err := idempotency.DecideFor(&existing, pending, g.clock.Now())
+		switch disposition {
+		case idempotency.Replay:
 			return &existing, nil
+		case idempotency.Reclaim:
+			taken, err := g.repo.Reclaim(ctx, existing, pending, g.clock.Now())
+			if err != nil {
+				return nil, err
+			}
+			if taken {
+				return nil, nil
+			}
+			// Someone settled, released or reclaimed it first; look again.
+			continue
 		}
 		return nil, err
 	}

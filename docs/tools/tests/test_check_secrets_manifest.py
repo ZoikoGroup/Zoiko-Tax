@@ -9,6 +9,7 @@ Or via discover:
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -20,8 +21,11 @@ sys.path.insert(0, str(HERE.parent))   # docs/tools/ — same pattern as test_ch
 
 import check_secrets_manifest  # noqa: E402
 
+sys.path.insert(0, str(HERE))
+import secret_fixtures  # noqa: E402
 
-class TestCheckSecretsManifest(unittest.TestCase):
+
+class _ScannerHarness(unittest.TestCase):
 
     def setUp(self) -> None:
         self.tmp_dir = tempfile.TemporaryDirectory()
@@ -51,25 +55,35 @@ class TestCheckSecretsManifest(unittest.TestCase):
                         exit_code = mock_exit.call_args[0][0]
         return exit_code, printed
 
+
+class TestCheckSecretsManifest(_ScannerHarness):
+
     # ------------------------------------------------------------------ #
-    # Sanctioned files                                                      #
+    # No file is exempt (ZTAX-SEC-REQ-0136, ZTAX-EXC-2026-0016). These     #
+    # four were once skipped whole; a literal in any of them now fails.    #
     # ------------------------------------------------------------------ #
 
-    def test_sanctioned_docker_compose_ignored(self):
-        """docker-compose.yml is always skipped even if it has a literal value."""
-        exit_code, _ = self._run(
+    def test_docker_compose_no_longer_exempt(self):
+        """docker-compose.yml was skipped whole; a literal value now fails."""
+        exit_code, printed = self._run(
             ["docker-compose.yml"],
             {"docker-compose.yml": "POSTGRES_PASSWORD: my-secret-value\n"},
         )
-        self.assertEqual(exit_code, 0)
+        self.assertEqual(exit_code, 1)
+        self.assertTrue(any("docker-compose.yml:1" in line for line in printed), printed)
 
-    def test_sanctioned_env_example_ignored(self):
-        """backend/.env.local.example is always skipped."""
-        exit_code, _ = self._run(
+    def test_env_local_example_no_longer_exempt(self):
+        """backend/.env.local.example was skipped whole; a literal now fails."""
+        exit_code, printed = self._run(
             ["backend/.env.local.example"],
             {"backend/.env.local.example": "API_KEY=real_secret\n"},
         )
-        self.assertEqual(exit_code, 0)
+        self.assertEqual(exit_code, 1)
+        self.assertTrue(any("API_KEY" in line for line in printed), printed)
+
+    def test_no_file_exemption_list_exists(self):
+        """The script carries no list of files to skip."""
+        self.assertFalse(hasattr(check_secrets_manifest, "SANCTIONED_FILES"))
 
     # ------------------------------------------------------------------ #
     # Safe values — must exit 0                                             #
@@ -223,7 +237,7 @@ class TestCheckSecretsManifest(unittest.TestCase):
             },
         )
         self.assertEqual(exit_code, 0)
-        self.assertEqual(printed, ["OK: no secret-shaped values found outside the sanctioned files (ADR-0017 §2.4)."])
+        self.assertEqual(printed, [check_secrets_manifest.OK_MESSAGE])
 
     def test_topology_key_not_flagged(self):
         """topologyKey: topology.kubernetes.io/zone is a k8s spread-constraint
@@ -327,10 +341,13 @@ class TestCheckSecretsManifest(unittest.TestCase):
     # ------------------------------------------------------------------ #
 
     def test_regression_literal_secret_still_caught(self):
-        """ZTAX_API_SECRET=sk_live_abcdef1234567890realkey must still be flagged."""
+        """ZTAX_API_SECRET=sk_live_<...> must still be flagged. The value is
+        assembled at run time so this file carries no Stripe-shaped literal
+        for gitleaks to need an allowlist entry for."""
+        value = "sk_" + "live_" + "abcdef1234567890realkey"
         exit_code, printed = self._run(
             [".github/workflows/config.yml"],
-            {".github/workflows/config.yml": "ZTAX_API_SECRET=sk_live_abcdef1234567890realkey\n"},
+            {".github/workflows/config.yml": f"ZTAX_API_SECRET={value}\n"},
         )
         self.assertEqual(exit_code, 1)
         self.assertTrue(any("ZTAX_API_SECRET" in line for line in printed), printed)
@@ -356,6 +373,144 @@ class TestCheckSecretsManifest(unittest.TestCase):
             {".github/workflows/config.yml": "ZTAX_TEST_REF=vault://cells/eu-west-1/db\n"},
         )
         self.assertEqual(exit_code, 0)
+
+
+class TestFormerlySanctionedFiles(_ScannerHarness):
+    """Negative fixtures for ZTAX-EXC-2026-0016: the real content of each file
+    that used to be exempted whole, with one real-shaped secret injected. The
+    secrets are generated per run (secret_fixtures.py), so nothing here is a
+    credential-shaped literal."""
+
+    def _assert_flagged(self, rel: str, content: str, line_no: int) -> None:
+        exit_code, printed = self._run([rel], {rel: content})
+        self.assertEqual(exit_code, 1, printed)
+        self.assertTrue(
+            any(line.startswith(f"VIOLATION: {rel}:{line_no} ") for line in printed),
+            printed,
+        )
+
+    def test_untouched_files_pass(self):
+        """Each formerly exempted file, as committed, passes on its own: its
+        placeholders are admitted by the exact-value allowlist, not by name."""
+        for rel in secret_fixtures.FORMERLY_SANCTIONED:
+            with self.subTest(file=rel):
+                exit_code, printed = self._run(
+                    [rel], {rel: secret_fixtures.read_original(rel)}
+                )
+                self.assertEqual(exit_code, 0, printed)
+
+    def test_injected_secret_is_flagged_in_every_formerly_exempt_file(self):
+        """AWS key id, 40-character base64 token, password=<random>, an
+        opaque token under a neutral name, and a connection string with a
+        literal password: each, injected into each file, is flagged on the
+        injected line."""
+        for rel in secret_fixtures.FORMERLY_SANCTIONED:
+            original = secret_fixtures.read_original(rel)
+            for kind in secret_fixtures.ALL_KINDS:
+                with self.subTest(file=rel, kind=kind):
+                    content, line_no, _ = secret_fixtures.inject(original, kind)
+                    self._assert_flagged(rel, content, line_no)
+
+    def test_password_injection_is_the_literal_password_key(self):
+        """The password fixture really is `password=<random>` in a dotenv file
+        and `password: <random>` in YAML."""
+        content, line_no, secret = secret_fixtures.inject(
+            secret_fixtures.read_original(".env.example"), "password")
+        self.assertEqual(content.splitlines()[line_no - 1], f"password={secret}")
+        content, line_no, secret = secret_fixtures.inject(
+            secret_fixtures.read_original("docker-compose.yml"), "password")
+        self.assertEqual(content.splitlines()[line_no - 1].strip(), f"password: {secret}")
+
+    # The allowlist is exact: an entry admits its one value for its one name.
+
+    def _env_example_with(self, old_line: str, new_line: str) -> tuple[str, int]:
+        original = secret_fixtures.read_original(".env.example")
+        lines = original.splitlines(keepends=True)
+        idx = next(i for i, l in enumerate(lines) if l.rstrip("\r\n") == old_line)
+        lines[idx] = new_line + "\n"
+        return "".join(lines), idx + 1
+
+    def test_real_bootstrap_password_replacing_placeholder_is_flagged(self):
+        content, line_no = self._env_example_with(
+            "ZTAX_BOOTSTRAP_ADMIN_PASSWORD=local-dev-only-password",
+            f"ZTAX_BOOTSTRAP_ADMIN_PASSWORD={secret_fixtures.fake_password()}",
+        )
+        self._assert_flagged(".env.example", content, line_no)
+
+    def test_real_webhook_key_replacing_placeholder_is_flagged(self):
+        placeholder = dict(check_secrets_manifest.PLACEHOLDER_ALLOWLIST)["ZTAX_WEBHOOK_KEY"]
+        content, line_no = self._env_example_with(
+            f"ZTAX_WEBHOOK_KEY={placeholder}",
+            f"ZTAX_WEBHOOK_KEY={secret_fixtures.fake_token()}=",
+        )
+        self._assert_flagged(".env.example", content, line_no)
+
+    def test_placeholder_value_under_another_name_is_flagged(self):
+        """The webhook placeholder is admitted for ZTAX_WEBHOOK_KEY only."""
+        placeholder = dict(check_secrets_manifest.PLACEHOLDER_ALLOWLIST)["ZTAX_WEBHOOK_KEY"]
+        content, line_no = self._env_example_with(
+            f"ZTAX_WEBHOOK_KEY={placeholder}",
+            f"ZTAX_SIGNING_KEY={placeholder}",
+        )
+        self._assert_flagged(".env.example", content, line_no)
+
+    def test_placeholder_prefix_is_not_enough(self):
+        """local-dev-only-password is exact; a value that merely starts with
+        it is a literal."""
+        content, line_no = self._env_example_with(
+            "ZTAX_BOOTSTRAP_ADMIN_PASSWORD=local-dev-only-password",
+            "ZTAX_BOOTSTRAP_ADMIN_PASSWORD=local-dev-only-password-and-more",
+        )
+        self._assert_flagged(".env.example", content, line_no)
+
+    # docker-compose.yml interpolates; the interpolation's own text is checked.
+
+    def test_compose_default_carrying_a_secret_is_flagged(self):
+        rel = "docker-compose.yml"
+        pw = secret_fixtures.fake_password()
+        content = (
+            "services:\n  ztax-core:\n    environment:\n"
+            f"      ZTAX_LOCAL_SECRET_SMTP_PASSWORD: ${{ZTAX_SMTP_PASSWORD:-{pw}}}\n"
+        )
+        self._assert_flagged(rel, content, 4)
+
+    def test_compose_uri_with_literal_password_is_flagged(self):
+        rel = "docker-compose.yml"
+        pw = secret_fixtures.fake_password()
+        content = (
+            "services:\n  ztax-core:\n    environment:\n"
+            f"      ZTAX_LOCAL_SECRET_POSTGRES: postgres://${{POSTGRES_USER}}:{pw}@postgres:5432/ztax\n"
+        )
+        self._assert_flagged(rel, content, 4)
+
+    def test_compose_interpolations_pass(self):
+        """The forms docker-compose.yml actually uses are references."""
+        rel = "docker-compose.yml"
+        content = (
+            "services:\n  ztax-core:\n    environment:\n"
+            "      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env; copy .env.example}\n"
+            "      ZTAX_LOCAL_SECRET_POSTGRES: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable\n"
+            "      ZTAX_SMTP_PASSWORD_REF: ${ZTAX_SMTP_PASSWORD:+local://smtp-password}\n"
+            "      ZTAX_LOCAL_SECRET_SMTP_PASSWORD: ${ZTAX_SMTP_PASSWORD:-}\n"
+        )
+        exit_code, printed = self._run([rel], {rel: content})
+        self.assertEqual(exit_code, 0, printed)
+
+
+class TestRealTree(unittest.TestCase):
+    """The committed tree passes with no exemption: no false positive."""
+
+    def test_repository_passes(self):
+        script = HERE.parent / "check_secrets_manifest.py"
+        # The child prints "§"; without this a Windows console encoding makes
+        # its output undecodable here.
+        env = dict(os.environ, PYTHONIOENCODING="utf-8")
+        proc = subprocess.run(
+            [sys.executable, str(script)], capture_output=True, text=True,
+            encoding="utf-8", env=env,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn(check_secrets_manifest.OK_MESSAGE, proc.stdout)
 
 
 if __name__ == "__main__":

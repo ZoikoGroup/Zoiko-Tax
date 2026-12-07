@@ -193,6 +193,10 @@ type ApplyDecl struct {
 type BaseDecl struct {
 	Kind       string   `json:"kind"`
 	Components []string `json:"components,omitempty"`
+	// PriorBasis is ROUNDED (the default) or UNROUNDED: whether a compounding
+	// base takes its prior components as rounded or at full precision
+	// (ZTAX-EXC-2026-0011).
+	PriorBasis string `json:"priorBasis,omitempty"`
 }
 
 // VersionDecl is one effective-dated rate.
@@ -839,7 +843,10 @@ func (e *Engine) checkBases() error {
 // planComponent renders the component at one version into the DET-001
 // component the evaluator runs, under a plan-local identifier.
 func (c *component) planComponent(v version, planID string, inclusive bool) determination.Component {
-	base := determination.Base{Kind: determination.BaseKind(c.decl.Base.Kind)}
+	base := determination.Base{
+		Kind:       determination.BaseKind(c.decl.Base.Kind),
+		PriorBasis: determination.PriorBasis(c.decl.Base.PriorBasis),
+	}
 	for _, ref := range c.decl.Base.Components {
 		base.Components = append(base.Components, determination.ComponentID(ref))
 	}

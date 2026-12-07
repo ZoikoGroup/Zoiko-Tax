@@ -89,6 +89,29 @@ type Record struct {
 	CreatedAt   time.Time
 	CompletedAt *time.Time
 	ExpiresAt   time.Time
+
+	// Seller is the seller scope the key was claimed for: the legal entity the
+	// request acts for and, where the request names one, its seller party
+	// (ZTAX-INT-REQ-0001; ZTAX-EXC-2026-0017). The table's key stays
+	// (tenant, endpoint, key), so a key reused for another seller is refused as
+	// a reuse rather than executed as a second request: binding the scope fails
+	// closed, where widening the primary key would let a retry whose seller
+	// resolved differently run twice.
+	Seller string
+	// SellerUnbound marks a record written before seller binding existed. Its
+	// digest still covers the payload; there is no stored seller to compare.
+	SellerUnbound bool
+
+	// ClaimToken fences the claim. Completing or releasing a PENDING record
+	// names the token it was claimed with, so a holder whose lease was taken
+	// over can neither settle nor delete the claim that replaced it.
+	ClaimToken string
+	// LeaseExpiresAt is when a PENDING claim may be taken over. The effect and
+	// the record's completion commit in one transaction, so a holder that
+	// crashed left no effect behind; once its lease lapses a retry reclaims the
+	// key, instead of being told REQUEST_IN_PROGRESS until the record expires
+	// (ten years for a commit).
+	LeaseExpiresAt time.Time
 }
 
 // Settled reports whether the record carries a replayable outcome.
@@ -137,6 +160,57 @@ func Decide(existing *Record, incoming canonical.Digest) (Disposition, error) {
 			"A request with this idempotency key is still being processed. The request was not applied. Retry after the interval given in Retry-After.")
 	}
 	return Replay, nil
+}
+
+// Reclaim means a PENDING record for the same request and seller has
+// outlived its lease: its holder crashed or stalled. The caller takes the claim
+// over under a new token and executes. Only DecideFor, which knows the time,
+// returns it.
+const Reclaim Disposition = InProgress + 1
+
+// DecideFor classifies an existing record against an incoming claim at now.
+//
+// The order is how wrong the retry is: the same key for another seller is a
+// client defect, then another body; only an identical request is told it is in
+// progress, may reclaim a stale claim, or is replayed.
+func DecideFor(existing *Record, incoming Record, now time.Time) (Disposition, error) {
+	if existing == nil {
+		return Proceed, nil
+	}
+	if !existing.SellerUnbound && existing.Seller != incoming.Seller {
+		return Conflict, errs.New(errs.CategoryConflict, errs.ReasonIdempotencyKeyReuse,
+			"This idempotency key was already used for a request on behalf of a different seller. The request was not applied. Use a new key for each seller.")
+	}
+	d, err := Decide(existing, incoming.RequestDigest)
+	if d == InProgress && existing.LeaseExpired(now) {
+		return Reclaim, nil
+	}
+	return d, err
+}
+
+// DefaultClaimLease is how long a PENDING claim is held before a retry may
+// take it over. It is far longer than a request may run (the HTTP write
+// timeout defaults to 30s), so a live holder is not pre-empted in practice, and
+// the claim token makes pre-emption safe if one is.
+const DefaultClaimLease = 5 * time.Minute
+
+// Claimed returns the pending record bound to a seller, fenced by token and
+// leased until now+lease.
+func (r Record) Claimed(seller, token string, now time.Time, lease time.Duration) Record {
+	if lease <= 0 {
+		lease = DefaultClaimLease
+	}
+	c := r
+	c.Seller, c.SellerUnbound = seller, false
+	c.ClaimToken = token
+	c.LeaseExpiresAt = now.UTC().Add(lease)
+	return c
+}
+
+// LeaseExpired reports whether a PENDING claim may be taken over. A claim with
+// no lease predates leasing and is treated as lapsed.
+func (r Record) LeaseExpired(now time.Time) bool {
+	return r.State == StatePending && !r.LeaseExpiresAt.After(now)
 }
 
 // TransientFailureIsNotTerminal reports whether a failed attempt should delete

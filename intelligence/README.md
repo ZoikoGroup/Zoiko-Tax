@@ -43,17 +43,26 @@ src/ztax_gateway/
   observability.py         AuditBuffer, TelemetrySignal, OpenTelemetry — Chapter 17 §22
   resilience.py            ProviderRegistry, FallbackRouter, DegradedMode — Chapter 17 §6, §24
   evaluation.py            Evaluator, EvaluationRuleset — Chapter 17 §19
-  evaluation_adversarial.py adversarial harness, ADV-001..005, ReleaseGate — Chapter 17 §28
+  evaluation_adversarial.py adversarial harness, ADV-001..021, ReleaseGate — Chapter 17 §28
   evaluation_quality.py    GoldSetStore, MetricEngine, ModelComparator — Chapter 17 §19
   evaluation_runner.py     EvaluationRunner — Chapter 17 §19
   evaluation_evidence.py   EvaluationEvidenceRecord — Chapter 17 §19, §21
   ai_security_controls.py  OutputSchemaValidator, TenantScopedIndex — Chapter 17 §28
   production_registries.py AIReleaseManifest, ManifestRegistry — Chapter 17 §14
-  production_gates.py      release gates G-AIARCH-01..21 — Chapter 17 §29
+  production_gates.py      release gates G-AIARCH-01..21 — Chapter 17 §31
   release_lifecycle.py     9-state lifecycle machine — Chapter 17 §29
   privacy_source_rights.py source-rights and privacy controls — Chapter 17 §15
   explanation.py           CustomerExplanationService — Chapter 17 §12
   drift.py                 BehaviorFingerprint, DriftDetector — Chapter 17 §19, §21
+  hosted_runtime.py        HostedRuntime: hosted OpenAI-compatible model, synthetic data only (see "The hosted runtime")
+  gateway_factory.py       build_gateway(): prompt profiles, evidence file, token pricing, runtime deadline
+  reply_checks.py          input screen and reply checks on the gRPC path (GUARD_* reasons)
+  explanation_guard.py     checks an explanation against cited rows (demo path; not on the gRPC path)
+  ontology_guard.py        approved-list check with effective dates (used on POST /demo/classify; Go has its own check, off unless ZTAX_ONTOLOGY_APPROVED_LIST names a file)
+  evidence_file_sink.py    append-only evidence file, fails closed when its write fails
+  invocation_check_event.py AnswerCheckedEvent, a linked event that never edits the original record
+  gateway_metrics.py       in-memory counters and latency histogram (Prometheus text)
+  health_server.py         optional /healthz, /readyz and /metrics (see "Health and metrics")
 ```
 
 ### The enforcement point
@@ -98,6 +107,35 @@ ZTAX_ENVIRONMENT=development     # required guard; any other value exits non-zer
 ```
 
 With neither variable set (the default), the Gateway behaves exactly as before: `UnconfiguredRuntime`. Setting `ZTAX_GATEWAY_RUNTIME=fake` in any environment other than `development` is refused at startup with a clear error and a non-zero exit code, so the fake cannot accidentally reach a real cell. Any unrecognised value of `ZTAX_GATEWAY_RUNTIME` is also refused at startup.
+
+### The hosted runtime (synthetic data only)
+
+`hosted_runtime.py` provides `HostedRuntime`, a hosted OpenAI-compatible model reached by API key (a Groq endpoint by default). It is **not an approved model or provider**, production is NO-GO, and it must only ever see synthetic data. `ZTAX_GATEWAY_RUNTIME=hosted` starts it, and start-up refuses (exit code 2) unless every guard holds:
+
+| Setting | Rule |
+|---|---|
+| `ZTAX_HOSTED_RUNTIME_SYNTHETIC_ONLY` | must be `true` (an explicit acknowledgement) |
+| `ZTAX_ENVIRONMENT` | must be set and must not be `production` |
+| `ZTAX_GATEWAY_PROMPT_PROFILES` | must be set |
+| `ZTAX_HOSTED_API_KEY_FILE` or `ZTAX_HOSTED_API_KEY` | the key; a missing or empty key stops start-up, and the key never appears in logs, evidence, errors or `repr` |
+| `ZTAX_HOSTED_MODEL` | an exact model name; floating names (`latest`, `default`, `stable`, `preview`) are refused, and it must match the route profile |
+| `ZTAX_GATEWAY_RUNTIME_TIMEOUT_SECONDS` | optional; default `4.0`; must be strictly between 3 and 5 (the runtime's own limit is 3 s and the Go call is 5 s) |
+
+The request is the model, two messages, temperature 0 and a token cap (256, or 384 for report explanations). It sends no tools and no streaming. Redirects and oversized replies are refused.
+
+What is proven: these guards, the start-up path and the request shape, by tests that make no network call (`tests/test_hosted_runtime.py`, `tests/test_server_main_wiring.py`). What is **not** proven: a real call from the real server to a provider and back through Go and the screen.
+
+### How the Gateway starts
+
+`server.main()` builds its Gateway one of three ways (pinned by `tests/test_server_main_wiring.py`):
+
+| Path | Built through | Evidence file, prompt profiles, runtime deadline |
+|---|---|---|
+| `hosted` | `build_gateway` | on: prompt profiles required; evidence file only if `ZTAX_EVIDENCE_FILE_PATH` is set; deadline default 4 s |
+| fake or unconfigured, `ZTAX_GATEWAY_PROMPT_PROFILES` set | `build_gateway` | same as above (deadline off unless set) |
+| fake or unconfigured, no prompt profiles (the default) | direct `Gateway(...)` | off. One warning says so. A plain `docker compose up` needs no new settings. |
+
+The evidence file is **optional**: with `ZTAX_EVIDENCE_FILE_PATH` unset the Gateway logs evidence records only and starts normally. With it set on a `build_gateway` path, an unusable path stops start-up, and a failed write refuses the call (`AI_GATEWAY_UNAVAILABLE`). The direct path never reads the evidence settings.
 
 **One registry, two readers.** The use-case registry and routing are a reviewed AI-train file (`config/registry.dev.json` for the local stack). The Gateway loads it with `server.load_config`; the Go pre-check loads the same file with `gateway.LoadPolicy`, so the two decisions are made against one registry.
 
@@ -172,7 +210,10 @@ the `ToolProfile` and `ToolProvenance` immutability are verified, and the
 
 ## What is not here
 
-- **Any live model provider integration.** `FakeRuntime` covers local development and CI. A real provider adapter requires Security/Lane C approval and vault credentials (ADR-0017 §2.5).
+- **Any approved model provider.** `FakeRuntime` covers local development and CI, and `HostedRuntime` can reach a hosted model on synthetic data only (see "The hosted runtime"). Neither is an approved model. An approved provider requires Security/Lane C approval, written provider terms and vault credentials (ADR-0017 §2.5).
+- **A proven end-to-end call.** No real call has been shown to travel screen, Go backend, Python gateway, hosted model, checked reply, evidence record and back to the screen.
+- **Calibrated confidence.** Confidence is a fixed placeholder, not a measured score. The 54-case gold set is empty, so no pass rate exists.
+- **Sealed evidence.** Evidence is private append-only storage: not sealed, not tamper-evident, with no retention period and no tenant reference yet (open decisions Q9 and Q3).
 - **Temporal filtering in `rag.py`.** `KnowledgeBase` implements `TemporalMode.CURRENT` and `TemporalMode.AS_KNOWN_THEN` bitemporal filtering; `historical_context=True` returns `TemporalStatus.SUPERSEDED` chunks. 41 tests in `tests/test_rag_temporal_filter.py` cover these modes. What is not yet here: the embeddings-based upgrade (reserved for W2 lane L per the design notes in `rag.py`).
 - **Production mTLS.** `ZTAX_GATEWAY_INSECURE_LOCAL=true` is accepted only in `development`. Any deployed cell requires mutual TLS (ADR-0006 §2.1).
 
@@ -212,8 +253,25 @@ Off by default: set `ZTAX_GATEWAY_HEALTH_ADDRESS` (`host:port`) to start a GET-o
 | `GET /readyz` | Returns `200 {"status":"ready"}` when configured, registry-loaded, and evidence folder is writable; otherwise `503 {"status":"not_ready","reason":"..."}` (`runtime_not_configured`, `evidence_not_writable`, or `shutting_down`). |
 | `GET /metrics` | Returns Prometheus text exposition format (`ztax_gateway_*` counters, latency histogram, gauges, and info metric) with `Cache-Control: no-store`. |
 
+What the numbers count (pinned by `tests/test_gateway_metrics.py` and `tests/test_health_server.py`): every call is counted in `ztax_gateway_calls_total`, including a call whose evidence write fails. Refusals that never reached the runtime are counted in the call and refusal counters but not in the latency histogram, which holds only calls that reached the runtime. A busy health port stops start-up with exit code `2` and a fixed message. `/metrics` has no login: keep it on loopback or behind network policy.
+
+## Two records for each call, matched by invocation id
+
+Each call that crosses the boundary leaves a record on both sides. The Python side is tested in this folder. The Go side below was **read from the Go source and not run** here.
+
+| | Python Gateway | Go backend |
+|---|---|---|
+| Record | `InvocationEvidenceRecord`, plus linked `AnswerCheckedEvent`s | One row in `ztax.ai_transfer` (migration `000040_ai_transfer`) |
+| Holds | Hashes of input and output, prompt hash, usage, guard results, outcome | Use case, region, data classes, risk tier, authority, profiles, outcome, reason, time. No input, prompt, model output or subject reference. |
+| Written | Before the reply is returned. With the evidence file on, a failed write refuses the call. | Before the caller is answered. A completed call whose row cannot be written is not returned. |
+| Key | `ai_invocation_id` | `invocation_id`, filled from the `ztax-invocation-id` trailer |
+
+The two records match by joining on the invocation id. The Go row has the id only for a call that completed. The error path carries none, so a refused or failed call leaves a Go row with a NULL `invocation_id` that cannot be matched this way. With no Gateway configured, or no database store, the Go side writes a log line only. Both records are private append-only storage: not sealed, no retention period yet, and the Python record has no tenant reference yet.
+
+Source (Go): `backend/internal/adapter/gateway/transfer.go`, `store_recorder.go`, `backend/migrations/000040_ai_transfer.up.sql`, and the recorder choice in `backend/cmd/ztax-core/main.go`.
+
 ## The rule that holds regardless
 
-Nothing in `backend/` imports across into this directory, and nothing here imports anything fiscal. The first is guaranteed by Go and Python being different languages; the second is a CI gate in `.github/workflows/intelligence.yml`, because the violation would arrive as a new import rather than as a new signature.
+Nothing in `backend/` imports across into this directory, and nothing here imports anything fiscal. The first is guaranteed by Go and Python being different languages; the second is meant to be a CI gate, because the violation would arrive as a new import rather than as a new signature. **That gate is not in place today:** `.github/workflows/` holds only `CI.yml` and `deploy.yml`, and neither runs this directory's Python tests or an import check. Until a workflow does, run `python -m pytest`, `ruff` and `mypy` locally (see "Running it").
 
 ADR-0007 §6 keeps extraction cheap precisely because no import reaches across a class boundary. That is what makes the W1 exit review a real choice rather than a formality.

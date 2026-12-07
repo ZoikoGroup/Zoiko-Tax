@@ -2,24 +2,41 @@
 # See ADR-0017 §2.4 for the environment-variable rule.
 # Enforces ZTAX-SEC-REQ-0136: no literal secret value in any manifest,
 # config file, or CI workflow outside an explicit, reviewed allowlist.
+import math
 import os
 import re
 import sys
 import subprocess
 
-# .github/workflows/intelligence.yml and .github/workflows/release.yml were
-# evaluated against this scanner and found to contain zero secret-shaped
-# values as of this writing — they are excluded from this list because they
-# have nothing to sanction, not because they were skipped. See
-# docs/evidence/secret_scan_report.md for the evaluation.
-SANCTIONED_FILES = [
-    "docker-compose.yml",
-    # The local stack's placeholders, which docker-compose.yml now reads via
-    # .env instead of carrying inline. Same values, same sanction.
-    ".env.example",
-    "backend/.env.local.example",
-    ".github/workflows/ci.yml",
-]
+# ZTAX-SEC-REQ-0136: "an allowlist MUST NOT admit a real credential or exempt a
+# whole file". Every in-scope file is scanned -- docker-compose.yml,
+# .env.example, backend/.env.local.example and the CI workflow included; there
+# is no per-file or per-path exemption anywhere in this script
+# (ZTAX-EXC-2026-0016). A literal value passes only if it is a reference
+# (vault://, local://, ${VAR}, ${{ expr }}) or an entry of the two reviewed
+# allowlists below, each of which names an exact value.
+#
+# Values any variable may carry: words that say what they are and could not be
+# mistaken for, or issued as, a credential.
+GENERIC_PLACEHOLDERS = frozenset({
+    "local-dev-only",
+    "ci-only",
+    "<PLACEHOLDER>",
+})
+
+# Values one named variable may carry, and only that variable: (name, exact
+# value). Each is a development-only placeholder for a stack that never holds
+# real data. Adding an entry is a reviewed change (ZTAX-SEC-REQ-0136), and the
+# same value must be added to .gitleaks.toml, which allowlists it keyed to the
+# same name.
+PLACEHOLDER_ALLOWLIST = frozenset({
+    # .env.example: the local stack's bootstrap administrator. The Postman
+    # collection and backend/README.md quote the same value.
+    ("ZTAX_BOOTSTRAP_ADMIN_PASSWORD", "local-dev-only-password"),
+    # .env.example: the local stack's webhook sealing key. 32 bytes, so it has
+    # to be base64; it decodes to the ASCII "local-dev-only-webhook-key-32byt".
+    ("ZTAX_WEBHOOK_KEY", "bG9jYWwtZGV2LW9ubHktd2ViaG9vay1rZXktMzJieXQ="),
+})
 
 # ADR-0017 §2.4 / ZTAX-SEC-REQ-0136 scopes this check to "a configuration
 # file, deployment manifest, or CI workflow" — not every non-code file in
@@ -47,19 +64,89 @@ def is_in_scope(rel_path: str) -> bool:
         return True
     return False
 
-# Patterns that make a value definitively safe — the ENTIRE stripped value
-# must match one of these; a safe substring is not enough.
-_SAFE_EXACT = re.compile(
+# References, not values: the ENTIRE stripped value must match one of these; a
+# safe substring is not enough.
+_REFERENCE = re.compile(
     r"^("
-    r"local-dev-only"
-    r"|ci-only"
-    r"|<PLACEHOLDER>"
-    r"|\$\{[A-Za-z0-9_]+\}"           # ${VAR} — shell substitution, entire value
+    r"\$\{[A-Za-z0-9_]+\}"            # ${VAR} — shell substitution, entire value
     r"|\$\{\{[A-Za-z0-9_. ]+\}\}"    # ${{ secrets.TOKEN }} — GHA expression, entire value
     r"|vault://\S+"                    # vault reference — entire value
     r"|local://\S+"                    # local reference — entire value
     r")$"
 )
+
+# Compose interpolation with a modifier: ${VAR:?message}, ${VAR:-default},
+# ${VAR:+alternative} (and the colon-less forms). The variable is a reference;
+# what follows the modifier is literal text and is checked like any other
+# value -- a default of ${DB_PASSWORD:-hunter2} carries hunter2.
+_COMPOSE_INTERPOLATION = re.compile(r"^\$\{[A-Za-z_][A-Za-z0-9_]*:?([-?+])(.*)\}$")
+
+# A connection string, e.g. postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@
+# postgres:5432/db?... : safe when its password is itself a safe value (a
+# reference or an allowlisted placeholder) and nothing secret-named is carried
+# literally in its query.
+_URI_WITH_CREDENTIALS = re.compile(
+    r"^[a-z][a-z0-9+.\-]*://[^:@/\s]+:([^@/\s]+)@[^\s@]+$"
+)
+_SECRET_QUERY_PARAM = re.compile(r"(?i)[?&][a-z_]*(password|secret|token|key)[a-z_]*=")
+
+# Value shapes that are credentials whatever the variable is called.
+#   AWS access key ids (AKIA long-term, ASIA session, and the rarer prefixes).
+_AWS_ACCESS_KEY_ID = re.compile(r"(?<![A-Z0-9])(?:AKIA|ASIA|ABIA|ACCA|A3T[A-Z0-9])[A-Z2-7]{16}(?![A-Z0-9])")
+#   An opaque base64/base64url token: one unbroken run of 32+ such characters
+#   with high per-character entropy. Hex digests, version strings and paths
+#   fall below the entropy floor or contain other characters.
+_OPAQUE_TOKEN = re.compile(r"^[A-Za-z0-9+/_\-]{32,}={0,2}$")
+_OPAQUE_TOKEN_MIN_ENTROPY = 4.0
+
+
+def _shannon_entropy(val: str) -> float:
+    counts: dict[str, int] = {}
+    for ch in val:
+        counts[ch] = counts.get(ch, 0) + 1
+    n = len(val)
+    return -sum(c / n * math.log2(c / n) for c in counts.values())
+
+
+def looks_like_opaque_token(val: str) -> bool:
+    """True for a value shaped like a random base64 key or token."""
+    if not _OPAQUE_TOKEN.match(val):
+        return False
+    if not (re.search(r"[A-Za-z]", val) and re.search(r"[0-9]", val)):
+        return False
+    return _shannon_entropy(val.rstrip("=")) >= _OPAQUE_TOKEN_MIN_ENTROPY
+
+
+def is_allowlisted(val: str, key: str | None = None) -> bool:
+    """True only for an exact entry of the reviewed placeholder allowlists."""
+    if val in GENERIC_PLACEHOLDERS:
+        return True
+    return key is not None and (key, val) in PLACEHOLDER_ALLOWLIST
+
+
+def is_safe_value(val: str, key: str | None = None) -> bool:
+    """Return True only if val is a reference or an exact allowlisted placeholder."""
+    if not val:
+        return True
+    if is_allowlisted(val, key):
+        return True
+    if _REFERENCE.match(val):
+        return True
+    m = _COMPOSE_INTERPOLATION.match(val)
+    if m:
+        modifier, rest = m.groups()
+        if modifier == "?":
+            # An error message shown when the variable is unset, never a value;
+            # it may still not carry a credential.
+            return not _AWS_ACCESS_KEY_ID.search(rest) and not any(
+                looks_like_opaque_token(w) for w in rest.split()
+            )
+        return is_safe_value(rest, key)
+    m = _URI_WITH_CREDENTIALS.match(val)
+    if m:
+        return is_safe_value(m.group(1)) and not _SECRET_QUERY_PARAM.search(val)
+    return False
+
 
 # A "dotted module reference": exactly 2 segments, each purely alphabetic (no digits,
 # no secret-word segments). Covers obj.field style code references like config.db.
@@ -67,12 +154,6 @@ _SAFE_EXACT = re.compile(
 # is evaluated normally (e.g. my.real.secret.value must be flagged).
 _DOTTED_CODE_REF = re.compile(r"^[A-Za-z_][A-Za-z_]*\.[A-Za-z_][A-Za-z_]*$")
 _SECRET_WORDS_IN_SEGMENT = re.compile(r"(?i)(password|secret|token|key|credential|api)")
-
-def is_safe_value(val: str) -> bool:
-    """Return True only if val is an unambiguously safe placeholder or reference."""
-    if not val:
-        return True
-    return bool(_SAFE_EXACT.match(val))
 
 
 def _is_dotted_code_ref(val: str) -> bool:
@@ -138,17 +219,28 @@ def check_file(path: str) -> list[tuple[int, str]]:
     # Assignment patterns:
     #   ENV-var style:  KEY=value  or  KEY: value  (key must be UPPERCASE_WITH_UNDERSCORES)
     #   YAML/config:    key: value  (key any case, no underscore required)
-    # We handle both with two patterns so we can distinguish "code file" heuristics.
-    env_key_re   = re.compile(r"^[ \t-]*([A-Z][A-Z0-9_]*)[ \t]*[:=][ \t]*(.+)$")
-    yaml_key_re  = re.compile(r"^[ \t-]*\"?([A-Za-z][A-Za-z0-9_]*)\"?[ \t]*:[ \t]*(.+)$")
+    #   dotenv:         key=value   (key any case -- `password=...` is as much a
+    #                                credential in a .env file as PASSWORD=...)
+    # We handle these with separate patterns so we can distinguish "code file" heuristics.
+    env_key_re    = re.compile(r"^[ \t-]*([A-Z][A-Z0-9_]*)[ \t]*[:=][ \t]*(.+)$")
+    yaml_key_re   = re.compile(r"^[ \t-]*\"?([A-Za-z][A-Za-z0-9_]*)\"?[ \t]*:[ \t]*(.+)$")
+    dotenv_key_re = re.compile(r"^(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_.]*)[ \t]*=[ \t]*(.+)$")
 
     is_yaml_json = path.endswith((".yml", ".yaml", ".json", ".toml", ".env",
                                   ".env.example", ".env.local.example"))
+    is_dotenv = bool(_DOTENV_RE.match(os.path.basename(path)))
 
     with open(path, "r", encoding="utf-8", errors="ignore") as f:
         for i, line in enumerate(f):
             line_str = line.strip()
             if not line_str or line_str.startswith("#") or line_str.startswith("//"):
+                continue
+
+            # --- Credential shapes, wherever on the line they sit ---
+            if _AWS_ACCESS_KEY_ID.search(line_str):
+                named = env_key_re.match(line_str) or yaml_key_re.match(line_str)
+                where = f" assigned to '{named.group(1)}'" if named else ""
+                violations.append((i + 1, f"AWS access key id{where}"))
                 continue
 
             # --- URI / connection-string check ---
@@ -164,6 +256,8 @@ def check_file(path: str) -> list[tuple[int, str]]:
 
             # --- Key=value / key: value check ---
             match = env_key_re.match(line_str)
+            if match is None and is_dotenv:
+                match = dotenv_key_re.match(line_str)
             if match is None and is_yaml_json:
                 match = yaml_key_re.match(line_str)
 
@@ -181,6 +275,12 @@ def check_file(path: str) -> list[tuple[int, str]]:
             if stripped and stripped[-1] in (",", ";"):
                 stripped = stripped[:-1]
             val = stripped.strip(" '\"")
+
+            # A random-looking token is a credential whatever its variable is
+            # called; only an exact (name, value) allowlist entry admits one.
+            if looks_like_opaque_token(val) and not is_allowlisted(val, key):
+                violations.append((i + 1, f"Opaque token assigned to '{key}'"))
+                continue
 
             # Skip known-benign type literal words.
             if val in ("string", "number", "boolean", "str", "int", "float", "bool",
@@ -220,10 +320,16 @@ def check_file(path: str) -> list[tuple[int, str]]:
                 continue
 
             # Final safe-value check (exact, anchored — not substring).
-            if val and not is_safe_value(val):
+            if val and not is_safe_value(val, key):
                 violations.append((i + 1, f"Literal secret assigned to '{key}'"))
 
     return violations
+
+
+OK_MESSAGE = (
+    "OK: no secret-shaped values in any configuration file, manifest or CI "
+    "workflow beyond the reviewed placeholder allowlist (ADR-0017 §2.4)."
+)
 
 
 def main() -> None:
@@ -253,9 +359,6 @@ def main() -> None:
         if not is_in_scope(rel_path):
             continue
 
-        if rel_path in SANCTIONED_FILES:
-            continue
-
         abs_path = os.path.join(repo_root, rel_path)
         if not os.path.isfile(abs_path):
             continue
@@ -270,7 +373,7 @@ def main() -> None:
     if has_violations:
         sys.exit(1)
     else:
-        print("OK: no secret-shaped values found outside the sanctioned files (ADR-0017 §2.4).")
+        print(OK_MESSAGE)
         sys.exit(0)
 
 
