@@ -17,3 +17,54 @@ export const AI_LABEL =
 export const AI_SUGGESTION_LABEL =
   'AI-generated suggestion. General information, not tax advice or an authoritative determination. ' +
   'It can be wrong: a person must review it before anything relies on it.'
+
+/**
+ * Two plain lines shown under an AI explanation of an obligation row, only when
+ * an explanation is shown. What the call sends is the row's fields that carry no
+ * amount (backend app/obligation_explanation.go), and nothing in it looks up a
+ * tax rule.
+ */
+export const AI_EXPLAIN_SOURCE_LINE =
+  'Based only on the fields of this row. No tax rule or regulation was consulted, and the assessed amount was not used.'
+export const AI_EXPLAIN_ESCALATION_LINE =
+  'If this looks wrong or you are unsure, do not rely on it. Ask a colleague who handles this filing.'
+
+/** The same for a proposed classification, shown only on a proposed result. */
+export const AI_SUGGEST_SOURCE_LINE =
+  'Based only on the subject reference and description you entered. No tax rule or regulation was consulted.'
+export const AI_SUGGEST_ESCALATION_LINE = 'If you are unsure, record Escalate with a reason.'
+
+/**
+ * Shown beside AI provenance that a person typed in. The service keeps what it
+ * is given and does not check it against a call to the AI Gateway.
+ */
+export const AI_ENTERED_BY_HAND = 'Entered by hand. Not checked against an AI call.'
+
+/** The help under the reviewer's own code when modifying a proposal. */
+export const AI_MODIFY_CODE_HELP =
+  'A code in ontology format, e.g. ontology:telecom/voice/mobile. ' +
+  'If the service has an approved list, a code that is not on it is refused and nothing is saved.'
+
+/**
+ * The service's fixed detail for a decision whose code is not on the approved list
+ * (backend app/classification_decision.go, checkApproved, and the contract's
+ * codeNotApproved example). A format error on the same field has other text, so
+ * this is what tells the two apart. A Go test pins the server's side of it.
+ */
+export const APPROVED_LIST_REFUSAL_DETAIL = 'The code is not on the approved ontology list at this time.'
+
+/** Read out by the status region on the Intelligence page, and not shown. */
+export const AI_PROPOSAL_READY_LINE = 'A proposal is ready for your review.'
+export const AI_DECISION_SAVED_LINE = 'Decision saved.'
+
+/** What a proposal card says when the answer came back without its provenance. */
+export const AI_NO_USABLE_PROPOSAL = 'No usable proposal came back. Describe the item again, or classify it yourself.'
+
+/** The one name of the classification screen: the page title, both menu entries and the Home card. */
+export const AI_ASSISTANT_NAME = 'Classification Assistant'
+
+/** Said of a decision read back after a 409 when it cannot be shown to be the signed-in person's. */
+export const AI_DECIDED_BY_OTHER = 'Decided by another person'
+
+/** Shown in place of the Decided time when the service's value is missing or not a time. */
+export const AI_TIME_NOT_AVAILABLE = 'Time not available'

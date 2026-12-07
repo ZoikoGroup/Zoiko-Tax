@@ -13,7 +13,7 @@ const offer = (offers, act) => offers.find((o) => o.act === act)
 
 describe('change offers', () => {
   test('only an ANALYST acts, and assessment is never a status a person names', () => {
-    assert.match(offer(changeOffers(change(), ['OPERATOR']), 'TRIAGED').blocked, /ANALYST/)
+    assert.match(offer(changeOffers(change(), ['OPERATOR']), 'TRIAGED').blocked, /Analyst/)
     assert.equal(offer(changeOffers(change(), ['ANALYST']), 'TRIAGED').blocked, null)
     for (const s of ['NEW', 'TRIAGED', 'IN_IMPACT_ASSESSMENT', 'ON_HOLD']) {
       assert.equal(offer(changeOffers(change({ status: s }), ['ANALYST']), 'IN_IMPACT_ASSESSMENT'), undefined)

@@ -25,7 +25,7 @@ describe('registration offers', () => {
     const mine = offer(registrationOffers(reg(), ['ANALYST'], MAKER), 'ACTIVE')
     assert.match(mine.blocked, /different person/)
     assert.equal(offer(registrationOffers(reg(), ['ANALYST'], CHECKER), 'ACTIVE').blocked, null)
-    assert.match(offer(registrationOffers(reg(), ['OPERATOR'], CHECKER), 'ACTIVE').blocked, /ANALYST/)
+    assert.match(offer(registrationOffers(reg(), ['OPERATOR'], CHECKER), 'ACTIVE').blocked, /Analyst/)
   })
 
   test('VERIFIED is never offered as a move, and a closed registration offers nothing', () => {

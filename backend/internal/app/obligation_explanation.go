@@ -91,8 +91,27 @@ var explanationFields = []explanationField{
 	{"timezone", privacy.P0},
 	{"status", privacy.P0},
 	{"effectiveStatus", privacy.P0},
-	{"assessedAmount", privacy.P5}, // the assessed amount: fiscal data
+}
+
+// explanationWithheld are the row's fields that are known and deliberately NOT
+// sent. The registries permit explain-obligation-row P0 only, and sending the
+// assessed amount (P5, fiscal data) needs a governance decision that has not
+// been made. The currency goes with the amount: it describes nothing without
+// it. To send them, move them into explanationFields once that decision is
+// made; the declared classes then follow the table.
+var explanationWithheld = []explanationField{
+	{"assessedAmount", privacy.P5},
 	{"currency", privacy.P0},
+}
+
+// ExplanationWithheldFields returns each field of the row that is never sent
+// to the explainer, with its class.
+func ExplanationWithheldFields() map[string]privacy.Class {
+	out := make(map[string]privacy.Class, len(explanationWithheld))
+	for _, f := range explanationWithheld {
+		out[f.Name] = f.Class
+	}
+	return out
 }
 
 // ExplanationFieldClasses returns each field the explainer is sent with its
@@ -107,9 +126,9 @@ func ExplanationFieldClasses() map[string]privacy.Class {
 
 // ExplanationDataClasses are the classes the call declares: every class in the
 // table, in PRIV-001 order, whether or not this particular row has a value for
-// each field. An obligation not yet assessed has no amount, but the route can
-// carry one, so it always declares what it can carry. Declaring less would
-// send fiscal data under a class the use case may be approved for.
+// each field. Because the amount is withheld (see explanationWithheld), this is
+// P0 only. Declaring less than the table would send data under a class the use
+// case may be approved for.
 func ExplanationDataClasses() []privacy.Class {
 	var out []privacy.Class
 	for _, c := range privacy.Classes {
@@ -189,8 +208,8 @@ func (s *ObligationExplanationService) Explain(ctx context.Context, obligationID
 }
 
 // explanationInput is the canonical JSON the model is given: the one row, as
-// the fields in explanationFields. Dates are civil dates and the amount is its
-// canonical decimal string.
+// the fields in explanationFields. Dates are civil dates. The assessed amount
+// and its currency are not sent, whether or not the row has them.
 func explanationInput(v ObligationView) ([]byte, error) {
 	o := v.Obligation
 	values := map[string]string{
@@ -200,10 +219,6 @@ func explanationInput(v ObligationView) ([]byte, error) {
 		"periodEnd":   o.Period.End.Format(time.DateOnly),
 		"dueDate":     o.Period.Due.Format(time.DateOnly),
 		"timezone":    o.Timezone, "status": string(o.Status), "effectiveStatus": string(v.EffectiveStatus),
-	}
-	if o.Assessed != nil {
-		values["assessedAmount"] = o.Assessed.CanonicalString()
-		values["currency"] = string(o.Assessed.Currency())
 	}
 	fields := make([]canonical.Field, 0, len(explanationFields))
 	for _, f := range explanationFields {

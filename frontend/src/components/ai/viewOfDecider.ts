@@ -8,6 +8,8 @@
  * holds no usable name it says "you", because the saved decision belongs to the
  * person who is signed in, and a guess at a name would be worse.
  */
+import { AI_DECIDED_BY_OTHER } from './aiLabel'
+
 export interface DecidingPerson {
   readonly id?: unknown
   readonly displayName?: unknown
@@ -37,4 +39,15 @@ export function decidedByText(signedIn: DecidingPerson | null | undefined, revie
   }
   const name = usableName(signedIn?.displayName, signedIn?.id) ?? usableName(signedIn?.email, signedIn?.id)
   return `Decided by ${name ?? 'you'}`
+}
+
+/**
+ * Who decided, for a decision that was read back after a 409 and not saved on
+ * this screen. It names the signed-in person only when that person has an id and
+ * it is the record's reviewer; in every other case it says another person did.
+ */
+export function earlierDeciderText(signedIn: DecidingPerson | null | undefined, reviewerUserId?: unknown): string {
+  const mine = typeof signedIn?.id === 'string' && signedIn.id !== ''
+    && typeof reviewerUserId === 'string' && reviewerUserId === signedIn.id
+  return mine ? decidedByText(signedIn, reviewerUserId) ?? AI_DECIDED_BY_OTHER : AI_DECIDED_BY_OTHER
 }

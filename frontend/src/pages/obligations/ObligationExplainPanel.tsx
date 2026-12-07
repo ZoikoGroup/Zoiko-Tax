@@ -5,11 +5,14 @@
  * row's, cancels the request, and a cancelled request never updates the screen.
  * Every word on screen comes from viewOfExplanation: this file prints no
  * status, no reason code and no error text. The panel takes focus when it
- * opens and closes with Escape; the page gives focus back to the row's button.
+ * opens and closes with Escape pressed while focus is inside it; Escape typed
+ * anywhere else on the page leaves it open. The page gives focus back to the
+ * row's button.
  */
 import { useEffect, useRef, useState } from 'react'
 
-import { AI_LABEL } from '../../components/ai/aiLabel'
+import { AI_EXPLAIN_ESCALATION_LINE, AI_EXPLAIN_SOURCE_LINE, AI_LABEL } from '../../components/ai/aiLabel'
+import { EndingText } from '../../components/ai/EndingText'
 import { EvidenceIdValue } from '../../components/ai/EvidenceIdValue'
 import { ztax } from '../../platform/client'
 import { Id } from '../../ui/kit'
@@ -20,18 +23,10 @@ import {
 
 type Phase = { readonly kind: 'asking' } | { readonly kind: 'done'; readonly view: ExplanationView }
 
-/** The words of an ending: headline and what to do next. The time is shown apart, outside the live region. */
-const EndingText = ({ view }: { view: ExplanationView }) => (
-  <div className="ztax-stepper">
-    <p className="ztax-note" style={{ fontWeight: 600, marginBottom: 4 }}>{view.headline}</p>
-    <p className="ztax-note" style={{ marginTop: 0 }}>{view.sentence}</p>
-  </div>
-)
-
 /**
  * What the panel shows once it has something to show: the status region, the
  * answer (with its labels, in this order: the AI label, the note about where it
- * came from, then the text), and the buttons. A function of the view alone, so a
+ * came from, the text, then two plain lines about its source and what to do), and the buttons. A function of the view alone, so a
  * test can render any ending.
  */
 export const ExplanationBody = ({ view, slow, shownElapsed, onRetry, onClose }: {
@@ -46,29 +41,31 @@ export const ExplanationBody = ({ view, slow, shownElapsed, onRetry, onClose }: 
     <div role="status" aria-live="polite">
       {view === null ? (
         <>
-          <p className="ztax-empty-note">Asking the AI...</p>
+          <p className="ztax-empty-note">Asking the AI…</p>
           {slow === null ? null : <EndingText view={slow} />}
         </>
       ) : <EndingText view={view} />}
     </div>
     {/* The seconds count sits outside the live region, so it is not read out every second. */}
-    {shownElapsed === null ? null : <p className="ztax-note muted" style={{ marginTop: 0 }}>{shownElapsed}</p>}
+    {shownElapsed === null ? null : <p className="ztax-note muted ztax-intel-flush">{shownElapsed}</p>}
 
     {view === null || view.explanation === null ? null : (
       <>
-        <p className="ztax-note" role="note" style={{ fontWeight: 600 }}>{AI_LABEL}</p>
+        <p className="ztax-note ztax-intel-strong" role="note">{AI_LABEL}</p>
         {view.sourceNote === null ? null : view.sourceNote.tone === 'badge' ? (
           <p className="ztax-error-note" role="note" style={{ marginTop: 8, marginBottom: 0 }}><strong>{view.sourceNote.text}</strong></p>
         ) : (
           <p className="ztax-note muted" style={{ marginTop: 8, marginBottom: 0 }}>{view.sourceNote.text}</p>
         )}
         <p style={{ margin: '8px 0' }}>{view.explanation}</p>
+        <p className="ztax-note muted" style={{ marginTop: 0, marginBottom: 4 }}>{AI_EXPLAIN_SOURCE_LINE}</p>
+        <p className="ztax-note muted ztax-intel-flush">{AI_EXPLAIN_ESCALATION_LINE}</p>
         <dl className="ztax-kv">
           <dt>Cited row</dt>
           <dd>{view.citedIds.map((id) => <span key={id}><Id value={id} />{' '}</span>)}</dd>
           {view.evidenceId === null ? null : (
             <>
-              <dt>Evidence id</dt>
+              <dt>Call record id</dt>
               <dd className="mono"><EvidenceIdValue id={view.evidenceId} /></dd>
             </>
           )}
@@ -121,13 +118,17 @@ export const ObligationExplainPanel = ({ obligationId, onClose }: { obligationId
   // Focus moves into the panel when it opens.
   useEffect(() => { panelRef.current?.focus() }, [])
 
-  // Escape closes the panel from anywhere on the page while it is open.
+  // Escape closes the panel only when the key is pressed inside it: the handler
+  // is on the panel element, so a key typed in any other field on the page never
+  // reaches it.
   useEffect(() => {
+    const panel = panelRef.current
+    if (panel === null) return undefined
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') closeRef.current()
     }
-    document.addEventListener('keydown', onKeyDown)
-    return () => { document.removeEventListener('keydown', onKeyDown) }
+    panel.addEventListener('keydown', onKeyDown)
+    return () => { panel.removeEventListener('keydown', onKeyDown) }
   }, [])
 
   const retry = () => {

@@ -1,15 +1,10 @@
 import { useState, type FormEvent } from 'react'
 
+import { AI_ASSISTANT_NAME } from '../components/ai/aiLabel'
+import { SAMPLE_ITEMS } from '../components/ai/sampleItems'
 import { IconArrowRight, IconSparkles } from '../components/common/DashboardIcons'
 import type { PageProps } from '../pages/types'
 import './home.css'
-
-const SUGGESTIONS = [
-  'Unlimited 5G mobile plan with 20 GB hotspot',
-  'Fixed broadband plan, 500 Mbps symmetric fiber',
-  'SMS add-on, 1000 messages for 30 days',
-  'Monthly bundle: unlimited calls, 50 SMS, 10 GB data and a streaming video subscription',
-]
 
 /**
  * The governed assistant's one capability today: proposing a service
@@ -27,14 +22,14 @@ export const Assistant = ({ onNavigate }: { onNavigate: PageProps['onNavigate'] 
     <section className="ztax-card zh-assistant" aria-labelledby="zh-assistant-title">
       <div className="zh-card-head">
         <span className="zh-card-icon zh-card-icon--ai" aria-hidden="true"><IconSparkles /></span>
-        <h2 id="zh-assistant-title" className="zh-card-title">AI Assistant</h2>
+        <h2 id="zh-assistant-title" className="zh-card-title">{AI_ASSISTANT_NAME}</h2>
         <span className="zh-beta">Beta</span>
       </div>
-      <p className="zh-card-sub">Describe a catalog item and get a proposed service classification to review.</p>
+      <p className="zh-card-sub">Describe a catalog item and get a proposed service classification to review. You will enter the item&apos;s subject reference on the next screen.</p>
       <ul className="zh-prompts">
-        {SUGGESTIONS.map((s) => (
-          <li key={s}>
-            <button type="button" onClick={() => { ask(s) }}>{s}</button>
+        {SAMPLE_ITEMS.map((s) => (
+          <li key={s.subjectRef}>
+            <button type="button" onClick={() => { ask(s.description) }}>{s.description}</button>
           </li>
         ))}
       </ul>

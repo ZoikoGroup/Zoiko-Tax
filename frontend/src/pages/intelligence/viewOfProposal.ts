@@ -53,6 +53,31 @@ export function subjectRefToSend(value: string): string | null {
   return subjectRefTooLong(value) ? null : value.trim()
 }
 
+export const SUBJECT_REF_MISSING_SENTENCE = 'Enter a subject reference.'
+export const DESCRIPTION_MISSING_SENTENCE = 'Enter a description.'
+
+export type EmptyField = 'subjectRef' | 'description'
+
+/** What the form may do with what was typed: send it, or say which fields are empty, or stop (over the limit). */
+export type Prepared =
+  | { readonly kind: 'send'; readonly request: { readonly subjectRef: string; readonly description: string } }
+  | { readonly kind: 'empty'; readonly fields: readonly EmptyField[] }
+  | { readonly kind: 'too-long' }
+
+/**
+ * The one gate before a proposal is asked for. A value of only spaces is empty
+ * (the service trims, and refuses it): the fields are named in form order and
+ * nothing is sent. Over the subject reference limit nothing is sent either.
+ */
+export function prepareProposal(subjectRef: string, description: string): Prepared {
+  const fields: EmptyField[] = []
+  if (subjectRef.trim() === '') fields.push('subjectRef')
+  if (description.trim() === '') fields.push('description')
+  if (fields.length > 0) return { kind: 'empty', fields }
+  const ref = subjectRefToSend(subjectRef)
+  return ref === null ? { kind: 'too-long' } : { kind: 'send', request: { subjectRef: ref, description: description.trim() } }
+}
+
 export type ViewState = 'proposed' | 'review' | 'unavailable' | 'slow'
 
 export interface ProposalView {
@@ -79,6 +104,14 @@ export type Ending =
   | { readonly kind: 'failure'; readonly error: unknown }
 
 const UNAFFECTED = 'Deterministic processing is unaffected.'
+
+// A 403 whose reason is not an AI rule is the person's own role (the explanation
+// screen reads it the same way): the AI was never asked.
+export const ROLE_REFUSED_HEADLINE = 'You are not allowed to ask'
+export const ROLE_REFUSED_SENTENCE = 'Your role cannot ask for a suggestion. This needs the Operator or Analyst role.'
+export const NOT_SET_UP_SENTENCE = 'AI assistance is not set up in this environment. Ask your administrator.'
+export const TOO_MANY_SENTENCE = 'Too many requests. Wait a moment, then try again.'
+export const NOT_FOUND_SENTENCE = 'That request was not found. Refresh the page. If it keeps happening, tell your administrator.'
 
 function wholeSeconds(ms: number): number {
   return Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 1000) : 0
@@ -145,6 +178,13 @@ function statusOf(error: unknown): number | null {
   return null
 }
 
+function fieldOf(error: unknown): string | null {
+  if (typeof error === 'object' && error !== null && 'field' in error) {
+    return typeof error.field === 'string' ? error.field : null
+  }
+  return null
+}
+
 const unavailable = (elapsedMs: number): ProposalView => ({
   state: 'unavailable',
   headline: 'The AI could not be reached',
@@ -192,7 +232,13 @@ export function viewOfProposal(ending: Ending, elapsedMs: number): ProposalView 
     // timeout or no answer at all, means the AI could not be reached.
     const status = statusOf(ending.error)
     if (status === 403) {
-      if (reasonOf(ending.error) === KILL_SWITCH_REASON) return killSwitch(elapsedMs)
+      const reason = reasonOf(ending.error)
+      if (reason === KILL_SWITCH_REASON) return killSwitch(elapsedMs)
+      // A reason that is not an AI rule (FORBIDDEN) means no role. No reason at
+      // all keeps the older wording, as before.
+      if (reason !== null && !reason.startsWith('AI_')) {
+        return review(elapsedMs, ROLE_REFUSED_SENTENCE, ROLE_REFUSED_HEADLINE)
+      }
       return review(
         elapsedMs,
         'The AI was not allowed to answer this request. Classify the item by hand, or ask a reviewer. Nothing was changed.',
@@ -200,12 +246,36 @@ export function viewOfProposal(ending: Ending, elapsedMs: number): ProposalView 
     }
     // The service did not accept the request (for example a description over
     // the limit): that is for the person to fix, not an outage.
+    // The limit is named only for the field the service named: the same sentence for a
+    // subject reference problem would send the person to the wrong box.
     if (status === 400 || status === 422) {
-      return review(
-        elapsedMs,
-        `Check the fields and try again. The description can be at most ${String(DESCRIPTION_MAX)} characters. Nothing was changed.`,
-        'The request was not accepted',
-      )
+      const field = fieldOf(ending.error)
+      const detail = field === 'description'
+        ? ` The description can be at most ${String(DESCRIPTION_MAX)} characters.`
+        : field === 'subjectRef'
+          ? ` The subject reference can be at most ${String(SUBJECT_REF_MAX)} characters.`
+          : ''
+      return review(elapsedMs, `Check the fields and try again.${detail} Nothing was changed.`, 'The request was not accepted')
+    }
+    // Asking again cannot help a cell with no AI set up, or a request that is not found;
+    // waiting can help a rate limit. Each has its own words and none says "could not be reached".
+    if (status === 503) {
+      return {
+        state: 'unavailable', headline: 'AI assistance is not set up here', sentence: NOT_SET_UP_SENTENCE,
+        elapsed: tookText(elapsedMs), code: null,
+      }
+    }
+    if (status === 429) {
+      return {
+        state: 'unavailable', headline: 'Too many requests', sentence: TOO_MANY_SENTENCE,
+        elapsed: tookText(elapsedMs), code: null,
+      }
+    }
+    if (status === 404) {
+      return {
+        state: 'unavailable', headline: 'The request was not found', sentence: NOT_FOUND_SENTENCE,
+        elapsed: tookText(elapsedMs), code: null,
+      }
     }
     // The session ended: signing in again fixes it, trying again does not.
     if (status === 401) {

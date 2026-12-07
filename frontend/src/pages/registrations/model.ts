@@ -148,17 +148,17 @@ export function registrationOffers(r: Registration, roles: readonly string[], me
   const specialist = has(roles, 'ANALYST')
   const out: Offer[] = []
   const need = (ok: boolean, why: string) => (ok ? null : why)
-  const specialistOnly = 'Needs the ANALYST role.'
+  const specialistOnly = 'Needs the Analyst role.'
   const lastSuspender = [...r.history].reverse().find((e) => e.kind === 'SUSPENDED')?.recordedBy
   switch (r.status) {
     case 'DRAFT':
-      out.push({ act: 'SUBMITTED', label: 'Submit for review', blocked: need(recorder, 'Needs the OPERATOR or ANALYST role.') })
-      out.push({ act: 'WITHDRAWN', label: 'Withdraw', blocked: need(recorder, 'Needs the OPERATOR or ANALYST role.') })
+      out.push({ act: 'SUBMITTED', label: 'Submit for review', blocked: need(recorder, 'Needs the Operator or Analyst role.') })
+      out.push({ act: 'WITHDRAWN', label: 'Withdraw', blocked: need(recorder, 'Needs the Operator or Analyst role.') })
       break
     case 'SUBMITTED':
       out.push({ act: 'CHECK', label: 'Record authority check', blocked: need(specialist, specialistOnly) })
       out.push({ act: 'DRAFT', label: 'Return for evidence', blocked: need(specialist, specialistOnly) })
-      out.push({ act: 'WITHDRAWN', label: 'Withdraw', blocked: need(recorder, 'Needs the OPERATOR or ANALYST role.') })
+      out.push({ act: 'WITHDRAWN', label: 'Withdraw', blocked: need(recorder, 'Needs the Operator or Analyst role.') })
       break
     case 'VERIFIED':
       out.push({
@@ -188,7 +188,7 @@ export function registrationOffers(r: Registration, roles: readonly string[], me
       break
   }
   if (!['EXPIRED', 'REVOKED', 'WITHDRAWN'].includes(r.status)) {
-    out.push({ act: 'ATTACH', label: 'Add a supporting document', blocked: need(recorder, 'Needs the OPERATOR or ANALYST role.') })
+    out.push({ act: 'ATTACH', label: 'Add a supporting document', blocked: need(recorder, 'Needs the Operator or Analyst role.') })
   }
   return out
 }
@@ -197,12 +197,12 @@ export function registrationOffers(r: Registration, roles: readonly string[], me
 export function certificateOffers(c: Certificate, roles: readonly string[], me: string): Offer[] {
   const recorder = has(roles, 'OPERATOR', 'ANALYST')
   const specialist = has(roles, 'ANALYST')
-  const specialistOnly = 'Needs the ANALYST role.'
+  const specialistOnly = 'Needs the Analyst role.'
   const uploader = [...c.history].reverse().find((e) => e.document !== undefined)?.recordedBy
   const lastSuspender = [...c.history].reverse().find((e) => e.kind === 'SUSPENDED')?.recordedBy
   const out: Offer[] = []
   if (['SUBMITTED', 'SCREENING', 'REVIEW_REQUIRED'].includes(c.status)) {
-    out.push({ act: 'VERSION', label: 'Replace with a corrected document', blocked: recorder ? null : 'Needs the OPERATOR or ANALYST role.' })
+    out.push({ act: 'VERSION', label: 'Replace with a corrected document', blocked: recorder ? null : 'Needs the Operator or Analyst role.' })
   }
   switch (c.status) {
     case 'SUBMITTED':

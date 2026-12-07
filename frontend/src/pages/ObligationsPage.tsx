@@ -475,7 +475,7 @@ const ObligationDetail = ({ id, canMove, onSelect, onStale, onMoved, onClose }: 
                 }}
               />
             ) : (
-              <p className="ztax-note">Moving an obligation needs the OPERATOR role.</p>
+              <p className="ztax-note">Moving an obligation needs the Operator role.</p>
             )}
           </Card>
         </Columns>

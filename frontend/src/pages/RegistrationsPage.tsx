@@ -508,7 +508,7 @@ const RecordRegistration = ({ roles, onOpen }: { roles: readonly string[]; onOpe
   const [pending, setPending] = useState<EvidenceDocument | null>(null)
   const action = useAction<Registration>()
   if (!hasRole(roles, 'OPERATOR', 'ANALYST')) {
-    return <Card><Empty>Recording a registration needs the OPERATOR or ANALYST role.</Empty></Card>
+    return <Card><Empty>Recording a registration needs the Operator or Analyst role.</Empty></Card>
   }
   const send = (submit: boolean) => {
     void action.run(() => ztax.createRegistration(key, {
@@ -928,7 +928,7 @@ const ReceiveCertificate = ({ roles, onOpen }: { roles: readonly string[]; onOpe
   const [doc, setDoc] = useState<EvidenceDocument | null>(null)
   const action = useAction<Certificate>()
   if (!hasRole(roles, 'OPERATOR', 'ANALYST')) {
-    return <Card><Empty>Receiving a certificate needs the OPERATOR or ANALYST role.</Empty></Card>
+    return <Card><Empty>Receiving a certificate needs the Operator or Analyst role.</Empty></Card>
   }
   const submit = (e: FormEvent) => {
     e.preventDefault()
