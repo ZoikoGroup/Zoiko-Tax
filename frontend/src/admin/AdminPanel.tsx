@@ -99,7 +99,7 @@ export function AdminPanel({ session, onSignOut, onRefresh, route, onTabChange }
             <section className="panel" aria-labelledby="sessions-heading">
               <h2 id="sessions-heading">Sessions</h2>
               <p className="panel__note">
-                Listing and revoking the tenant&apos;s sessions needs the ADMIN role.
+                Listing and revoking the tenant&apos;s sessions needs the Admin role.
               </p>
             </section>
           )}
@@ -108,7 +108,7 @@ export function AdminPanel({ session, onSignOut, onRefresh, route, onTabChange }
       {tab === 'audit' && (isAdmin || isAuditor ? <AuditPanel /> : (
         <section className="panel" aria-labelledby="audit-heading">
           <h2 id="audit-heading">Audit</h2>
-          <p className="panel__note">The administrative audit needs the ADMIN or AUDITOR role.</p>
+          <p className="panel__note">The administrative audit needs the Admin or Auditor role.</p>
         </section>
       ))}
     </main>

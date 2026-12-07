@@ -21,7 +21,7 @@ describe('crosswalk offers', () => {
   test('the author is told a different person approves, rather than shown a dead button', () => {
     assert.match(offer(crosswalkOffers(version(), ['ANALYST'], MAKER), 'APPROVED').blocked, /different person/)
     assert.equal(offer(crosswalkOffers(version(), ['ANALYST'], CHECKER), 'APPROVED').blocked, null)
-    assert.match(offer(crosswalkOffers(version(), ['OPERATOR'], CHECKER), 'APPROVED').blocked, /ANALYST/)
+    assert.match(offer(crosswalkOffers(version(), ['OPERATOR'], CHECKER), 'APPROVED').blocked, /Analyst/)
   })
   test('a superseded version admits nothing', () => {
     assert.deepEqual(crosswalkOffers(version({ status: 'SUPERSEDED' }), ['ANALYST'], CHECKER), [])

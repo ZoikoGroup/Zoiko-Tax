@@ -139,7 +139,7 @@ export const ReconcilePage = ({ session, period, route, onTabChange }: PageProps
         </p>
         {operator ? null : (
           <p className="ztax-error-note" role="note">
-            Running a reconciliation and resolving its exceptions needs the OPERATOR role, which you do not hold. You can
+            Running a reconciliation and resolving its exceptions needs the Operator role, which you do not hold. You can
             still open a run by its id.
           </p>
         )}

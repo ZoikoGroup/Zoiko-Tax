@@ -167,7 +167,7 @@ const Bridges = ({ bridges, current, roles, onChanged }: {
       </Card>
       <Columns>
         {operator ? <CreateBridge onCreated={onChanged} /> : (
-          <Card><p className="ztax-note">Recording a bridge or a mapping needs the OPERATOR role.</p></Card>
+          <Card><p className="ztax-note">Recording a bridge or a mapping needs the Operator role.</p></Card>
         )}
         {current === undefined ? null : <Mapping key={current.id} bridge={current} canRecord={operator} onRecorded={onChanged} />}
       </Columns>
@@ -506,7 +506,7 @@ const Actions = ({ bridge, batch, roles, onChanged }: { bridge: Bridge; batch: E
   const operator = hasRole(roles, 'OPERATOR')
   const answerable = ['TRANSMITTED', 'ACKNOWLEDGED', 'OUTCOME_UNKNOWN'].includes(batch.status)
   if (!checker) {
-    return <p className="ztax-note">Dispatching a batch and recording the ERP’s answers needs the OPERATOR or ANALYST role.</p>
+    return <p className="ztax-note">Dispatching a batch and recording the ERP’s answers needs the Operator or Analyst role.</p>
   }
   return (
     <>
@@ -661,7 +661,7 @@ const Balances = ({ bridge, period, roles, onReconciled }: {
   return (
     <>
       {operator ? <RecordSnapshot bridge={bridge} period={period} onRecorded={reload} /> : (
-        <Card><p className="ztax-note">Recording the ERP’s balances and reconciling need the OPERATOR role.</p></Card>
+        <Card><p className="ztax-note">Recording the ERP’s balances and reconciling need the Operator role.</p></Card>
       )}
       <Card
         title="Balances the ERP reported"

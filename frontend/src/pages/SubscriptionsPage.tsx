@@ -239,7 +239,7 @@ const ProposeForm = ({ canPropose, onProposed }: { canPropose: boolean; onPropos
   const action = useAction<Plan>()
 
   if (!canPropose) {
-    return <Card><p className="ztax-note">Proposing a plan needs the ADMIN role. Every role can read plans and usage.</p></Card>
+    return <Card><p className="ztax-note">Proposing a plan needs the Admin role. Every role can read plans and usage.</p></Card>
   }
   const set = (k: 'planCode' | 'planName' | 'contractRef' | 'termStart' | 'termEnd') => (v: string) => { setForm((f) => ({ ...f, [k]: v })) }
   const setQuota = (i: number, patch: Partial<PlanForm['quotas'][number]>) => {

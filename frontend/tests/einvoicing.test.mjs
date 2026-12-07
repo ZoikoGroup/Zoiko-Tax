@@ -31,7 +31,7 @@ test('a national profile is offered only in its own country, and a prohibited du
 
 test('gates and activation are another specialist’s, and a disabled act names the missing gate', () => {
   const inReview = record('IN_REVIEW', { missingGates: ['G2_TECHNICAL_QA'] })
-  assert.match(offer(recordOffers(inReview, ['OPERATOR'], ME), 'ACTIVATE').blocked, /ANALYST/)
+  assert.match(offer(recordOffers(inReview, ['OPERATOR'], ME), 'ACTIVATE').blocked, /Analyst/)
   assert.match(offer(recordOffers(inReview, ['ANALYST'], ME), 'ACTIVATE').blocked, /G2 Technical/)
   assert.equal(offer(recordOffers(inReview, ['ANALYST'], ME), 'SIGN').blocked, null)
   const mine = record('IN_REVIEW', { createdBy: ME })
@@ -68,7 +68,7 @@ test('a submission is dispatched once, by someone other than its preparer, and r
   assert.match(dispatchBlocked(sub('SENT', ['PREPARED', 'DISPATCHED']), ['ANALYST'], ME), /not dispatched/)
   assert.match(dispatchBlocked(sub('UNCERTAIN_EXTERNAL_STATE', ['PREPARED', 'DISPATCHED', 'OUTCOME_UNKNOWN']), ['ANALYST'], ME), /status enquiry/)
   assert.equal(dispatchBlocked(sub('UNCERTAIN_EXTERNAL_STATE', ['PREPARED', 'DISPATCHED', 'OUTCOME_UNKNOWN', 'STATUS_NOT_FOUND']), ['ANALYST'], ME), null)
-  assert.match(dispatchBlocked(sub('PREPARED', ['PREPARED']), ['AUDITOR'], ME), /OPERATOR or ANALYST/)
+  assert.match(dispatchBlocked(sub('PREPARED', ['PREPARED']), ['AUDITOR'], ME), /Operator or Analyst/)
 })
 
 test('a final outcome takes no answer, and a transport receipt is not acceptance', () => {

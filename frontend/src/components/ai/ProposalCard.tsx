@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 
 import type { S } from '@zoikotax/sdk'
 
@@ -6,7 +6,10 @@ import '../../pages/obligations.css'
 import '../../pages/intelligence/intelligence.css'
 import { ztax } from '../../platform/client'
 import { Field, Id, Submit } from '../../ui/kit'
-import { AI_SUGGESTION_LABEL } from './aiLabel'
+import {
+  AI_MODIFY_CODE_HELP, AI_NO_USABLE_PROPOSAL, AI_SUGGEST_ESCALATION_LINE, AI_SUGGEST_SOURCE_LINE, AI_SUGGESTION_LABEL,
+} from './aiLabel'
+import { decidedTimeText } from './decidedTime'
 import { CODE_MAX, NOTE_MAX, REASON_MAX, buildDecisionRequest } from './decisionRequest'
 import { EvidenceIdValue } from './EvidenceIdValue'
 import { evidenceIdText } from './evidenceId'
@@ -14,12 +17,12 @@ import { provenanceKind } from './provenanceKind'
 import { provenanceNote } from './provenanceNote'
 import {
   acceptedCode,
-  canRecordDecision,
   reviewerActions,
   type ReviewerActionKind,
 } from './reviewDecision'
-import { viewOfDecision, type DecisionView } from './viewOfDecision'
-import { decidedByText, type DecidingPerson } from './viewOfDecider'
+import { finishDecision } from './settleDecision'
+import { type DecisionView } from './viewOfDecision'
+import { decidedByText, earlierDeciderText, type DecidingPerson } from './viewOfDecider'
 
 type Proposal = S<'ClassificationProposal'>
 
@@ -41,24 +44,34 @@ type Saved = S<'ClassificationDecision'>
  * the session, never the AI and never a raw id. When the decision was already
  * on record from before (a 409), `saved` is null and nothing here says who.
  */
-export const SavedDecision = ({ view, saved, proposal, signedIn }: {
+export const SavedDecision = ({ view, saved, proposal, signedIn, earlier = false }: {
   view: DecisionView
   saved: Saved | null
   proposal: Proposal
   signedIn?: DecidingPerson | null | undefined
+  /** True when the record was read back after a 409, not saved here: its reason and note are never shown. */
+  earlier?: boolean
 }) => {
-  const decidedBy = saved === null ? null : decidedByText(signedIn, saved.reviewerUserId)
+  const decidedBy = saved === null ? null : earlier ? earlierDeciderText(signedIn, saved.reviewerUserId) : decidedByText(signedIn, saved.reviewerUserId)
+  // The button that was pressed is gone once a decision is on record, so focus
+  // moves to the words that say so. It can take focus, but is not in the tab order.
+  const headlineRef = useRef<HTMLParagraphElement>(null)
+  useEffect(() => { headlineRef.current?.focus() }, [])
   return (
     <>
-      <p className="ztax-note" style={{ fontWeight: 600, marginBottom: 4 }}>{view.headline}</p>
-      <p className="ztax-note" style={{ marginTop: 0 }}>{view.sentence}</p>
-      {decidedBy === null ? null : <p className="ztax-note" style={{ marginTop: 0 }}>{decidedBy}</p>}
+      <p ref={headlineRef} tabIndex={-1} className="ztax-note ztax-intel-lead">{view.headline}</p>
+      <p className="ztax-note ztax-intel-flush">{view.sentence}</p>
+      {decidedBy === null ? null : <p className="ztax-note ztax-intel-flush">{decidedBy}</p>}
       {saved === null ? null : (
         <dl className="ztax-kv" style={{ marginTop: 8 }}>
           <dt>Action</dt>
           <dd>{reviewerActions.find((a) => a.kind === saved.action)?.label ?? saved.action}</dd>
-          <dt>Reason</dt>
-          <dd>{saved.reason}</dd>
+          {earlier ? null : (
+            <>
+              <dt>Reason</dt>
+              <dd>{saved.reason}</dd>
+            </>
+          )}
           {saved.action === 'MODIFY' ? (
             <>
               <dt>Original code (unchanged)</dt>
@@ -67,21 +80,26 @@ export const SavedDecision = ({ view, saved, proposal, signedIn }: {
               <dd className="mono">{saved.modifiedCode}</dd>
             </>
           ) : null}
-          {saved.note === undefined ? null : (
+          {earlier || saved.note === undefined ? null : (
             <>
               <dt>Note</dt>
               <dd>{saved.note}</dd>
             </>
           )}
           <dt>Decided</dt>
-          <dd className="mono">{saved.decidedAt}</dd>
+          <dd>{decidedTimeText(saved.decidedAt)}</dd>
         </dl>
       )}
     </>
   )
 }
 
-const ReviewerPanel = ({ proposal, onAccept, signedIn }: { proposal: Proposal; onAccept?: (code: string) => void; signedIn?: DecidingPerson | null | undefined }) => {
+const ReviewerPanel = ({ proposal, onAccept, onDecided, signedIn }: {
+  proposal: Proposal
+  onAccept?: (code: string) => void
+  onDecided?: (view: DecisionView) => void
+  signedIn?: DecidingPerson | null | undefined
+}) => {
   const [pending, setPending] = useState<ReviewerActionKind | null>(null)
   const [reason, setReason] = useState('')
   const [note, setNote] = useState('')
@@ -90,8 +108,21 @@ const ReviewerPanel = ({ proposal, onAccept, signedIn }: { proposal: Proposal; o
   const inFlight = useRef(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [failure, setFailure] = useState<DecisionView | null>(null)
+  // A refused or failed save moves focus to its note. The count makes the same
+  // sentence twice in a row move it twice.
+  const errorRef = useRef<HTMLElement | null>(null)
+  const [errorTick, setErrorTick] = useState(0)
+  // False once the panel has gone (for example a new request was started during a save).
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+  useEffect(() => {
+    if (errorTick > 0) errorRef.current?.focus()
+  }, [errorTick])
   // Set once a decision is on record: the view, and the saved record when this screen saved it.
-  const [onRecord, setOnRecord] = useState<{ view: DecisionView; saved: Saved | null } | null>(null)
+  const [onRecord, setOnRecord] = useState<{ view: DecisionView; saved: Saved | null; earlier: boolean } | null>(null)
 
   const startAction = (kind: ReviewerActionKind) => {
     setPending(kind)
@@ -102,16 +133,16 @@ const ReviewerPanel = ({ proposal, onAccept, signedIn }: { proposal: Proposal; o
     setFailure(null)
   }
 
-  const canRecord = canRecordDecision(pending, reason, modifiedCode)
-
   const record = async (e: FormEvent) => {
     e.preventDefault()
-    if (pending === null || !canRecord || inFlight.current) {
+    // An empty reason or Modify code is not ignored: buildDecisionRequest names it below, and the note takes focus.
+    if (pending === null || inFlight.current) {
       return
     }
     const built = buildDecisionRequest(proposal, { action: pending, reason, note, modifiedCode })
     if (!built.ok) {
       setProblem(built.sentence)
+      setErrorTick((n) => n + 1)
       return
     }
     inFlight.current = true
@@ -119,30 +150,38 @@ const ReviewerPanel = ({ proposal, onAccept, signedIn }: { proposal: Proposal; o
     setProblem(null)
     setFailure(null)
     try {
-      const result = await ztax.recordClassificationDecision(built.request)
-      const view = viewOfDecision(result.ok ? { ok: true } : { ok: false, error: result.error })
-      if (!view.locked) {
-        setFailure(view)
-        return
-      }
-      setOnRecord({ view, saved: result.ok ? result.data : null })
-      setPending(null)
-      const code = result.ok ? acceptedCode(pending, proposal.proposedCode) : null
-      if (code !== null && onAccept !== undefined) {
-        onAccept(code)
-      }
-    } catch {
-      setFailure(viewOfDecision({ ok: false, error: null }))
+      await finishDecision(
+        () => ztax.recordClassificationDecision(built.request),
+        () => ztax.getClassificationDecision(built.request.proposalId),
+        {
+          isMounted: () => mounted.current,
+          onFailure: (view) => {
+            setFailure(view)
+            setErrorTick((n) => n + 1)
+          },
+          onRecorded: (settled) => {
+            setOnRecord(settled)
+            setPending(null)
+          },
+          onDecided: (view) => { onDecided?.(view) },
+          onSaved: () => {
+            const code = acceptedCode(pending, proposal.proposedCode)
+            if (code !== null && onAccept !== undefined) {
+              onAccept(code)
+            }
+          },
+        },
+      )
     } finally {
       inFlight.current = false
-      setSaving(false)
+      if (mounted.current) setSaving(false)
     }
   }
 
   return (
     <>
       {onRecord === null ? null : (
-        <SavedDecision view={onRecord.view} saved={onRecord.saved} proposal={proposal} signedIn={signedIn} />
+        <SavedDecision view={onRecord.view} saved={onRecord.saved} proposal={proposal} signedIn={signedIn} earlier={onRecord.earlier} />
       )}
 
       {onRecord !== null ? null : pending === null ? (
@@ -166,7 +205,7 @@ const ReviewerPanel = ({ proposal, onAccept, signedIn }: { proposal: Proposal; o
             />
           </Field>
           {pending === 'MODIFY' ? (
-            <Field label="Reviewer's ontology code" help="A code in ontology format, e.g. ontology:telecom/voice/mobile. Whether it exists is not verified here.">
+            <Field label="Reviewer's ontology code" help={AI_MODIFY_CODE_HELP}>
               <input
                 type="text"
                 value={modifiedCode}
@@ -185,9 +224,9 @@ const ReviewerPanel = ({ proposal, onAccept, signedIn }: { proposal: Proposal; o
               onChange={(e) => { setNote(e.target.value) }}
             />
           </Field>
-          {problem === null ? null : <p className="ztax-error-note" role="alert">{problem}</p>}
+          {problem === null ? null : <p ref={(el) => { errorRef.current = el }} tabIndex={-1} className="ztax-error-note" role="alert">{problem}</p>}
           {failure === null ? null : (
-            <div className="ztax-error-note" role="alert">
+            <div ref={(el) => { errorRef.current = el }} tabIndex={-1} className="ztax-error-note" role="alert">
               <strong>{failure.headline}</strong>
               <p style={{ margin: 0 }}>{failure.sentence}</p>
             </div>
@@ -207,12 +246,20 @@ const ReviewerPanel = ({ proposal, onAccept, signedIn }: { proposal: Proposal; o
  * provenance and the review panel. Shown only for a proposed result. With no
  * `onAccept` it behaves exactly as the Intelligence page always has.
  */
-export const ProposalCard = ({ proposal, onAccept, elapsed, signedIn }: { proposal: Proposal; onAccept?: (code: string) => void; elapsed?: string | null; signedIn?: DecidingPerson | null | undefined }) => {
+export const ProposalCard = ({ proposal, onAccept, onDecided, elapsed, signedIn }: {
+  proposal: Proposal
+  onAccept?: (code: string) => void
+  onDecided?: (view: DecisionView) => void
+  elapsed?: string | null
+  signedIn?: DecidingPerson | null | undefined
+}) => {
   const provenance = proposal.provenance
+  // A proposal without its provenance is never shown as a proposal: no code, no review.
   if (provenance === undefined || provenance === null) {
-    return null
+    return <p className="ztax-note">{AI_NO_USABLE_PROPOSAL}</p>
   }
-  const note = provenanceNote(provenanceKind(provenance))
+  const kind = provenanceKind(provenance)
+  const note = provenanceNote(kind)
   const evidenceId = evidenceIdText(provenance)
   return (
     <div className="ztax-stepper">
@@ -221,8 +268,7 @@ export const ProposalCard = ({ proposal, onAccept, elapsed, signedIn }: { propos
         <span className="ztax-intel-proposal-title">Proposal</span>
         <div className="ztax-intel-badges">
           <span className="ztax-advisory-badge">Advisory — never authoritative</span>
-          {/* TODO: replace always-shown with real approval flag when D-01 and Q10 are decided */}
-          <span className="ztax-intel-badge ztax-intel-badge--warning">Test model — not approved</span>
+          {kind === 'test' ? <span className="ztax-intel-badge ztax-intel-badge--warning">Test model — not approved</span> : null}
         </div>
       </div>
 
@@ -253,45 +299,49 @@ export const ProposalCard = ({ proposal, onAccept, elapsed, signedIn }: { propos
         <p className="ztax-intel-disclosure">
           {AI_SUGGESTION_LABEL} Deterministic processing decides.
         </p>
+        <p className="ztax-intel-disclosure">{AI_SUGGEST_SOURCE_LINE}</p>
+        <p className="ztax-intel-disclosure">{AI_SUGGEST_ESCALATION_LINE}</p>
       </div>
 
       <div className="ztax-intel-divider" />
 
       {evidenceId === null ? null : (
         <p className="ztax-intel-evidence-row">
-          <span className="ztax-intel-evidence-label">Evidence id</span>
+          <span className="ztax-intel-evidence-label">Call record id</span>
           <span className="mono"><EvidenceIdValue id={evidenceId} /></span>
         </p>
       )}
 
       <div className="ztax-intel-divider" />
 
-      {/* ── Review — directly under Evidence id ── */}
+      {/* ── Review — directly under Call record id ── */}
       <h3 className="ztax-intel-review-heading">Review</h3>
       <p className="ztax-intel-review-hint">
         Record Accept, Reject, Modify or Escalate with a reason. Saving a decision does not change the item&apos;s classification.
       </p>
-      <ReviewerPanel key={proposal.id} proposal={proposal} signedIn={signedIn} {...(onAccept === undefined ? {} : { onAccept })} />
+      <ReviewerPanel key={proposal.id} proposal={proposal} signedIn={signedIn} {...(onAccept === undefined ? {} : { onAccept })} {...(onDecided === undefined ? {} : { onDecided })} />
 
       <div className="ztax-intel-divider" />
 
       {/* ── Technical & provenance details — collapsed by default ── */}
       <details key={String(proposal.id)} className="ztax-intel-details">
         <summary>Technical details</summary>
+        <div className="ztax-intel-table-scroll">
         <table className="ztax-action-table">
           <tbody>
             <tr><th scope="row">Use case</th><td className="mono">{provenance.useCase}</td></tr>
             <tr><th scope="row">Model</th><td className="mono">{provenance.modelProfile}</td></tr>
             <tr><th scope="row">Provider</th><td className="mono">{provenance.providerProfile}</td></tr>
-            <tr><th scope="row">Prompt</th><td className="mono">{provenance.promptProfile}</td></tr>
+            <tr><th scope="row">Prompt version</th><td className="mono">{provenance.promptProfile}</td></tr>
             <tr><th scope="row">AI release</th><td className="mono">{provenance.aiTrainVersion}</td></tr>
             {proposal.id === undefined ? null : (
               <tr><th scope="row">Proposal id</th><td><Id value={proposal.id} /></td></tr>
             )}
           </tbody>
         </table>
+        </div>
         <p>
-          The code is checked for ontology format; whether it is an approved ontology node is checked only when an approved list is configured.
+          The code is checked for ontology format; whether it is an approved classification code is checked only when an approved list is configured.
         </p>
         <p>A record that this AI call happened is kept. The request and the answer text are not shown here.</p>
       </details>

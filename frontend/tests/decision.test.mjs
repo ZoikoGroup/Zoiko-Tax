@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
 import { CODE_MAX, NOTE_MAX, REASON_MAX, buildDecisionRequest, isOntologyCode } from '../src/components/ai/decisionRequest.ts'
+import { APPROVED_LIST_REFUSAL_DETAIL } from '../src/components/ai/aiLabel.ts'
 import { viewOfDecision } from '../src/components/ai/viewOfDecision.ts'
 
 const PROPOSAL = {
@@ -201,7 +202,7 @@ describe('the card', () => {
     const src = card()
     assert.match(src, /ztax\.recordClassificationDecision\(built\.request\)/)
     assert.match(src, /buildDecisionRequest\(/)
-    assert.match(src, /viewOfDecision\(/)
+    assert.match(readFileSync(join(process.cwd(), 'src', 'components', 'ai', 'settleDecision.ts'), 'utf8'), /viewOfDecision\(/)
   })
 
   test('the Review paragraph says a saved decision does not change the classification', () => {
@@ -218,7 +219,7 @@ describe('the card', () => {
 
   test('the ontology sentence says the approved list is checked only when one is configured', () => {
     const src = card().replace(/\s+/g, ' ')
-    assert.match(src, /checked for ontology format; whether it is an approved ontology node is checked only when an approved list is configured\./)
+    assert.match(src, /checked for ontology format; whether it is an approved classification code is checked only when an approved list is configured\./)
     assert.ok(!src.includes('is not verified here. A person confirms'))
   })
 
@@ -243,5 +244,67 @@ describe('the card', () => {
   test('the test-runtime badge note is still in the provenance note helper', () => {
     const src = readFileSync(join(process.cwd(), 'src', 'components', 'ai', 'provenanceNote.ts'), 'utf8')
     assert.match(src, /Test runtime: not a real AI answer/)
+  })
+})
+
+describe('a code that is not on the approved list', () => {
+  // The service's fixed detail for the approved-list refusal (backend checkApproved; a Go test pins it).
+  const APPROVED_DETAIL = 'The code is not on the approved ontology list at this time.'
+  const refusal = (field, over = {}, message = APPROVED_DETAIL) => Object.assign(new Error(message), {
+    status: 400, reasonCode: 'INVALID_VALUE', field, ...over,
+  })
+  const SENTENCE = 'That code is not on the approved list. Choose an approved code, or record Reject or Escalate. Nothing was saved.'
+
+  test('(a) the approved-list detail on either code field shows the approved-list sentence', () => {
+    assert.equal(APPROVED_LIST_REFUSAL_DETAIL, APPROVED_DETAIL)
+    for (const field of ['proposedCode', 'modifiedCode']) {
+      assert.equal(viewOfDecision({ ok: false, error: refusal(field) }).sentence, SENTENCE, field)
+    }
+  })
+
+  test('(b) a format error on proposedCode shows the generic sentence', () => {
+    const v = viewOfDecision({ ok: false, error: refusal('proposedCode', {}, 'The proposed code must be in ontology format.') })
+    assert.notEqual(v.sentence, SENTENCE)
+    assert.equal(v.sentence, 'Check the fields and try again. Nothing was saved.')
+    assert.equal(v.locked, false)
+  })
+
+  test('(c) "Only MODIFY carries a modified code" shows the generic sentence', () => {
+    const v = viewOfDecision({ ok: false, error: refusal('modifiedCode', {}, 'Only MODIFY carries a modified code.') })
+    assert.notEqual(v.sentence, SENTENCE)
+    assert.equal(v.sentence, 'Check the fields and try again. Nothing was saved.')
+    // the other format message on that field, and an empty message, also stay generic
+    for (const message of ['The modified code must be in ontology format.', '']) {
+      assert.notEqual(viewOfDecision({ ok: false, error: refusal('modifiedCode', {}, message) }).sentence, SENTENCE, message)
+    }
+  })
+
+  test('400 INVALID_VALUE on a code field gives the sentence, keeps the form open and allows another try', () => {
+    for (const field of ['proposedCode', 'modifiedCode']) {
+      const v = viewOfDecision({ ok: false, error: refusal(field) })
+      assert.equal(v.sentence, SENTENCE, field)
+      assert.equal(v.state, 'failed')
+      assert.equal(v.locked, false)
+      assert.equal(v.onRecord, false)
+    }
+  })
+
+  test('other 400s keep the generic sentence', () => {
+    for (const error of [
+      refusal('reason'), refusal('note'), refusal(undefined), refusal('proposedCode', { reasonCode: 'MISSING_FIELD' }),
+      refusal('modifiedCode', { reasonCode: 'X' }), refusal('proposedCode', { status: 403 }), apiError(400),
+    ]) {
+      const v = viewOfDecision({ ok: false, error })
+      assert.notEqual(v.sentence, SENTENCE)
+    }
+    assert.match(viewOfDecision({ ok: false, error: refusal('reason') }).sentence, /Check the fields/)
+    assert.match(viewOfDecision({ ok: false, error: apiError(400) }).sentence, /Check the fields/)
+  })
+
+  test('the sentence never holds what was typed or any error text', () => {
+    const v = viewOfDecision({ ok: false, error: refusal('modifiedCode') })
+    const all = `${v.headline} ${v.sentence}`
+    for (const bad of [MARKER_REASON, MARKER_NOTE, 'ontology:', 'INVALID_VALUE', 'modifiedCode']) assert.ok(!all.includes(bad), bad)
+    assert.ok(!/validated|verified|approved by|citation|according to/i.test(v.sentence))
   })
 })

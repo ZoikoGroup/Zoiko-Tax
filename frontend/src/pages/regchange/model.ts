@@ -108,7 +108,7 @@ export interface Offer {
   readonly blocked: string | null
 }
 
-const SPECIALIST_ONLY = 'Needs the ANALYST role.'
+const SPECIALIST_ONLY = 'Needs the Analyst role.'
 
 /** The acts a change admits for this person. */
 export function changeOffers(c: Change, roles: readonly string[]): Offer[] {

@@ -256,8 +256,13 @@ export const Field = ({ label, children, help }: { label: string; children: Reac
   </label>
 )
 
-export const Submit = ({ busy, children }: { busy: boolean; children: ReactNode }) => (
-  <button type="submit" className="ztax-btn-copper" disabled={busy}>
+/**
+ * `keepFocus` marks the button aria-disabled while busy instead of disabled, so
+ * it keeps keyboard focus. The form's own handler must then ignore a submit made
+ * while busy. Off by default: every other form behaves as before.
+ */
+export const Submit = ({ busy, children, keepFocus = false }: { busy: boolean; children: ReactNode; keepFocus?: boolean }) => (
+  <button type="submit" className="ztax-btn-copper" disabled={busy && !keepFocus} aria-disabled={busy && keepFocus ? true : undefined}>
     {busy ? 'Sending…' : children}
   </button>
 )

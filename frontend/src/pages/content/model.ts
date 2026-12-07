@@ -152,11 +152,11 @@ export function crosswalkOffers(v: CrosswalkVersion, roles: readonly string[], m
   const author = has(roles, 'OPERATOR', 'ANALYST')
   const reviewer = has(roles, 'ANALYST')
   const own = v.createdBy === me || submitterOf(v) === me
-  const review = need(reviewer, 'Needs the ANALYST role.') ?? (own ? 'You wrote or submitted this version; a different person reviews it.' : null)
+  const review = need(reviewer, 'Needs the Analyst role.') ?? (own ? 'You wrote or submitted this version; a different person reviews it.' : null)
   switch (v.status) {
     case 'DRAFT':
       return [
-        { act: 'IN_REVIEW', label: 'Submit for review', blocked: need(author, 'Needs the OPERATOR or ANALYST role.'), reason: false },
+        { act: 'IN_REVIEW', label: 'Submit for review', blocked: need(author, 'Needs the Operator or Analyst role.'), reason: false },
         { act: 'WITHDRAWN', label: 'Withdraw', blocked: need(v.createdBy === me, 'Only the version’s author withdraws it.'), reason: true },
       ]
     case 'IN_REVIEW':
@@ -167,9 +167,9 @@ export function crosswalkOffers(v: CrosswalkVersion, roles: readonly string[], m
         { act: 'WITHDRAWN', label: 'Withdraw', blocked: need(v.createdBy === me, 'Only the version’s author withdraws it.'), reason: true },
       ]
     case 'APPROVED':
-      return [{ act: 'SUSPENDED', label: 'Suspend', blocked: need(reviewer, 'Needs the ANALYST role.'), reason: true }]
+      return [{ act: 'SUSPENDED', label: 'Suspend', blocked: need(reviewer, 'Needs the Analyst role.'), reason: true }]
     case 'SUSPENDED':
-      return [{ act: 'APPROVED', label: 'Reinstate', blocked: need(reviewer, 'Needs the ANALYST role.'), reason: true }]
+      return [{ act: 'APPROVED', label: 'Reinstate', blocked: need(reviewer, 'Needs the Analyst role.'), reason: true }]
     default:
       return []
   }
@@ -181,12 +181,12 @@ export function ruleChangeOffers(c: RuleChange, roles: readonly string[], me: st
   const reviewer = has(roles, 'ANALYST')
   const mine = c.createdBy === me
   const conflict = 'You proposed this change; a different person reviews it (conflict of interest).'
-  const reviewBlock = need(reviewer, 'Needs the ANALYST role.') ?? (mine ? conflict : null)
+  const reviewBlock = need(reviewer, 'Needs the Analyst role.') ?? (mine ? conflict : null)
   const withdraw: Offer = { act: 'WITHDRAWN', label: 'Withdraw', blocked: need(mine, 'Only the proposer withdraws a change.'), reason: true }
   switch (c.status) {
     case 'PROPOSED':
       return [
-        { act: 'EVIDENCE', label: 'Attach test evidence', blocked: need(proposerRole, 'Needs the OPERATOR or ANALYST role.'), reason: false },
+        { act: 'EVIDENCE', label: 'Attach test evidence', blocked: need(proposerRole, 'Needs the Operator or Analyst role.'), reason: false },
         {
           act: 'RECOMMENDED', label: 'Recommend', reason: true,
           blocked: reviewBlock ?? (c.testEvidence === undefined ? 'Attach the test evidence before recommending.' : null),

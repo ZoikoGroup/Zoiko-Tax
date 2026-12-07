@@ -306,7 +306,7 @@ const RecordForm = ({ canRecord, onRecorded }: { canRecord: boolean; onRecorded:
   const set = <K extends keyof GrantForm>(k: K) => (v: GrantForm[K]) => { setForm((f) => ({ ...f, [k]: v })) }
 
   if (!canRecord) {
-    return <Card><p className="ztax-note">Recording a grant needs the ADMIN role. Every role can read the register.</p></Card>
+    return <Card><p className="ztax-note">Recording a grant needs the Admin role. Every role can read the register.</p></Card>
   }
 
   const submit = (e: FormEvent) => {

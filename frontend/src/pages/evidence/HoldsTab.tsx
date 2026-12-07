@@ -200,7 +200,7 @@ export const HoldsTab = ({ admin }: { admin: boolean }) => {
         />
       ) : (
         <Card title="Place a legal hold">
-          <p className="muted zp-intro">Placing, changing and releasing holds needs the ADMIN role.</p>
+          <p className="muted zp-intro">Placing, changing and releasing holds needs the Admin role.</p>
         </Card>
       )}
     </>

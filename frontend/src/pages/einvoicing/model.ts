@@ -146,8 +146,8 @@ const author = (a: Applicability) => a.versions[a.versions.length - 1]?.recorded
 export function recordOffers(a: Applicability, roles: readonly string[], me: string): Offer[] {
   const maker = has(roles, 'OPERATOR', 'ANALYST')
   const specialist = has(roles, 'ANALYST')
-  const makerOnly = 'Needs the OPERATOR or ANALYST role.'
-  const specialistOnly = 'Needs the ANALYST role (tax specialist).'
+  const makerOnly = 'Needs the Operator or Analyst role.'
+  const specialistOnly = 'Needs the Analyst role (tax specialist).'
   const ownRecord = a.createdBy === me || author(a) === me
   const own = 'You recorded this record or its current terms; a different person signs and activates it.'
   const out: Offer[] = []
@@ -216,7 +216,7 @@ export const lastAttempt = (s: Submission): string | undefined =>
 /** Whether this person may dispatch the submission now, or why not. */
 export function dispatchBlocked(s: Submission, roles: readonly string[], me: string): string | null {
   if (!has(roles, 'OPERATOR', 'ANALYST')) {
-    return 'Needs the OPERATOR or ANALYST role.'
+    return 'Needs the Operator or Analyst role.'
   }
   const last = s.history[s.history.length - 1]
   const resendable = s.status === 'UNCERTAIN_EXTERNAL_STATE' && last?.kind === 'STATUS_NOT_FOUND'

@@ -21,6 +21,7 @@ import {
   IconShield,
   IconSparkles,
 } from '../common/DashboardIcons'
+import { AI_ASSISTANT_NAME } from '../ai/aiLabel'
 import { reportsDemoEnabled } from '../../platform/reportsDemo'
 import { Wordmark } from './BrandMark'
 
@@ -75,8 +76,7 @@ export interface Route extends NavTarget {
 export interface NavChild {
   readonly id: string
   readonly label: string
-  /** Absent for a destination this build does not serve yet. */
-  readonly target?: NavTarget
+  readonly target: NavTarget
 }
 
 export interface NavDomain {
@@ -99,9 +99,7 @@ const REPORTS_DEMO_ENTRY: readonly NavChild[] = reportsDemoEnabled(import.meta.e
 
 /**
  * The fifteen platform domains and their headings, Sidebar & Navigation
- * Architecture v2.0 §02. Names are stable; a heading without a target is a
- * destination this build has no screen for, shown disabled with the reason
- * rather than hidden, so the map of the product stays legible.
+ * Architecture v2.0 §02. Names are stable; every heading opens a screen.
  */
 export const NAV_DOMAINS: readonly NavDomain[] = [
   {
@@ -126,7 +124,7 @@ export const NAV_DOMAINS: readonly NavDomain[] = [
     id: 'determine', label: 'Determine', icon: <IconCompass />, children: [
       { id: 'determine.preview', label: 'Tax Preview', target: at('determine', 'quote') },
       { id: 'determine.transactions', label: 'Tax Transactions', target: at('determine', 'decision') },
-      { id: 'determine.classification', label: 'Service Classification', target: at('intelligence') },
+      { id: 'determine.classification', label: AI_ASSISTANT_NAME, target: at('intelligence') },
       { id: 'determine.situs', label: 'Situs & Place of Supply', target: at('locations', 'try') },
       { id: 'determine.liability', label: 'Liability & Recovery', target: at('determine', 'liability') },
       { id: 'determine.corrections', label: 'Corrections', target: at('determine', 'refunds') },
@@ -204,7 +202,7 @@ export const NAV_DOMAINS: readonly NavDomain[] = [
       { id: 'intelligence.feed', label: 'Regulatory Change Feed', target: at('regulatory-intelligence', 'feed') },
       { id: 'intelligence.impact', label: 'Tax Impact Analysis', target: at('regulatory-intelligence', 'impact') },
       { id: 'intelligence.coverage', label: 'Coverage Intelligence', target: at('locations', 'gaps') },
-      { id: 'intelligence.assistant', label: 'AI Assistant', target: at('intelligence') },
+      { id: 'intelligence.assistant', label: AI_ASSISTANT_NAME, target: at('intelligence') },
       { id: 'intelligence.recommendations', label: 'Review Recommendations', target: at('regulatory-intelligence', 'recommendations') },
     ],
   },
@@ -264,18 +262,18 @@ export function activeEntry(route: NavTarget & { readonly navId?: string }): { d
   if (opened !== undefined && matches(opened.child.target, route)) {
     return opened
   }
-  return ALL_CHILDREN.find((e) => matches(e.child.target, route) && e.child.target?.tab === route.tab)
+  return ALL_CHILDREN.find((e) => matches(e.child.target, route) && e.child.target.tab === route.tab)
     ?? ALL_CHILDREN.find((e) => matches(e.child.target, route))
 }
 
 /** The first screen a domain opens on. */
 function entryOf(domain: NavDomain): NavChild | undefined {
-  return domain.children.find((c) => c.target !== undefined)
+  return domain.children[0]
 }
 
 /** The domain and heading a route sits in, for the hero's eyebrow. */
 export function placeOf(route: NavTarget & { readonly navId?: string }): { group: string; label: string } {
-  const e = activeEntry(route) ?? ALL_CHILDREN.find((x) => x.child.target?.view === route.view)
+  const e = activeEntry(route) ?? ALL_CHILDREN.find((x) => x.child.target.view === route.view)
   return { group: e?.domain.label ?? 'Home', label: e?.child.label ?? 'Home' }
 }
 
@@ -287,8 +285,6 @@ interface RailProps {
   readonly advisory: boolean | null
   readonly open: boolean
 }
-
-const NOT_BUILT = 'Not available in this build yet'
 
 export const Sidebar = ({ route, onNavigate, advisory, open }: RailProps) => {
   const here = activeEntry(route)
@@ -307,7 +303,7 @@ export const Sidebar = ({ route, onNavigate, advisory, open }: RailProps) => {
 
   const openDomain = (d: NavDomain) => {
     const first = entryOf(d)
-    if (here?.domain.id === d.id || first?.target === undefined) {
+    if (here?.domain.id === d.id || first === undefined) {
       toggle(d)
       return
     }
@@ -358,12 +354,9 @@ export const Sidebar = ({ route, onNavigate, advisory, open }: RailProps) => {
                           type="button"
                           className={`zt-rail-subitem${on ? ' zt-rail-subitem--on' : ''}`}
                           aria-current={on ? 'page' : undefined}
-                          aria-disabled={c.target === undefined ? true : undefined}
-                          title={c.target === undefined ? NOT_BUILT : undefined}
-                          onClick={() => { if (c.target !== undefined) onNavigate(c.target, c.id) }}
+                          onClick={() => { onNavigate(c.target, c.id) }}
                         >
                           {c.label}
-                          {c.target === undefined ? <span className="zt-visually-hidden"> ({NOT_BUILT})</span> : null}
                         </button>
                       </li>
                     )

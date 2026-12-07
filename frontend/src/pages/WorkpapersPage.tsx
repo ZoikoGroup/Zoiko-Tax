@@ -171,7 +171,7 @@ const OpenForm = ({ period, canOpen, onOpen }: { period: string; canOpen: boolea
   const set = (k: keyof typeof form) => (v: string) => { setForm((f) => ({ ...f, [k]: v })) }
 
   if (!canOpen) {
-    return <Card><p className="ztax-note">Opening a workpaper needs the OPERATOR or ANALYST role.</p></Card>
+    return <Card><p className="ztax-note">Opening a workpaper needs the Operator or Analyst role.</p></Card>
   }
 
   const submit = (e: FormEvent) => {

@@ -80,15 +80,14 @@ func explainRow(t *testing.T, tenant id.TenantID) obligation.Obligation {
 	}
 }
 
-// explainPolicy approves the explainer for the classes it declares, so the
-// tests about the answer can reach the transport. The real registry's refusal
-// is tested apart.
+// explainPolicy approves the explainer for P0, the only class it declares and
+// the only one the real registries permit.
 func explainPolicy(t *testing.T) ai.Policy {
 	t.Helper()
 	p, err := ai.NewPolicy([]ai.UseCasePolicy{{
 		UseCase: app.ExplainObligationUseCase, Owner: "lane-l",
 		MaxAuthority: ai.AuthorityOutcomeA1, MaxRiskTier: ai.RiskTierT1,
-		PermittedRegions: []string{explainCell}, PermittedDataClasses: []privacy.Class{privacy.P0, privacy.P5},
+		PermittedRegions: []string{explainCell}, PermittedDataClasses: []privacy.Class{privacy.P0},
 	}}, nil, false)
 	if err != nil {
 		t.Fatal(err)
@@ -365,11 +364,10 @@ func TestAGovernanceRefusalIsTheGatewaysErrorNotAnOutcome(t *testing.T) {
 	}
 }
 
-// The registry the base stack really loads permits this use case P0 only. The
-// row carries the assessed amount, so the call is refused at the gate, in this
-// process, and nothing is sent. That is the intended safe state until the use
-// case is approved for P5.
-func TestTheRealRegistriesRefuseTheRowForItsAmount(t *testing.T) {
+// The registries the stacks really load permit this use case P0 only. The row
+// has an assessed amount, but the call sends P0 fields and declares P0, so the
+// gate lets it through and it reaches the transport.
+func TestTheRealRegistriesAcceptTheRow(t *testing.T) {
 	for _, name := range []string{"registry.dev.json", "registry.live-demo.json"} {
 		t.Run(name, func(t *testing.T) {
 			pol, err := gateway.LoadPolicy(filepath.Join(repoRoot(t), "intelligence", "config", name))
@@ -381,12 +379,11 @@ func TestTheRealRegistriesRefuseTheRowForItsAmount(t *testing.T) {
 			client := explainClient(t, transport, pol, "local", nil)
 			svc := app.NewObligationExplanationService(client, &explainReader{rows: map[id.ObligationID]obligation.Obligation{row.ID: row}})
 
-			_, err = svc.Explain(as(security.RoleAnalyst), row.ID)
-			if errs.ReasonOf(err) != ai.ReasonDataClassRefused || errs.CategoryOf(err) != errs.CategoryPolicy {
-				t.Fatalf("err = %v, want %s", err, ai.ReasonDataClassRefused)
+			if _, err = svc.Explain(as(security.RoleAnalyst), row.ID); err != nil {
+				t.Fatalf("the real registry refused the row: %v", err)
 			}
-			if n := len(transport.Calls()); n != 0 {
-				t.Fatalf("a refused row reached the transport %d time(s)", n)
+			if n := len(transport.Calls()); n != 1 {
+				t.Fatalf("the transport saw %d call(s), want 1", n)
 			}
 		})
 	}
@@ -419,8 +416,13 @@ func TestTheRowSentHoldsOnlyTheTableFieldsAndDeclaresTheirClasses(t *testing.T) 
 			t.Errorf("the row sent holds %q, which is not in the field table", name)
 		}
 	}
-	if _, ok := sent.Rows[0]["assessedAmount"]; !ok {
-		t.Error("the amount was not sent, so this test does not test the interesting case")
+	if len(sent.Rows[0]) != len(table) {
+		t.Errorf("the row sent holds %d fields, want the %d of the table", len(sent.Rows[0]), len(table))
+	}
+	for name := range table {
+		if _, ok := sent.Rows[0][name]; !ok {
+			t.Errorf("the P0 field %q was not sent", name)
+		}
 	}
 	for _, withheld := range []string{"legalEntityId", "recordedBy", "recordedAt", "content", "definition", "supersedes"} {
 		if _, ok := sent.Rows[0][withheld]; ok {
@@ -430,9 +432,9 @@ func TestTheRowSentHoldsOnlyTheTableFieldsAndDeclaresTheirClasses(t *testing.T) 
 	if raw := string(call.Input); strings.Contains(raw, rig.row.RecordedBy.String()) || strings.Contains(raw, rig.row.LegalEntity.String()) {
 		t.Error("an id that identifies a person or the legal entity was sent")
 	}
-	// The classes declared cover the highest class of the fields sent.
-	if got := g.HighestDataClass(); got != privacy.P5 {
-		t.Fatalf("the highest class declared is %s, want P5 for the amount", got)
+	// The call declares P0 and nothing higher.
+	if got := g.HighestDataClass(); got != privacy.P0 {
+		t.Fatalf("the highest class declared is %s, want P0", got)
 	}
 }
 
@@ -446,11 +448,48 @@ func TestTheDeclaredClassesCoverEveryClassInTheFieldTable(t *testing.T) {
 			t.Errorf("field %s is %s but the call does not declare it", name, class)
 		}
 	}
-	if !declared[privacy.P5] {
-		t.Fatal("the amount is P5 and the call does not declare P5")
+	if len(declared) != 1 || !declared[privacy.P0] {
+		t.Fatalf("declared = %v, want exactly P0", declared)
 	}
-	if len(declared) != 2 {
-		t.Fatalf("declared = %v, want exactly the classes in the table (P0 and P5)", declared)
+	if got := app.ExplanationDataClasses(); len(got) != 1 || got[0] != privacy.P0 {
+		t.Fatalf("ExplanationDataClasses = %v, want [P0]", got)
+	}
+}
+
+// The assessed amount and its currency are never sent, even for a row that has
+// both. Allowing P5 needs a governance decision; until then this fails if they
+// come back, whatever the field table says.
+func TestTheAmountAndCurrencyAreNeverSent(t *testing.T) {
+	rig := newExplainRig(t)
+	if rig.row.Assessed == nil {
+		t.Fatal("the test row has no assessed amount")
+	}
+	if _, err := explainAs(as(security.RoleAnalyst), rig); err != nil {
+		t.Fatal(err)
+	}
+	calls := rig.transport.Calls()
+	if len(calls) != 1 {
+		t.Fatalf("calls = %d", len(calls))
+	}
+	raw := string(calls[0].Input)
+	for _, banned := range []string{"assessedAmount", "currency", "EUR", "42.00"} {
+		if strings.Contains(raw, banned) {
+			t.Errorf("the input sent contains %q: %s", banned, raw)
+		}
+	}
+	for _, c := range calls[0].Governance.DataClasses {
+		if c != privacy.P0 {
+			t.Errorf("the call declares %s, want P0 only", c)
+		}
+	}
+	withheld := app.ExplanationWithheldFields()
+	if withheld["assessedAmount"] != privacy.P5 || len(withheld) != 2 {
+		t.Errorf("withheld = %v", withheld)
+	}
+	for name := range withheld {
+		if _, sent := app.ExplanationFieldClasses()[name]; sent {
+			t.Errorf("%s is in the sent table", name)
+		}
 	}
 }
 

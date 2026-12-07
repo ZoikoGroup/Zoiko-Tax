@@ -96,7 +96,7 @@ export const SealsTab = ({ admin, selected, onSelect }: {
         />
       ) : (
         <Card title="Seal a period">
-          <p className="muted zp-intro">Sealing a period needs the ADMIN role.</p>
+          <p className="muted zp-intro">Sealing a period needs the Admin role.</p>
         </Card>
       )}
     </>

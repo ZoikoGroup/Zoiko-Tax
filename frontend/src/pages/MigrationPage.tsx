@@ -249,7 +249,7 @@ const RollbackCard = ({ d, canOperate, onMoved }: { d: Detail; canOperate: boole
           <div style={{ gridColumn: '1 / -1' }}>{action.error === null ? null : <ErrorNote error={action.error} />}</div>
         </form>
       ) : (
-        <p className="muted">Recording a rollback move needs the ADMIN or OPERATOR role.</p>
+        <p className="muted">Recording a rollback move needs the Admin or Operator role.</p>
       )}
     </Card>
   )

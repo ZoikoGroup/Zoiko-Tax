@@ -253,6 +253,7 @@ func run() error {
 			return err
 		}
 		router.Classification.WithApprovedCodes(list, clk)
+		router.ClassificationDecisions.WithApprovedCodes(list)
 		log.Info("approved ontology list loaded for the classification check")
 	}
 	router.SecureCookies = cfg.SecureCookies
