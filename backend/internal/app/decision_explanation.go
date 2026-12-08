@@ -3,11 +3,9 @@ package app
 import (
 	"context"
 	"fmt"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
-	"unicode"
 
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/ai"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/errs"
@@ -191,13 +189,23 @@ func (s *DecisionExplanationService) Explain(ctx context.Context, decisionID id.
 	a := readExplanationAnswer(ext.Fields(), map[string]bool{rd.Record.DecisionID.String(): true})
 	if a.status == ExplanationAnswered {
 		// The answer passed the status, citation and length checks. Now the
-		// text itself: no digit outside a placeholder, no placeholder we did
-		// not offer. Only then are the figures put in.
-		filled, ok := fillPlaceholders(a.explanation, built.values)
-		if !ok {
+		// text itself: no fabricated label, no advice wording, no digit
+		// outside a placeholder, no placeholder we did not offer, and no
+		// text that references no rule at all. Only then are the figures
+		// put in.
+		labels := decisionLabels(rd)
+		outside := placeholderRE.ReplaceAllString(a.explanation, " ")
+		if hasFabricatedClaim(outside, labels) || hasAdviceWording(outside) {
 			a = unusableAnswer()
 		} else {
-			a.explanation = filled
+			filled, ok := fillPlaceholders(a.explanation, built.values)
+			if !ok {
+				a = unusableAnswer()
+			} else if hasEmptyClaim(a.explanation, labels) {
+				a = unusableAnswer()
+			} else {
+				a.explanation = filled
+			}
 		}
 	}
 	out.Status, out.ReviewReason = a.status, a.reason
@@ -333,65 +341,49 @@ func labelField(fields []canonical.Field, name, value string) []canonical.Field 
 	return append(fields, canonical.F(name, canonical.String(value)))
 }
 
-var placeholderRE = regexp.MustCompile(`\{([^{}]*)\}`)
-
-// fillPlaceholders returns the model's text with each {name} replaced by its
-// stored value, and false when the text cannot be used: a placeholder that was
-// not offered, a stray brace, or any digit outside a placeholder. The check is
-// on the text as the model wrote it; the values go in afterwards and are never
-// scanned again. Numbers written in English words are refused too (see
-// hasNumberWord); a number in another language is not caught, which is why the
-// text is advisory and sits beneath the exact figures.
-func fillPlaceholders(text string, values map[string]string) (string, bool) {
-	for _, m := range placeholderRE.FindAllStringSubmatch(text, -1) {
-		if _, ok := values[m[1]]; !ok {
-			return "", false
+// decisionLabels extracts the lowercased label values present in the decision:
+// outcome, reason, bundleId, state, priceMode, and every field the model is
+// sent from items and components.
+func decisionLabels(rd RecordedDecision) map[string]bool {
+	labels := map[string]bool{}
+	add := func(v string) {
+		if v != "" {
+			labels[strings.ToLower(v)] = true
 		}
 	}
-	outside := placeholderRE.ReplaceAllString(text, "")
-	if strings.ContainsAny(outside, "{}") {
-		return "", false
+	add(string(rd.Record.Outcome))
+	add(string(rd.Record.Reason))
+	add(rd.Record.BundleID)
+	doc := rd.Result.Document
+	if doc == nil {
+		return labels
 	}
-	for _, r := range outside {
-		// Any numeric character, not only 0-9: other scripts' digits,
-		// superscripts and vulgar fractions are numbers too.
-		if unicode.IsNumber(r) {
-			return "", false
+	add(doc.State)
+	add(doc.PriceMode)
+	for _, it := range doc.Items {
+		add(it.Service)
+		add(it.State)
+		add(it.Reason)
+		add(it.SitusRule)
+		add(it.SitusOutcome)
+		add(it.CustomerRole)
+		add(it.Supply)
+		add(it.Regime)
+		for _, ne := range it.NeededEvidence {
+			add(ne)
+		}
+		for _, c := range it.Components {
+			add(c.ID)
+			add(c.Version)
+			add(c.Regime)
+			add(c.Authority)
+			add(c.TaxType)
+			add(c.Name)
+			add(c.Treatment)
+			add(c.RateKind)
+			add(c.Unit)
+			add(c.LegalReason)
 		}
 	}
-	if hasNumberWord(outside) {
-		return "", false
-	}
-	filled := placeholderRE.ReplaceAllStringFunc(text, func(m string) string { return values[m[1:len(m)-1]] })
-	if len(filled) > maxExplanationBytes {
-		return "", false
-	}
-	return filled, true
-}
-
-// numberWords are the English words that state a quantity: zero to twenty, the
-// tens, and the scale words, with their plurals, plus the words for a share
-// ("percent", "per cent" -- its "cent" -- and "cents"). A compound such as
-// "forty-two" or "forty two" is caught by its parts. Whole words only, so
-// "central" and "tenant" are not flagged.
-var numberWords = func() map[string]bool {
-	m := map[string]bool{}
-	for _, w := range strings.Fields(`zero one two three four five six seven eight nine ten eleven twelve thirteen
-		fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety
-		hundred hundreds thousand thousands million millions billion billions percent percentage cent cents`) {
-		m[w] = true
-	}
-	return m
-}()
-
-// hasNumberWord reports whether text, with its placeholders already removed,
-// contains a number word. Words are runs of letters, so a hyphen or an
-// apostrophe ends one.
-func hasNumberWord(text string) bool {
-	for _, w := range strings.FieldsFunc(text, func(r rune) bool { return !unicode.IsLetter(r) }) {
-		if numberWords[strings.ToLower(w)] {
-			return true
-		}
-	}
-	return false
+	return labels
 }

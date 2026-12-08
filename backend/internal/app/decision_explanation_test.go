@@ -263,9 +263,9 @@ func TestANumberWordOutsideAPlaceholderIsRefused(t *testing.T) {
 func TestOrdinaryRuleWordingIsNotRefusedAsANumberWord(t *testing.T) {
 	for name, text := range map[string]string{
 		"rule wording":     "The rule {c1_id} applied as a customer charge under the telecom tax, with the regime and authority named in the decision.",
-		"words inside":     "The central tenant authority, a bone, none, often honest, someone's money, and a phone service.",
-		"ordinals":         "The first rule and the second rule applied, and the third did not.",
-		"a hyphen":         "A well-known, ad-valorem rule applied.",
+		"words inside":     "A {c1_id} with the central tenant authority, a bone, none, often honest, someone's money, and a phone service.",
+		"ordinals":         "The first {c1_id} rule and the second applied, and the third did not.",
+		"a hyphen":         "A well-known, ad-valorem rule {c1_id} applied.",
 		"with figures":     "{c1_id} charged {c1_amount} {currency} on {net}, giving {customer_total}.",
 		"quotes and stops": "It's the rule's treatment: customer charge; no other rule.",
 	} {
@@ -591,5 +591,126 @@ func TestTheDevRegistryAcceptsTheCallAndPermitsNoP5(t *testing.T) {
 	e := entry(t, reg, registryDev, string(app.ExplainDecisionUseCase))
 	if e.MaxAuthority != "A1" || e.MaxRiskTier != "T1" || len(e.DataClasses) != 1 || e.DataClasses[0] != "P0" {
 		t.Fatalf("the registry carries %+v, want A1/T1 and P0 only", e)
+	}
+}
+
+// A sentence that names a known label (from the contract's closed enums) that
+// is not in this decision is a fabricated claim and is refused.
+func TestAFabricatedLabelIsRefused(t *testing.T) {
+	for name, text := range map[string]string{
+		"wrong treatment":  "The rule applied a provider cost treatment to {c1_amount}.",
+		"wrong service":    "The mobile data rate was {c1_rate}.",
+		"wrong price mode": "The inclusive mode applied to {c1_amount}.",
+		"wrong outcome":    "The authoritative decision gave {customer_total}.",
+		"wrong state":      "An unsupported item still charged {c1_amount}.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newDecisionRig(t, text)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationReviewRequired || o.ReviewReason != ai.ReasonExplanationReplyUnusable || o.Explanation != "" {
+				t.Fatalf("outcome = %+v, want the fabricated label refused", o)
+			}
+		})
+	}
+}
+
+// The claim check cannot be bypassed by changing the case, the separator or
+// the punctuation of a known label.
+func TestAFabricatedLabelBypassByCaseOrPunctuationIsCaught(t *testing.T) {
+	for name, text := range map[string]string{
+		"screaming snake": "The PROVIDER_COST treatment was {c1_amount}.",
+		"lower snake":     "The provider_cost treatment was {c1_amount}.",
+		"hyphenated":      "The provider-cost treatment was {c1_amount}.",
+		"lower spaced":    "The provider cost treatment was {c1_amount}.",
+		"capitalised":     "The Provider Cost treatment was {c1_amount}.",
+		"mixed case":      "The pROVIDER cOST treatment was {c1_amount}.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newDecisionRig(t, text)
+			o, err := rig.explain(as(security.RoleOperator))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationReviewRequired || o.ReviewReason != ai.ReasonExplanationReplyUnusable || o.Explanation != "" {
+				t.Fatalf("outcome = %+v, want the bypass caught", o)
+			}
+		})
+	}
+}
+
+// Advice, causal reasoning and legal language are refused: the model describes
+// what fired, not why it exists or what a person should do.
+func TestAdviceWordingIsRefused(t *testing.T) {
+	for name, text := range map[string]string{
+		"should":          "The rule should charge {c1_amount}.",
+		"must":            "You must pay {c1_amount}.",
+		"recommend":       "We recommend reviewing {c1_id}.",
+		"advise":          "We advise checking {c1_id}.",
+		"because of":      "Because of {c1_id}, the tax applies.",
+		"due to":          "Due to {c1_id}, the rate is {c1_rate}.",
+		"in your opinion": "In your opinion {c1_amount} is fair.",
+		"legal":           "The legal basis is {c1_id}.",
+		"lawful":          "It is lawful to charge {c1_amount}.",
+		"illegal":         "It is illegal to charge {c1_amount}.",
+		"penalty":         "A penalty of {c1_amount} applies.",
+		"evade":           "One cannot evade {c1_amount}.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newDecisionRig(t, text)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationReviewRequired || o.ReviewReason != ai.ReasonExplanationReplyUnusable || o.Explanation != "" {
+				t.Fatalf("outcome = %+v, want advice wording refused", o)
+			}
+		})
+	}
+}
+
+// A sentence with no placeholders and no known decision labels is an empty
+// claim and is refused.
+func TestAnEmptyClaimWithNoRuleReferenceIsRefused(t *testing.T) {
+	for name, text := range map[string]string{
+		"generic statement": "Tax was applied to this document.",
+		"bare description":  "The determination is complete.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newDecisionRig(t, text)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationReviewRequired || o.ReviewReason != ai.ReasonExplanationReplyUnusable || o.Explanation != "" {
+				t.Fatalf("outcome = %+v, want the empty claim refused", o)
+			}
+		})
+	}
+}
+
+// A correct sentence that uses only the decision's own labels passes the claim
+// check regardless of whether it also uses placeholders.
+func TestACorrectSentenceWithDecisionLabelsPassesClaimCheck(t *testing.T) {
+	for name, text := range map[string]string{
+		"treatment label":             "The customer charge treatment applied to {c1_amount} {currency}.",
+		"service and label":           "Mobile voice at {c1_rate} on {c1_base}, giving {c1_amount}.",
+		"state label":                 "The resolved item applied {c1_id} at {c1_rate}.",
+		"price mode label":            "Under exclusive pricing, {c1_amount} was charged.",
+		"outcome label":               "An advisory result with {c1_amount} {currency}.",
+		"label without a placeholder": "The customer charge treatment applied.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newDecisionRig(t, text)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationAnswered || o.Explanation == "" {
+				t.Fatalf("outcome = %+v, want the sentence to pass", o)
+			}
+		})
 	}
 }

@@ -1,0 +1,220 @@
+package app
+
+import (
+	"regexp"
+	"strings"
+	"unicode"
+)
+
+// Shared helpers for the explanation services. The digit check, number-word
+// check, placeholder filler and claim vocabulary live here so both the
+// decision and obligation explanations can use the same code. Today only
+// DecisionExplanationService calls the claim checks; ObligationExplanation
+// could adopt fillPlaceholders and the claim checks once it fills figures
+// server-side rather than in the Gateway.
+
+var placeholderRE = regexp.MustCompile(`\{([^{}]*)\}`)
+
+// fillPlaceholders returns the model's text with each {name} replaced by its
+// stored value, and false when the text cannot be used: a placeholder that was
+// not offered, a stray brace, or any digit outside a placeholder. The check is
+// on the text as the model wrote it; the values go in afterwards and are never
+// scanned again. Numbers written in English words are refused too (see
+// hasNumberWord); a number in another language is not caught, which is why the
+// text is advisory and sits beneath the exact figures.
+func fillPlaceholders(text string, values map[string]string) (string, bool) {
+	for _, m := range placeholderRE.FindAllStringSubmatch(text, -1) {
+		if _, ok := values[m[1]]; !ok {
+			return "", false
+		}
+	}
+	outside := placeholderRE.ReplaceAllString(text, "")
+	if strings.ContainsAny(outside, "{}") {
+		return "", false
+	}
+	for _, r := range outside {
+		if unicode.IsNumber(r) {
+			return "", false
+		}
+	}
+	if hasNumberWord(outside) {
+		return "", false
+	}
+	filled := placeholderRE.ReplaceAllStringFunc(text, func(m string) string { return values[m[1:len(m)-1]] })
+	if len(filled) > maxExplanationBytes {
+		return "", false
+	}
+	return filled, true
+}
+
+// numberWords are the English words that state a quantity: zero to twenty, the
+// tens, and the scale words, with their plurals, plus the words for a share
+// ("percent", "per cent" -- its "cent" -- and "cents"). A compound such as
+// "forty-two" or "forty two" is caught by its parts. Whole words only, so
+// "central" and "tenant" are not flagged.
+var numberWords = func() map[string]bool {
+	m := map[string]bool{}
+	for _, w := range strings.Fields(`zero one two three four five six seven eight nine ten eleven twelve thirteen
+		fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety
+		hundred hundreds thousand thousands million millions billion billions percent percentage cent cents`) {
+		m[w] = true
+	}
+	return m
+}()
+
+// hasNumberWord reports whether text, with its placeholders already removed,
+// contains a number word. Words are runs of letters, so a hyphen or an
+// apostrophe ends one.
+func hasNumberWord(text string) bool {
+	for _, w := range strings.FieldsFunc(text, func(r rune) bool { return !unicode.IsLetter(r) }) {
+		if numberWords[strings.ToLower(w)] {
+			return true
+		}
+	}
+	return false
+}
+
+// textToWords splits text into lowercase letter-only words: underscores,
+// hyphens, digits, punctuation and whitespace are all word boundaries.
+func textToWords(s string) []string {
+	return strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
+		return !unicode.IsLetter(r)
+	})
+}
+
+// containsWordSequence reports whether textWords contains labelWords as
+// consecutive elements.
+func containsWordSequence(textWords, labelWords []string) bool {
+	if len(labelWords) == 0 || len(textWords) < len(labelWords) {
+		return false
+	}
+	for i := 0; i <= len(textWords)-len(labelWords); i++ {
+		match := true
+		for j, lw := range labelWords {
+			if textWords[i+j] != lw {
+				match = false
+				break
+			}
+		}
+		if match {
+			return true
+		}
+	}
+	return false
+}
+
+// claimVocabEntry is one value from the contract's closed enums.
+type claimVocabEntry struct {
+	words []string // lowercase, underscore-split
+	lower string   // original value lowercased, underscores preserved
+}
+
+// claimVocab lists every value from the contract's closed vocabularies
+// (Treatment, ServiceFamily, DeterminationState, PriceMode, Outcome) that the
+// model could name in a sentence. A sentence that names one of these labels
+// when it is not in the decision is making a claim the engine did not make.
+//
+// RateBasis (NET, GROSS, PER_UNIT, COMPOUND) is NOT included because
+// TaxComponentResult.rateKind is a ContentLabel in the contract, not the
+// RateBasis enum. SitusOutcome, situsRule, customerRole and supply are also
+// ContentLabels: their values are content-pack-specific and cannot be
+// vocabulary-checked statically.
+//
+// Ambiguous single-word labels (RESOLVED, SOFTWARE, MESSAGING, EXEMPT,
+// EXCLUSIVE, INCLUSIVE, etc.) are included: a false refusal is preferred over
+// a false pass.
+var claimVocab = func() []claimVocabEntry {
+	var out []claimVocabEntry
+	seen := map[string]bool{}
+	for _, v := range []string{
+		// Treatment (ztax.v1.yaml Treatment)
+		"CUSTOMER_CHARGE", "PROVIDER_COST", "REVERSE_CHARGE", "EXEMPT",
+		// ServiceFamily (ztax.v1.yaml ServiceFamily)
+		"MOBILE_VOICE", "FIXED_VOICE", "MESSAGING", "MOBILE_DATA",
+		"FIXED_BROADBAND", "VOIP", "SIP_TRUNKING", "UCAAS", "CCAAS", "CPAAS",
+		"IOT_CONNECTIVITY", "SUBSCRIPTION_IDENTITY", "SATELLITE_CONNECTIVITY",
+		"ROAMING_RETAIL", "ROAMING_WHOLESALE", "INTERCONNECT",
+		"WHOLESALE_ACCESS", "EQUIPMENT_SALE", "EQUIPMENT_RENTAL",
+		"INSTALLATION_ACTIVATION", "PROFESSIONAL_SERVICES", "CONTENT_MEDIA",
+		"SOFTWARE", "OTHER_NON_TELECOM",
+		// DeterminationState / Outcome (overlapping values listed once)
+		"RESOLVED", "REVIEW_REQUIRED", "UNSUPPORTED", "AMBIGUOUS", "CONFLICTED",
+		// PriceMode (ztax.v1.yaml PriceMode)
+		"EXCLUSIVE", "INCLUSIVE",
+		// Outcome (remaining values not in DeterminationState)
+		"AUTHORITATIVE", "ADVISORY",
+	} {
+		lower := strings.ToLower(v)
+		if seen[lower] {
+			continue
+		}
+		seen[lower] = true
+		out = append(out, claimVocabEntry{
+			words: strings.Split(lower, "_"),
+			lower: lower,
+		})
+	}
+	return out
+}()
+
+// adviceWords are single words that constitute advice, causal reasoning or
+// legal language. The model describes which rules applied; it does not say why
+// a rule exists, whether it should, or what a person ought to do.
+var adviceWords = map[string]bool{
+	"should": true, "must": true, "recommend": true, "advise": true,
+	"legal": true, "lawful": true, "illegal": true,
+	"penalty": true, "evade": true,
+}
+
+// advicePhrases are multi-word phrases that constitute advice or causal reasoning.
+var advicePhrases = [][]string{
+	{"because", "of"}, {"due", "to"}, {"in", "your", "opinion"},
+}
+
+// hasFabricatedClaim reports whether outside (the model's text with
+// placeholders already removed) names a known label that is not in this
+// decision's labels.
+func hasFabricatedClaim(outside string, labels map[string]bool) bool {
+	textWords := textToWords(outside)
+	for _, entry := range claimVocab {
+		if labels[entry.lower] {
+			continue
+		}
+		if containsWordSequence(textWords, entry.words) {
+			return true
+		}
+	}
+	return false
+}
+
+// hasAdviceWording reports whether outside (the model's text with placeholders
+// removed) contains advice, causal reasoning or legal language.
+func hasAdviceWording(outside string) bool {
+	textWords := textToWords(outside)
+	for _, w := range textWords {
+		if adviceWords[w] {
+			return true
+		}
+	}
+	for _, phrase := range advicePhrases {
+		if containsWordSequence(textWords, phrase) {
+			return true
+		}
+	}
+	return false
+}
+
+// hasEmptyClaim reports whether the model's text references no rule at all:
+// no placeholder and no known decision label from the closed vocabulary.
+func hasEmptyClaim(text string, labels map[string]bool) bool {
+	if placeholderRE.MatchString(text) {
+		return false
+	}
+	textWords := textToWords(text)
+	for _, entry := range claimVocab {
+		if labels[entry.lower] && containsWordSequence(textWords, entry.words) {
+			return false
+		}
+	}
+	return true
+}
