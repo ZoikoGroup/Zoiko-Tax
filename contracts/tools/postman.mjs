@@ -210,7 +210,7 @@ const FOLDERS = [
     ],
     operations: [
       "getCoverage",
-      "createQuote", "commitTransaction", "getDecision", "listDecisions", "replayDecision", "listDecisionJournals", "listDecisionResponsibility",
+      "createQuote", "commitTransaction", "getDecision", "listDecisions", "replayDecision", "explainDecision", "listDecisionJournals", "listDecisionResponsibility",
       "getSubledgerBalances", "listObligations", "getObligation", "explainObligation", "transitionObligation",
       "createCompliancePackage", "getCompliancePackage", "listCompliancePackages", "prepareCompliancePackage",
       "reviewCompliancePackage", "approveCompliancePackage", "submitCompliancePackage",
@@ -456,6 +456,12 @@ const OPERATION_TESTS = {
     "  pm.expect([200, 403, 503]).to.include(pm.response.code);",
     "  if (pm.response.code === 200) { pm.expect(pm.response.json().authoritative).to.eql(false); }",
     "  if (pm.response.code === 403) { pm.expect(pm.response.json().ztx_reason_code).to.eql('AI_DATA_CLASS_REFUSED'); }",
+    "});",
+  ],
+  explainDecision: [
+    "pm.test('ADR-0006 — advisory, refused by the AI rules, or not available here; never authoritative', function () {",
+    "  pm.expect([200, 403, 503]).to.include(pm.response.code);",
+    "  if (pm.response.code === 200) { pm.expect(pm.response.json().authoritative).to.eql(false); }",
     "});",
   ],
   transitionObligation: [
@@ -1103,6 +1109,8 @@ const ACCEPTED_OUTCOMES = {
   // 403 is still possible for a governance refusal (kill switch, residency,
   // authority), and a cell with no service answers 503.
   explainObligation: ["403", "503"],
+  // The same for a decision: advisory, refused by governance, or not wired.
+  explainDecision: ["403", "503"],
   // The example proposal id is fixed, so a second run finds its decision already
   // recorded (409), and a cell with no decision service answers 503.
   recordClassificationDecision: ["409", "503"],

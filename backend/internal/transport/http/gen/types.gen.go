@@ -1698,6 +1698,42 @@ func (e DashboardResearch) Valid() bool {
 	}
 }
 
+// Defines values for DecisionExplanationAuthoritative.
+const (
+	DecisionExplanationAuthoritativeFalse DecisionExplanationAuthoritative = false
+)
+
+// Valid indicates whether the value is a known member of the DecisionExplanationAuthoritative enum.
+func (e DecisionExplanationAuthoritative) Valid() bool {
+	switch e {
+	case DecisionExplanationAuthoritativeFalse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DecisionExplanationStatus.
+const (
+	DecisionExplanationStatusABSTAINED      DecisionExplanationStatus = "ABSTAINED"
+	DecisionExplanationStatusANSWERED       DecisionExplanationStatus = "ANSWERED"
+	DecisionExplanationStatusREVIEWREQUIRED DecisionExplanationStatus = "REVIEW_REQUIRED"
+)
+
+// Valid indicates whether the value is a known member of the DecisionExplanationStatus enum.
+func (e DecisionExplanationStatus) Valid() bool {
+	switch e {
+	case DecisionExplanationStatusABSTAINED:
+		return true
+	case DecisionExplanationStatusANSWERED:
+		return true
+	case DecisionExplanationStatusREVIEWREQUIRED:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DeliveryStatus.
 const (
 	DeliveryStatusDEAD      DeliveryStatus = "DEAD"
@@ -9488,6 +9524,52 @@ type DecisionDigests struct {
 	// different digest, and comparing the two without it would be wrong.
 	Result Digest `json:"result"`
 }
+
+// DecisionExplanation An advisory explanation of the rules one committed decision applied. `authoritative` is always false; a
+// person reads it against the decision's own figures.
+//
+// `status` says what the AI plane contributed. `ANSWERED` carries the explanation and the id it cites, which
+// is the decision that was sent. `ABSTAINED` means the Gateway answered and set the explanation aside.
+// `REVIEW_REQUIRED` means the AI plane was unavailable, not configured in this cell, answered with something
+// that cannot be used, or the decision cannot be explained. Only `ANSWERED` carries `explanation`.
+// `reviewReason` is a fixed reason code and never holds model text.
+type DecisionExplanation struct {
+	Authoritative DecisionExplanationAuthoritative `json:"authoritative"`
+
+	// CitedIds The ids the explanation cites. Each is the decision that was sent. Empty unless `status` is `ANSWERED`.
+	CitedIds []DecisionID `json:"citedIds"`
+
+	// DecisionID A decision identifier: a UUIDv7 in lowercase canonical form
+	// (ADR-0012 §2.1). Sortable by creation, never recycled.
+	DecisionID DecisionID `json:"decisionId"`
+
+	// Explanation Plain-language text. Present only when `status` is `ANSWERED`. The model wrote the words and the service
+	// filled in the figures from the stored decision, so the text quotes the decision's amounts and rates and is
+	// held at their class, P5, exactly as the obligation explanation is. It is never sent back to the AI plane
+	// (`aiAllowed: NONE`) and never written into the decision or its evidence.
+	Explanation *string `json:"explanation,omitempty"`
+
+	// Provenance Which governed use case, model, provider, prompt and AI train produced an output (ADR-0006 §2.7).
+	Provenance *AiProvenance `json:"provenance,omitempty"`
+
+	// ReviewReason Present unless `status` is `ANSWERED`. With `REVIEW_REQUIRED`: `AI_GATEWAY_UNAVAILABLE`,
+	// `AI_GATEWAY_NOT_CONFIGURED`, `AI_GATEWAY_REPLY_UNEVIDENCED`, `AI_EXPLANATION_REPLY_UNUSABLE` (a reply with
+	// no usable status, no citation, a citation to a decision that was not sent, or text that holds a digit
+	// outside a placeholder or a placeholder that was not offered) or `AI_EXPLANATION_NOT_SUPPORTED` (a
+	// decision with no location-aware document, or too many components to send). With `ABSTAINED`:
+	// `AI_EXPLANATION_ABSTAINED` or `AI_EXPLANATION_REFUSED`.
+	ReviewReason *string                   `json:"reviewReason,omitempty"`
+	Status       DecisionExplanationStatus `json:"status"`
+
+	// ValidatorVersion The version of the answer check that passed the explanation, as the Gateway reported it. Absent when none was reported.
+	ValidatorVersion *string `json:"validatorVersion,omitempty"`
+}
+
+// DecisionExplanationAuthoritative defines model for DecisionExplanation.Authoritative.
+type DecisionExplanationAuthoritative bool
+
+// DecisionExplanationStatus defines model for DecisionExplanation.Status.
+type DecisionExplanationStatus string
 
 // DecisionID A decision identifier: a UUIDv7 in lowercase canonical form
 // (ADR-0012 §2.1). Sortable by creation, never recycled.

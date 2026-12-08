@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, test } from 'node:test'
+
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+
+import {
+  AI_LABEL, DECISION_EXACT_HEADING, DECISION_EXPLAIN_ESCALATION_LINE, DECISION_WORDING_HEADING,
+} from '../src/components/ai/aiLabel.ts'
+import { DecisionExplainCard, ExactFigures } from '../src/pages/determine/DecisionExplainPanel.tsx'
+import { viewOfDecisionExplanation } from '../src/pages/determine/viewOfDecisionExplanation.ts'
+import { ExplanationBody } from '../src/pages/obligations/ObligationExplainPanel.tsx'
+import { viewOfExplanationWaiting } from '../src/pages/obligations/viewOfExplanation.ts'
+import { SLOW_AFTER_MS } from '../src/pages/intelligence/viewOfProposal.ts'
+
+const ID = '01920a4d-1b2c-7d3e-8f40-5a6b7c8d9e02'
+const TEXT = 'The rule xt.voice-tax charged 3.20 USD.'
+const MARKER = 'raw-error-marker-text'
+const DOC = {
+  currency: 'USD', state: 'RESOLVED', trace: [],
+  totals: { net: '40.00', customerTax: '3.20', customerTotal: '43.20' },
+  items: [{ key: 'v', components: [{ id: 'xt.voice-tax', version: '2026-01-01', treatment: 'CUSTOMER_CHARGE' }] }],
+}
+
+const reply = (over = {}) => ({
+  kind: 'reply',
+  reply: { decisionId: ID, status: 'ANSWERED', explanation: TEXT, citedIds: [ID], authoritative: false,
+    provenance: { useCase: 'explain-decision-rules', invocationId: 'call-id-1' }, ...over },
+})
+const review = (reviewReason) => ({ kind: 'reply', reply: { decisionId: ID, status: 'REVIEW_REQUIRED', reviewReason, citedIds: [], authoritative: false } })
+const apiError = (status, reasonCode = 'X_CODE') =>
+  ({ kind: 'failure', error: Object.assign(new Error(`POST failed ${MARKER}`), { status, reasonCode }) })
+const view = (ending, ms = 2000) => viewOfDecisionExplanation(ending, ms, ID)
+const copy = { sourceLine: 'SRC', escalationLine: DECISION_EXPLAIN_ESCALATION_LINE, citedLabel: 'Cited decision', wordingHeading: DECISION_WORDING_HEADING, exact: createElement(ExactFigures, { document: DOC }) }
+const body = (v, slow = null) => renderToStaticMarkup(createElement(ExplanationBody, { view: v, slow, shownElapsed: v?.elapsed ?? null, onRetry() {}, onClose() {}, copy }))
+
+describe('the endings of a decision explanation', () => {
+  test('answered carries the sentence and the cited decision, and says the service filled the figures', () => {
+    const v = view(reply())
+    assert.equal(v.state, 'answered')
+    assert.equal(v.explanation, TEXT)
+    assert.deepEqual(v.citedIds, [ID])
+    assert.match(v.sentence, /filled in by the service, not written by the AI/)
+  })
+  test('every other ending has no text, even when the reply carries some', () => {
+    const endings = [
+      reply({ status: 'ABSTAINED' }), reply({ status: 'REVIEW_REQUIRED', reviewReason: 'AI_EXPLANATION_REPLY_UNUSABLE' }),
+      reply({ status: 'nonsense' }), reply({ status: undefined }), reply({ citedIds: [] }),
+      reply({ citedIds: ['01920a4d-1b2c-7d3e-8f40-5a6b7c8d9eff'] }), reply({ explanation: '  ' }),
+      review('AI_EXPLANATION_NOT_SUPPORTED'), review('AI_GATEWAY_UNAVAILABLE'),
+      apiError(403, 'AI_DATA_CLASS_REFUSED'), apiError(403, 'AI_KILL_SWITCH_ENGAGED'), apiError(403, 'FORBIDDEN'),
+      apiError(404), apiError(503), apiError(500),
+    ]
+    for (const e of endings) {
+      const v = view(e)
+      assert.equal(v.explanation, null)
+      assert.equal(v.state === 'answered', false)
+      assert.deepEqual(v.citedIds, [])
+    }
+  })
+  test('a decision that cannot be explained has its own words and no retry', () => {
+    const v = view(review('AI_EXPLANATION_NOT_SUPPORTED'))
+    assert.equal(v.state, 'review')
+    assert.equal(v.retry, false)
+    assert.match(v.headline, /cannot be explained here/)
+  })
+  test('a person without the role is told who can ask, and to raise it with the reviewer', () => {
+    const v = view(apiError(403, 'FORBIDDEN'))
+    assert.match(v.sentence, /operator or an analyst/)
+    assert.match(v.sentence, /reviewer/)
+  })
+  test('no ending says obligation or row, and none shows the raw error text, status or reason code', () => {
+    const every = [
+      reply(), reply({ status: 'ABSTAINED' }), review('AI_GATEWAY_UNAVAILABLE'), review('AI_GATEWAY_NOT_CONFIGURED'),
+      review('AI_GATEWAY_REPLY_UNEVIDENCED'), review('AI_EXPLANATION_REPLY_UNUSABLE'), review('AI_EXPLANATION_NOT_SUPPORTED'), review('OTHER'),
+      apiError(400), apiError(401), apiError(403, 'AI_DATA_CLASS_REFUSED'), apiError(403, 'AI_KILL_SWITCH_ENGAGED'),
+      apiError(403, 'FORBIDDEN'), apiError(404), apiError(503), apiError(500), { kind: 'failure', error: new Error(MARKER) },
+    ]
+    for (const e of every) {
+      const v = view(e)
+      const said = `${v.headline} ${v.sentence}`
+      assert.ok(!/obligation|\brow\b/i.test(said), said)
+      assert.ok(!said.includes(MARKER) && !/REVIEW_REQUIRED|ABSTAINED|AI_[A-Z_]+/.test(said), said)
+    }
+  })
+})
+
+describe('what the panel renders', () => {
+  test('answered: the AI label, "Wording (AI)" over the sentence, "Exact (engine)" over the figures, rule id and call record', () => {
+    const html = body(view(reply()))
+    const at = (s) => html.indexOf(s)
+    assert.ok(html.includes(AI_LABEL))
+    assert.ok(at(DECISION_WORDING_HEADING) > 0 && at(TEXT) > at(DECISION_WORDING_HEADING))
+    assert.ok(at(DECISION_EXACT_HEADING) > at(TEXT))
+    assert.match(html, /Net 40\.00 · Tax 3\.20 · Total 43\.20 USD/)
+    assert.match(html, /xt\.voice-tax · since 2026-01-01/)
+    assert.match(html, /call-id-1/)
+    assert.match(html, /Think this is wrong\? Raise it with your reviewer\./)
+    assert.ok(!/flag/i.test(html))
+    assert.match(html, /role="status" aria-live="polite"/)
+  })
+  test('asking, slow, abstained, review and refused show no sentence, no figures and no label', () => {
+    const states = [null, view(reply({ status: 'ABSTAINED' })), view(review('AI_EXPLANATION_NOT_SUPPORTED')), view(apiError(403, 'AI_KILL_SWITCH_ENGAGED')), view(apiError(403, 'FORBIDDEN'))]
+    for (const v of states) {
+      const html = body(v)
+      assert.ok(!html.includes(TEXT) && !html.includes('43.20') && !html.includes(DECISION_EXACT_HEADING) && !html.includes(DECISION_WORDING_HEADING))
+      assert.match(html, /role="status" aria-live="polite"/)
+    }
+    assert.match(body(null), /Asking the AI/)
+    assert.match(body(null, viewOfExplanationWaiting(SLOW_AFTER_MS + 1000)), /Still waiting for the AI/)
+  })
+  test('the card starts as a button and asks nothing until pressed', () => {
+    const html = renderToStaticMarkup(createElement(DecisionExplainCard, { decisionId: ID, document: DOC }))
+    assert.match(html, /Explain the rules/)
+    assert.ok(!/role="status"/.test(html))
+  })
+})
+
+describe('the panel source', () => {
+  const read = (f) => readFileSync(join(process.cwd(), 'src', 'pages', 'determine', f), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
+  test('prints no status, reason code or error text, and calls the SDK once per attempt with a signal', () => {
+    const src = read('DecisionExplainPanel.tsx')
+    assert.ok(!/reasonCode|reviewReason|\.status\b|\.message\b/.test(src))
+    assert.match(src, /ztax\.explainDecision\(decisionId, controller\.signal\)/)
+    assert.match(src, /controller\.abort\(\)/)
+    assert.match(src, /if \(controller\.signal\.aborted\) return/)
+  })
+  test('it takes focus, closes on Escape pressed inside it, and gives focus back to the button', () => {
+    const src = read('DecisionExplainPanel.tsx')
+    assert.match(src, /panelRef\.current\?\.focus\(\)/)
+    assert.match(src, /panel\.addEventListener\('keydown'/)
+    assert.match(src, /e\.key === 'Escape'/)
+    assert.match(src, /buttonRef\.current\?\.focus\(\)/)
+  })
+  test('the page mounts it under the engine result with the loaded decision id', () => {
+    const src = read('DecisionTab.tsx')
+    assert.ok(src.indexOf('<DeterminationCard') < src.indexOf('<DecisionExplainCard decisionId={d.id}'))
+  })
+  test('the panel reads no figure from the service reply: the figures it shows come from the document', () => {
+    assert.ok(!/reply\./.test(read('DecisionExplainPanel.tsx')))
+  })
+})

@@ -68,3 +68,24 @@ export const AI_DECIDED_BY_OTHER = 'Decided by another person'
 
 /** Shown in place of the Decided time when the service's value is missing or not a time. */
 export const AI_TIME_NOT_AVAILABLE = 'Time not available'
+
+/**
+ * The heading and line above the engine's own figures on a decision. They say what
+ * the figures are, so a person can tell them from an AI explanation beneath them.
+ */
+export const EXACT_RESULT_HEADING = 'Exact result from the engine'
+export const EXACT_RESULT_LINE = 'These figures come from the deterministic engine and do not use AI.'
+export const RULES_APPLIED_HEADING = 'Rules applied'
+
+/**
+ * The lines on a decision's explanation. The model saw only the names of the
+ * rules, so the source line says that, and "flag as wrong" is a sentence, not a
+ * control: there is no route to flag it to.
+ */
+export const DECISION_EXPLAIN_SOURCE_LINE =
+  'Based only on the names of the rules in this decision. No tax rule or regulation was consulted, and the AI was not shown any figure.'
+export const DECISION_EXPLAIN_ESCALATION_LINE = 'Think this is wrong? Raise it with your reviewer.'
+export const DECISION_WORDING_HEADING = 'Wording (AI)'
+export const DECISION_EXACT_HEADING = 'Exact (engine)'
+export const DECISION_EXACT_NOTE =
+  'The figures in the sentence were filled in by the service from the stored decision. The AI did not write them.'

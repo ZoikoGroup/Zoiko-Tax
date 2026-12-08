@@ -2177,6 +2177,105 @@ paths:
         "500": { $ref: "#/components/responses/Internal" }
         "503": { $ref: "#/components/responses/Unavailable" }
 
+  /v1/decisions/{decisionId}/explanation:
+    post:
+      operationId: explainDecision
+      tags: [determination]
+      summary: Ask the AI plane to explain the rules one committed decision applied
+      description: |
+        `OPERATOR` or `ANALYST`. Sends the **rule labels** of one committed
+        decision of the caller's own tenant to the Governed Model Gateway under
+        the `explain-decision-rules` use case (ADR-0006) and returns the
+        sentence it writes. The request has no body: the tenant comes from the
+        session and the decision from the store, so a caller cannot choose what
+        is sent. A quote is not stored and cannot be explained.
+
+        The explanation is **advisory and never authoritative**. It is not a
+        determination, an assessment or tax advice, and nothing in this
+        response changes the decision, its result or its digests. The
+        deterministic figures are the decision itself; this is wording about
+        them.
+
+        **The model never sees a figure.** The call sends only labels (class
+        P0): rule ids and versions, regime, authority, tax type, treatment,
+        rate kind, situs rule and outcome, service family, states and reason
+        codes, and the bundle id. No amount, rate, base, jurisdiction, party
+        reference, trace detail or emitted text is sent, and the call declares
+        data class P0. The model writes its sentence with named placeholders
+        such as `{net}` or `{c1_amount}`, which are a closed list this service
+        offered. After the answer has passed its checks, the service refuses
+        any digit outside a placeholder and any placeholder it did not offer,
+        and then fills each placeholder with the decision's own stored decimal
+        string. The figures in `explanation` are therefore exact, and the
+        wording around them is the model's.
+
+        The answer is checked twice: by the AI Gateway, and here. `explanation`
+        is returned only when the Gateway reports `ANSWERED`, `citedIds` is
+        exactly the decision that was sent, and the text passes the placeholder
+        check. Any other answer carries no explanation text. A decision with no
+        location-aware document, or with too many components to send, is not
+        explained: `REVIEW_REQUIRED` with `AI_EXPLANATION_NOT_SUPPORTED`, and
+        nothing is sent.
+
+        When the AI plane cannot help, the answer is still `200`: a Gateway
+        with no approved provider, one that is down or slow, a reply without
+        its provenance, or a reply that cannot be used give
+        `status: REVIEW_REQUIRED` with the reason in `reviewReason` and no
+        explanation. `status: ABSTAINED` means the Gateway answered and set the
+        explanation aside. Quote and commit are unaffected by any of them. A
+        decision of another tenant, or one that does not exist, is `404`. A cell
+        with no determination or no explanation service wired answers `503`. A
+        governance refusal (kill switch, residency, authority, data class) is a
+        `403` with the Gateway's reason code.
+      parameters:
+        - $ref: "#/components/parameters/DecisionId"
+      responses:
+        "200":
+          description: The advisory explanation with the provenance that produced it, or why there is none.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DecisionExplanation"
+              examples:
+                default:
+                  summary: An explanation whose figures the service filled in
+                  value:
+                    decisionId: 01920a4b-7c3e-7d21-9f40-3c1a2b4d5e6f
+                    status: ANSWERED
+                    explanation: The XT voice tax applied at a rate of 0.08 to a base of 40.00, giving 3.20 of tax, and the customer total is 43.20 USD.
+                    citedIds: [01920a4b-7c3e-7d21-9f40-3c1a2b4d5e6f]
+                    validatorVersion: explanation_guard@1
+                    authoritative: false
+                    provenance:
+                      useCase: explain-decision-rules
+                      modelProfile: model:explain-2027.03
+                      providerProfile: provider:approved-a
+                      promptProfile: prompt:explain-decision-rules-v1
+                      aiTrainVersion: ai-2027.03.1
+                      invocationId: call-id-1
+                abstained:
+                  summary: The Gateway set the answer aside
+                  value:
+                    decisionId: 01920a4b-7c3e-7d21-9f40-3c1a2b4d5e6f
+                    status: ABSTAINED
+                    reviewReason: AI_EXPLANATION_ABSTAINED
+                    citedIds: []
+                    authoritative: false
+                aiUnavailable:
+                  summary: The AI plane could not help
+                  value:
+                    decisionId: 01920a4b-7c3e-7d21-9f40-3c1a2b4d5e6f
+                    status: REVIEW_REQUIRED
+                    reviewReason: AI_GATEWAY_UNAVAILABLE
+                    citedIds: []
+                    authoritative: false
+        "400": { $ref: "#/components/responses/Validation" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
   /v1/decisions/{decisionId}/journals:
     get:
       operationId: listDecisionJournals
@@ -18289,6 +18388,58 @@ components:
           type: array
           description: The ids the explanation cites. Each is the obligation that was sent. Empty unless `status` is `ANSWERED`.
           items: { $ref: "#/components/schemas/ObligationId" }
+        validatorVersion:
+          x-ztax-privacy: { class: P0 }
+          type: string
+          description: The version of the answer check that passed the explanation, as the Gateway reported it. Absent when none was reported.
+        authoritative:
+          x-ztax-privacy: { class: P0 }
+          type: boolean
+          enum: [false]
+        provenance: { $ref: "#/components/schemas/AiProvenance" }
+
+    DecisionExplanation:
+      type: object
+      title: DecisionExplanation
+      description: |
+        An advisory explanation of the rules one committed decision applied. `authoritative` is always false; a
+        person reads it against the decision's own figures.
+
+        `status` says what the AI plane contributed. `ANSWERED` carries the explanation and the id it cites, which
+        is the decision that was sent. `ABSTAINED` means the Gateway answered and set the explanation aside.
+        `REVIEW_REQUIRED` means the AI plane was unavailable, not configured in this cell, answered with something
+        that cannot be used, or the decision cannot be explained. Only `ANSWERED` carries `explanation`.
+        `reviewReason` is a fixed reason code and never holds model text.
+      additionalProperties: false
+      required: [decisionId, status, citedIds, authoritative]
+      properties:
+        decisionId: { $ref: "#/components/schemas/DecisionId" }
+        status:
+          x-ztax-privacy: { class: P0 }
+          type: string
+          enum: [ANSWERED, ABSTAINED, REVIEW_REQUIRED]
+        reviewReason:
+          x-ztax-privacy: { class: P0 }
+          type: string
+          description: |
+            Present unless `status` is `ANSWERED`. With `REVIEW_REQUIRED`: `AI_GATEWAY_UNAVAILABLE`,
+            `AI_GATEWAY_NOT_CONFIGURED`, `AI_GATEWAY_REPLY_UNEVIDENCED`, `AI_EXPLANATION_REPLY_UNUSABLE` (a reply with
+            no usable status, no citation, a citation to a decision that was not sent, or text that holds a digit
+            outside a placeholder or a placeholder that was not offered) or `AI_EXPLANATION_NOT_SUPPORTED` (a
+            decision with no location-aware document, or too many components to send). With `ABSTAINED`:
+            `AI_EXPLANATION_ABSTAINED` or `AI_EXPLANATION_REFUSED`.
+        explanation:
+          x-ztax-privacy: { class: P5, purposes: [PURP-AI-ASSIST, PURP-EVID], retention: RET-EVIDENCE, redaction: NO_LOG, aiAllowed: NONE }
+          type: string
+          description: |
+            Plain-language text. Present only when `status` is `ANSWERED`. The model wrote the words and the service
+            filled in the figures from the stored decision, so the text quotes the decision's amounts and rates and is
+            held at their class, P5, exactly as the obligation explanation is. It is never sent back to the AI plane
+            (`aiAllowed: NONE`) and never written into the decision or its evidence.
+        citedIds:
+          type: array
+          description: The ids the explanation cites. Each is the decision that was sent. Empty unless `status` is `ANSWERED`.
+          items: { $ref: "#/components/schemas/DecisionId" }
         validatorVersion:
           x-ztax-privacy: { class: P0 }
           type: string

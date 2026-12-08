@@ -8,6 +8,8 @@ import {
   Amount, Card, Columns, Field, Id, Loaded, Outcome, Raw, Status, Submit, useAction, useLoad,
 } from '../../ui/kit'
 import { DeterminationCard } from '../locations/document'
+import { DecisionExplainCard } from './DecisionExplainPanel'
+import { ExactResultHeader } from './ExactResultHeader'
 import { RecentDecisions } from '../recent'
 import { DecisionFacts } from './QuoteCommitTab'
 import { CURRENCY, EmittedTable, Invalid, isDecimal, isNotFound, KeyNote, KV, useIdempotencyKey } from './shared'
@@ -56,7 +58,11 @@ const DecisionView = ({ id, onOpenRefund }: { id: string; onOpenRefund: (id: str
             <Raw value={d} label="Full decision" />
           </Card>
           {d.document === undefined ? null : (
-            <DeterminationCard determination={d.document} title="Decided at the location" />
+            <>
+              <ExactResultHeader document={d.document} />
+              <DeterminationCard determination={d.document} title="Decided at the location" />
+              <DecisionExplainCard decisionId={d.id} document={d.document} />
+            </>
           )}
           <Columns>
             <ReplayCard id={id} />

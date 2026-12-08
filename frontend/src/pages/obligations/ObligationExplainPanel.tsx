@@ -9,7 +9,7 @@
  * anywhere else on the page leaves it open. The page gives focus back to the
  * row's button.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { AI_EXPLAIN_ESCALATION_LINE, AI_EXPLAIN_SOURCE_LINE, AI_LABEL } from '../../components/ai/aiLabel'
 import { EndingText } from '../../components/ai/EndingText'
@@ -29,12 +29,26 @@ type Phase = { readonly kind: 'asking' } | { readonly kind: 'done'; readonly vie
  * came from, the text, then two plain lines about its source and what to do), and the buttons. A function of the view alone, so a
  * test can render any ending.
  */
-export const ExplanationBody = ({ view, slow, shownElapsed, onRetry, onClose }: {
+export interface ExplanationCopy {
+  readonly sourceLine: string
+  readonly escalationLine: string
+  readonly citedLabel: string
+  /** Headed blocks around the sentence, for an answer whose figures are not the AI's. */
+  readonly wordingHeading?: string
+  readonly exact?: ReactNode
+}
+
+const OBLIGATION_COPY: ExplanationCopy = {
+  sourceLine: AI_EXPLAIN_SOURCE_LINE, escalationLine: AI_EXPLAIN_ESCALATION_LINE, citedLabel: 'Cited row',
+}
+
+export const ExplanationBody = ({ view, slow, shownElapsed, onRetry, onClose, copy = OBLIGATION_COPY }: {
   view: ExplanationView | null
   slow: ExplanationView | null
   shownElapsed: string | null
   onRetry: () => void
   onClose: () => void
+  copy?: ExplanationCopy
 }) => (
   <>
     {/* One status region that is always on the panel, so a change in it is announced once. */}
@@ -57,11 +71,13 @@ export const ExplanationBody = ({ view, slow, shownElapsed, onRetry, onClose }: 
         ) : (
           <p className="ztax-note muted" style={{ marginTop: 8, marginBottom: 0 }}>{view.sourceNote.text}</p>
         )}
+        {copy.wordingHeading === undefined ? null : <p className="ztax-note ztax-intel-strong" style={{ marginBottom: 0 }}>{copy.wordingHeading}</p>}
         <p style={{ margin: '8px 0' }}>{view.explanation}</p>
-        <p className="ztax-note muted" style={{ marginTop: 0, marginBottom: 4 }}>{AI_EXPLAIN_SOURCE_LINE}</p>
-        <p className="ztax-note muted ztax-intel-flush">{AI_EXPLAIN_ESCALATION_LINE}</p>
+        {copy.exact ?? null}
+        <p className="ztax-note muted" style={{ marginTop: 0, marginBottom: 4 }}>{copy.sourceLine}</p>
+        <p className="ztax-note muted ztax-intel-flush">{copy.escalationLine}</p>
         <dl className="ztax-kv">
-          <dt>Cited row</dt>
+          <dt>{copy.citedLabel}</dt>
           <dd>{view.citedIds.map((id) => <span key={id}><Id value={id} />{' '}</span>)}</dd>
           {view.evidenceId === null ? null : (
             <>

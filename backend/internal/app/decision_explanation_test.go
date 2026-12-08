@@ -1,0 +1,595 @@
+package app_test
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/zoikogroup/zoikotax/backend/internal/adapter/gateway"
+	"github.com/zoikogroup/zoikotax/backend/internal/adapter/gateway/gatewaytest"
+	"github.com/zoikogroup/zoikotax/backend/internal/app"
+	"github.com/zoikogroup/zoikotax/backend/internal/domain/ai"
+	"github.com/zoikogroup/zoikotax/backend/internal/domain/errs"
+	"github.com/zoikogroup/zoikotax/backend/internal/domain/evidence"
+	"github.com/zoikogroup/zoikotax/backend/internal/domain/fiscal"
+	"github.com/zoikogroup/zoikotax/backend/internal/domain/id"
+	"github.com/zoikogroup/zoikotax/backend/internal/domain/privacy"
+	"github.com/zoikogroup/zoikotax/backend/internal/domain/security"
+	"github.com/zoikogroup/zoikotax/backend/internal/domain/taxation"
+	"github.com/zoikogroup/zoikotax/backend/internal/fiscaltest"
+)
+
+// The decision explanation service. Every test runs the real gateway.Client over
+// gatewaytest.Fake, so the policy gate, the breaker and the provenance check are
+// the real ones. Synthetic decisions only.
+
+// The stored strings the figures must come from. None of them may reach the model.
+const (
+	dNet, dTax, dTotal, dRate, dBase = "40.00", "3.20", "43.20", "0.08", "40.00"
+	dJurisdiction                    = "jurisdiction:xt"
+	dSeller, dCustomer               = "TELCO-A", "CUST-1"
+	dDetail                          = "RAW 40.00 -> 3.20 under HALF_UP"
+	dEmittedText                     = "EMITTED-TEXT-MARKER"
+)
+
+type decisionReaderStub struct {
+	rd app.RecordedDecision
+	// scoped, when true, reads under the session's tenant like the store.
+	scoped bool
+}
+
+func (r decisionReaderStub) Decision(ctx context.Context, did id.DecisionID) (app.RecordedDecision, error) {
+	if r.scoped {
+		sc, _ := security.From(ctx)
+		if r.rd.Record.TenantID != sc.Tenant() || r.rd.Record.DecisionID != did {
+			return app.RecordedDecision{}, errs.New(errs.CategoryNotFound, errs.ReasonNotFound, "not found")
+		}
+	}
+	return r.rd, nil
+}
+
+func syntheticDecision(t *testing.T, tenant id.TenantID) app.RecordedDecision {
+	t.Helper()
+	usd := fiscal.Currency("USD")
+	m := func(s string) fiscal.Money { return fiscaltest.Money(t, s, usd) }
+	base := m(dBase)
+	did := id.NewDecisionID(uuid.Must(uuid.NewV7()))
+	return app.RecordedDecision{
+		Record: evidence.Record{
+			DecisionID: did, TenantID: tenant, BusinessKey: "INV-SECRET-REF", Outcome: "ADVISORY", Reason: "NOT_AUTHORITATIVE",
+			BundleID: "training-telecom-2026.10", EventTime: time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC),
+		},
+		Result: evidence.Result{
+			Document: &taxation.Result{
+				State: "RESOLVED", Reason: "NOT_AUTHORITATIVE", Currency: usd, PriceMode: "EXCLUSIVE",
+				ProfileVersion: "2026.10.1", GraphVersion: "training-2026.10",
+				Totals: &taxation.Totals{
+					Net: m(dNet), CustomerTax: m(dTax), CustomerTotal: m(dTotal), ProviderAccrual: m("0.00"), ReverseCharge: m("0.00"),
+				},
+				Items: []taxation.ItemResult{{
+					Key: "voice-line-key", Line: "voice", SKU: "SKU-7", Service: "MOBILE_VOICE", Amount: m(dNet), State: "RESOLVED",
+					SitusOutcome: "DOMESTIC", SitusRule: "training-consumer", Applicable: []string{dJurisdiction},
+					PlaceOfSupply: dJurisdiction, CustomerRole: "B2C", Supply: "SERVICE", Regime: "regime:xt-training",
+					Components: []taxation.ComponentResult{{
+						ID: "xt.voice-tax", Version: "2026-01-01", Regime: "regime:xt-training", Jurisdiction: dJurisdiction,
+						Authority: "authority:xt-revenue", TaxType: "TELECOM_TAX", Name: "XT voice tax", Treatment: "CUSTOMER_CHARGE",
+						RateKind: "AD_VALOREM", Rate: dRate, Base: &base, Raw: m(dTax), Amount: m(dTax), Charged: m(dTax),
+						Source: "SRC-ZOIKO-TRAINING-0001", Citation: "Training rule: 8% of the voice base.",
+					}},
+				}},
+				Trace: []taxation.Step{{Item: "voice-line-key", Step: "ROUND", Detail: dDetail}},
+			},
+			Emitted: nil,
+		},
+	}
+}
+
+func decisionPolicy(t *testing.T) ai.Policy {
+	t.Helper()
+	p, err := ai.NewPolicy([]ai.UseCasePolicy{{
+		UseCase: app.ExplainDecisionUseCase, Owner: "lane-l",
+		MaxAuthority: ai.AuthorityOutcomeA1, MaxRiskTier: ai.RiskTierT1,
+		PermittedRegions: []string{explainCell}, PermittedDataClasses: []privacy.Class{privacy.P0},
+	}}, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+type decisionRig struct {
+	svc       *app.DecisionExplanationService
+	transport *gatewaytest.Fake
+	rd        app.RecordedDecision
+}
+
+func newDecisionRig(t *testing.T, text string) *decisionRig {
+	t.Helper()
+	rd := syntheticDecision(t, tenantID)
+	transport := &gatewaytest.Fake{Reply: decisionReply(rd.Record.DecisionID.String(), text)}
+	client := explainClient(t, transport, decisionPolicy(t), explainCell, nil)
+	return &decisionRig{svc: app.NewDecisionExplanationService(client, decisionReaderStub{rd: rd, scoped: true}), transport: transport, rd: rd}
+}
+
+func decisionReply(decisionID, text string) gateway.Reply {
+	r := goodRouting()
+	r.PromptProfile = "prompt:explain-decision-rules-v1"
+	r.Fields = map[string]string{
+		"status": "ANSWERED", "cited_ids": `["` + decisionID + `"]`, "validator_version": "explanation_guard@1", "explanation": text,
+	}
+	return r
+}
+
+func (r *decisionRig) explain(ctx context.Context) (app.DecisionExplanationOutcome, error) {
+	return r.svc.Explain(ctx, r.rd.Record.DecisionID)
+}
+
+var placeholderListRE = regexp.MustCompile(`"placeholders":\[[^\]]*\]`)
+
+const goodTemplate = "The {c1_id} rule applied a rate of {c1_rate} to a base of {c1_base}, charging {c1_amount} {currency}; " +
+	"net {net}, tax {customer_tax}, customer total {customer_total} under bundle {bundle_id}."
+
+func TestAFilledExplanationCarriesTheStoredFiguresAndTheModelsWords(t *testing.T) {
+	rig := newDecisionRig(t, goodTemplate)
+	o, err := rig.explain(as(security.RoleAnalyst))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "The xt.voice-tax rule applied a rate of 0.08 to a base of 40.00, charging 3.20 USD; " +
+		"net 40.00, tax 3.20, customer total 43.20 under bundle training-telecom-2026.10."
+	if o.Status != app.ExplanationAnswered || o.ReviewReason != "" || o.Explanation != want {
+		t.Fatalf("outcome = %+v\nwant text %q", o, want)
+	}
+	if len(o.CitedIDs) != 1 || o.CitedIDs[0] != rig.rd.Record.DecisionID.String() || o.DecisionID != rig.rd.Record.DecisionID {
+		t.Fatalf("cited = %v", o.CitedIDs)
+	}
+	if !o.HasProvenance || o.Provenance.UseCase != app.ExplainDecisionUseCase {
+		t.Fatalf("provenance = %+v", o.Provenance)
+	}
+	// The decision that was read is not touched: the explanation goes nowhere near it.
+	if got := rig.rd.Result.Document.Totals.CustomerTotal.CanonicalString(); got != dTotal {
+		t.Fatalf("the stored total is now %q", got)
+	}
+}
+
+func TestPlaceholdersWithNoValueAreNotOffered(t *testing.T) {
+	// A decision that is not RESOLVED has no totals; a component without a base has no base.
+	rig := newDecisionRig(t, "Net is {net}.")
+	rig.rd.Result.Document.Totals = nil
+	rig.svc = app.NewDecisionExplanationService(
+		explainClient(t, rig.transport, decisionPolicy(t), explainCell, nil), decisionReaderStub{rd: rig.rd, scoped: true})
+	o, err := rig.explain(as(security.RoleAnalyst))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.Status != app.ExplanationReviewRequired || o.ReviewReason != ai.ReasonExplanationReplyUnusable || o.Explanation != "" {
+		t.Fatalf("outcome = %+v, want the unoffered {net} refused", o)
+	}
+}
+
+func TestATextWithAnUnknownPlaceholderOrAStrayBraceIsRefused(t *testing.T) {
+	for name, text := range map[string]string{
+		"unknown name":     "The tax is {tax_total}.",
+		"component absent": "The second rule gave {c2_amount}.",
+		"empty name":       "The tax is {}.",
+		"nested":           "The tax is {{net}}.",
+		"open brace":       "The tax is {net.",
+		"close brace":      "The tax is net}.",
+		"case differs":     "The tax is {NET}.",
+		"padded":           "The tax is { net }.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newDecisionRig(t, text)
+			o, err := rig.explain(as(security.RoleOperator))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationReviewRequired || o.ReviewReason != ai.ReasonExplanationReplyUnusable ||
+				o.Explanation != "" || len(o.CitedIDs) != 0 {
+				t.Fatalf("outcome = %+v, want REVIEW_REQUIRED / unusable with no text", o)
+			}
+		})
+	}
+}
+
+func TestADigitOutsideAPlaceholderIsRefused(t *testing.T) {
+	for name, text := range map[string]string{
+		"a figure":            "The tax is 3.20 in all.",
+		"a figure by itself":  "3",
+		"a digit in a word":   "Rule2 applied.",
+		"after a placeholder": "Tax {customer_tax}0 in all.",
+		"a percent":           "The rate is 8% of {net}.",
+		"arabic-indic digit":  "The tax is ٣ in all.",
+		"a superscript":       "The base is {net}².",
+		"a vulgar fraction":   "About ½ of {net}.",
+		"a roman numeral":     "Rule Ⅳ applied.",
+		"a fullwidth digit":   "The tax is ３ in all.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newDecisionRig(t, text)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationReviewRequired || o.ReviewReason != ai.ReasonExplanationReplyUnusable || o.Explanation != "" {
+				t.Fatalf("outcome = %+v, want the digit refused", o)
+			}
+		})
+	}
+}
+
+// A number written in English words is refused as a digit is: the model may not
+// state a quantity, only name a placeholder.
+func TestANumberWordOutsideAPlaceholderIsRefused(t *testing.T) {
+	for name, text := range map[string]string{
+		"zero":                "The rule charged zero tax.",
+		"a small number":      "Rule applied for one line.",
+		"a teen":              "Applied to thirteen items.",
+		"a ten":               "A rate of eighty on {net}.",
+		"ninety":              "Ninety of {net} applied.",
+		"hundred":             "A hundred of them.",
+		"thousand":            "Over a thousand lines.",
+		"million":             "Millions of lines.",
+		"hyphenated":          "The tax is forty-two in all.",
+		"spaced":              "The tax is forty two in all.",
+		"capitalised":         "TWENTY applied.",
+		"percent":             "The rate is a percent of {net}.",
+		"per cent":            "Eight per cent of {net}.",
+		"cent":                "A cent was added.",
+		"cents":               "Cents were added.",
+		"after a placeholder": "Tax {customer_tax} and fifty more.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newDecisionRig(t, text)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationReviewRequired || o.ReviewReason != ai.ReasonExplanationReplyUnusable || o.Explanation != "" {
+				t.Fatalf("outcome = %+v, want the number word refused", o)
+			}
+		})
+	}
+}
+
+// Ordinary rule wording passes, including words that contain a number word.
+func TestOrdinaryRuleWordingIsNotRefusedAsANumberWord(t *testing.T) {
+	for name, text := range map[string]string{
+		"rule wording":     "The rule {c1_id} applied as a customer charge under the telecom tax, with the regime and authority named in the decision.",
+		"words inside":     "The central tenant authority, a bone, none, often honest, someone's money, and a phone service.",
+		"ordinals":         "The first rule and the second rule applied, and the third did not.",
+		"a hyphen":         "A well-known, ad-valorem rule applied.",
+		"with figures":     "{c1_id} charged {c1_amount} {currency} on {net}, giving {customer_total}.",
+		"quotes and stops": "It's the rule's treatment: customer charge; no other rule.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newDecisionRig(t, text)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationAnswered || o.Explanation == "" {
+				t.Fatalf("outcome = %+v, want the wording to pass", o)
+			}
+		})
+	}
+}
+
+// A figure that is filled in is a digit, and it is never read as one: the check
+// is on the model's words, before the fill.
+func TestAFilledFigureIsNotRefusedForBeingADigit(t *testing.T) {
+	rig := newDecisionRig(t, "Tax {customer_tax}.")
+	o, err := rig.explain(as(security.RoleAnalyst))
+	if err != nil || o.Status != app.ExplanationAnswered || o.Explanation != "Tax 3.20." {
+		t.Fatalf("outcome = %+v, %v", o, err)
+	}
+}
+
+func TestAFilledTextOverTheLimitIsRefused(t *testing.T) {
+	// 4000 placeholders of 9 bytes is under the limit as written and over it once filled.
+	rig := newDecisionRig(t, strings.Repeat("{bundle_id}", 400))
+	o, err := rig.explain(as(security.RoleAnalyst))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.Status != app.ExplanationReviewRequired || o.ReviewReason != ai.ReasonExplanationReplyUnusable || o.Explanation != "" {
+		t.Fatalf("outcome = %+v, want the long text refused", o)
+	}
+}
+
+func TestStatusAndCitationChecksStillApply(t *testing.T) {
+	rig := newDecisionRig(t, goodTemplate)
+	did := rig.rd.Record.DecisionID.String()
+	foreign := uuid.Must(uuid.NewV7()).String()
+	cases := map[string]map[string]string{
+		"no status":      {"cited_ids": `["` + did + `"]`, "explanation": goodTemplate},
+		"unknown status": {"status": "PASSED", "cited_ids": `["` + did + `"]`, "explanation": goodTemplate},
+		"lower case":     {"status": "answered", "cited_ids": `["` + did + `"]`, "explanation": goodTemplate},
+		"no citation":    {"status": "ANSWERED", "explanation": goodTemplate},
+		"empty citation": {"status": "ANSWERED", "cited_ids": `[]`, "explanation": goodTemplate},
+		"another id":     {"status": "ANSWERED", "cited_ids": `["` + foreign + `"]`, "explanation": goodTemplate},
+		"one extra id":   {"status": "ANSWERED", "cited_ids": `["` + did + `","` + foreign + `"]`, "explanation": goodTemplate},
+		"no text":        {"status": "ANSWERED", "cited_ids": `["` + did + `"]`},
+		"blank text":     {"status": "ANSWERED", "cited_ids": `["` + did + `"]`, "explanation": " \n "},
+		"too long":       {"status": "ANSWERED", "cited_ids": `["` + did + `"]`, "explanation": strings.Repeat("x", 8*1024+1)},
+	}
+	for name, fields := range cases {
+		t.Run(name, func(t *testing.T) {
+			f := map[string]string{"reason_code": markerText, "reason": markerText}
+			for k, v := range fields {
+				f[k] = v
+			}
+			rig.transport.Reply = replyWith(f)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationReviewRequired || o.ReviewReason != ai.ReasonExplanationReplyUnusable || o.Explanation != "" || len(o.CitedIDs) != 0 {
+				t.Fatalf("outcome = %+v", o)
+			}
+			if text, _ := json.Marshal(o); strings.Contains(string(text), markerText) {
+				t.Fatal("model text reached the outcome")
+			}
+		})
+	}
+}
+
+func TestAbstainedAndRefusedGiveNoTextAndOnlyFixedCodes(t *testing.T) {
+	rig := newDecisionRig(t, goodTemplate)
+	for status, want := range map[string]errs.ReasonCode{"ABSTAINED": ai.ReasonExplanationAbstained, "REFUSED": ai.ReasonExplanationRefused} {
+		rig.transport.Reply = replyWith(map[string]string{
+			"status": status, "cited_ids": `["` + rig.rd.Record.DecisionID.String() + `"]`, "explanation": goodTemplate, "reason": markerText,
+		})
+		o, err := rig.explain(as(security.RoleOperator))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if o.Status != app.ExplanationAbstained || o.ReviewReason != want || o.Explanation != "" || len(o.CitedIDs) != 0 {
+			t.Fatalf("%s: outcome = %+v", status, o)
+		}
+	}
+}
+
+func TestADegradedOrRefusingGatewayIsAnOutcomeOrTheGatewaysError(t *testing.T) {
+	rd := syntheticDecision(t, tenantID)
+	reader := decisionReaderStub{rd: rd, scoped: true}
+	for name, c := range map[string]struct {
+		transport gateway.Transport
+		want      errs.ReasonCode
+	}{
+		"down":           {&gatewaytest.Fake{Err: downErr()}, gateway.ReasonGatewayUnavailable},
+		"not configured": {gateway.Unconfigured{}, ai.ReasonGatewayNotConfigured},
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc := app.NewDecisionExplanationService(explainClient(t, c.transport, decisionPolicy(t), explainCell, nil), reader)
+			o, err := svc.Explain(bounded(t), rd.Record.DecisionID)
+			if err != nil || o.Status != app.ExplanationReviewRequired || o.ReviewReason != c.want || o.Explanation != "" || o.HasProvenance {
+				t.Fatalf("outcome = %+v, %v", o, err)
+			}
+		})
+	}
+	rig := newDecisionRig(t, goodTemplate)
+	rig.transport.Err = errs.New(errs.CategoryPolicy, ai.ReasonKillSwitchEngaged, "refused")
+	if _, err := rig.explain(as(security.RoleOperator)); errs.ReasonOf(err) != ai.ReasonKillSwitchEngaged {
+		t.Fatalf("err = %v, want the Gateway's kill-switch refusal", err)
+	}
+}
+
+// The model is given labels and the NAMES of placeholders, and nothing else of
+// the decision: no Decimal, no trace detail, no jurisdiction, no party
+// reference, no emitted text, no business key, no line key.
+func TestTheRequestHoldsLabelsAndPlaceholderNamesOnly(t *testing.T) {
+	rig := newDecisionRig(t, goodTemplate)
+	rig.rd.Result.Document.Trace = []taxation.Step{{Step: "ROUND", Detail: dDetail}}
+	if _, err := rig.explain(as(security.RoleAnalyst)); err != nil {
+		t.Fatal(err)
+	}
+	calls := rig.transport.Calls()
+	if len(calls) != 1 {
+		t.Fatalf("calls = %d", len(calls))
+	}
+	call := calls[0]
+	g := call.Governance
+	if g.UseCase != app.ExplainDecisionUseCase || g.AuthorityOutcome != "A1" || g.RiskTier != "T1" || g.Region != explainCell {
+		t.Fatalf("governance = %+v", g)
+	}
+	if got := g.HighestDataClass(); got != privacy.P0 || len(g.DataClasses) != 1 {
+		t.Fatalf("declared classes = %v, want P0 only", g.DataClasses)
+	}
+	// The names of the placeholders are offered to the model; everything else of
+	// the request is scanned for what must never be there.
+	raw := placeholderListRE.ReplaceAllString(string(call.Input), "")
+	for _, banned := range []string{
+		// Decimals, as stored and as a person would write them.
+		dNet, dTax, dTotal, dRate, dBase, "0.00", "8%",
+		// Trace detail, jurisdiction and its places, party references, the citation, emitted text.
+		dDetail, "HALF_UP", "detail", dJurisdiction, "jurisdiction:", dSeller, dCustomer, dEmittedText, "Training rule",
+		// Caller-chosen references.
+		"INV-SECRET-REF", "voice-line-key", "SKU-7", "SRC-ZOIKO",
+		// Fields that carry figures or places by name.
+		"amount", "charged", "\"base\"", "\"rate\"", "totals", "currency", "USD", "placeOfSupply", "applicable", "trace", "emitted",
+	} {
+		if strings.Contains(raw, banned) {
+			t.Errorf("the request holds %q: %s", banned, raw)
+		}
+	}
+	var sent struct {
+		Kind string `json:"kind"`
+		Rows []struct {
+			ID           string   `json:"id"`
+			Placeholders []string `json:"placeholders"`
+		} `json:"rows"`
+	}
+	if err := json.Unmarshal(call.Input, &sent); err != nil || sent.Kind != "decision-rules" || len(sent.Rows) != 1 {
+		t.Fatalf("shape: %v / %s", err, raw)
+	}
+	if sent.Rows[0].ID != rig.rd.Record.DecisionID.String() || call.SubjectRef != sent.Rows[0].ID {
+		t.Fatalf("row id %q, subject %q", sent.Rows[0].ID, call.SubjectRef)
+	}
+	want := []string{"bundle_id", "c1_amount", "c1_base", "c1_charged", "c1_id", "c1_rate", "c1_version", "currency",
+		"customer_tax", "customer_total", "net", "provider_accrual", "reverse_charge"}
+	if strings.Join(sent.Rows[0].Placeholders, ",") != strings.Join(want, ",") {
+		t.Fatalf("placeholders = %v, want %v", sent.Rows[0].Placeholders, want)
+	}
+	raw = string(call.Input)
+	// What it does hold is the labels: rule id and version, treatment, situs.
+	for _, label := range []string{"xt.voice-tax", "CUSTOMER_CHARGE", "AD_VALOREM", "TELECOM_TAX", "training-consumer", "MOBILE_VOICE", "training-telecom-2026.10"} {
+		if !strings.Contains(raw, label) {
+			t.Errorf("the request lacks the label %q", label)
+		}
+	}
+}
+
+func TestAnotherTenantsDecisionIsNotFoundAndNeverReachesTheGateway(t *testing.T) {
+	rig := newDecisionRig(t, goodTemplate)
+	foreign := syntheticDecision(t, explainOtherTenant)
+	for name, reader := range map[string]decisionReaderStub{
+		"a scoped store":               {rd: foreign, scoped: true},
+		"a reader that does not scope": {rd: foreign},
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc := app.NewDecisionExplanationService(clientFor(t, &explainRig{transport: rig.transport}), reader)
+			_, err := svc.Explain(as(security.RoleAnalyst), foreign.Record.DecisionID)
+			if errs.CategoryOf(err) != errs.CategoryNotFound {
+				t.Fatalf("err = %v, want not found", err)
+			}
+		})
+	}
+	if n := len(rig.transport.Calls()); n != 0 {
+		t.Fatalf("another tenant's decision reached the gateway %d time(s)", n)
+	}
+}
+
+func TestOnlyOperatorsAndAnalystsMayExplainADecision(t *testing.T) {
+	for role, ok := range map[security.Role]bool{
+		security.RoleOperator: true, security.RoleAnalyst: true, security.RoleAuditor: false, security.RoleAdmin: false,
+	} {
+		rig := newDecisionRig(t, goodTemplate)
+		_, err := rig.explain(as(role))
+		if ok && err != nil {
+			t.Errorf("%s refused: %v", role, err)
+		}
+		if !ok && (errs.ReasonOf(err) != errs.ReasonForbidden || len(rig.transport.Calls()) != 0) {
+			t.Errorf("%s: %v, want forbidden before anything is read or sent", role, err)
+		}
+	}
+	rig := newDecisionRig(t, goodTemplate)
+	if _, err := rig.explain(context.Background()); errs.ReasonOf(err) != errs.ReasonUnauthenticated {
+		t.Errorf("no session: %v, want unauthenticated", err)
+	}
+}
+
+func TestADecisionWithNoDocumentOrTooManyComponentsIsNotExplainedAndNothingIsSent(t *testing.T) {
+	rig := newDecisionRig(t, goodTemplate)
+	noDoc := rig.rd
+	noDoc.Result = evidence.Result{}
+	tooMany := syntheticDecision(t, tenantID)
+	it := tooMany.Result.Document.Items[0]
+	for len(it.Components) <= 24 {
+		it.Components = append(it.Components, it.Components[0])
+	}
+	tooMany.Result.Document.Items[0] = it
+	for name, rd := range map[string]app.RecordedDecision{"no document": noDoc, "too many components": tooMany} {
+		t.Run(name, func(t *testing.T) {
+			svc := app.NewDecisionExplanationService(clientFor(t, &explainRig{transport: rig.transport}), decisionReaderStub{rd: rd})
+			o, err := svc.Explain(as(security.RoleAnalyst), rd.Record.DecisionID)
+			if err != nil || o.Status != app.ExplanationReviewRequired || o.ReviewReason != ai.ReasonExplanationNotSupported ||
+				o.Explanation != "" || o.HasProvenance {
+				t.Fatalf("outcome = %+v, %v", o, err)
+			}
+		})
+	}
+	if n := len(rig.transport.Calls()); n != 0 {
+		t.Fatalf("an unexplainable decision reached the gateway %d time(s)", n)
+	}
+}
+
+// The table of what is sent is held to the contract: every field in it is P0
+// there, so the code cannot send a field the contract has since classified higher.
+func TestTheDecisionFieldTableMatchesTheContractsPrivacyTags(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(repoRoot(t), "contracts", "openapi", "ztax.v1.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(raw)
+	for key, want := range app.DecisionExplanationFields() {
+		schema, property, _ := strings.Cut(key, ".")
+		got, ok := propertyClass(text, schema, property)
+		if !ok {
+			t.Errorf("%s has no class in the contract", key)
+			continue
+		}
+		if got != want || got != privacy.P0 {
+			t.Errorf("%s is %s in the contract and %s in the field table; only P0 may be sent", key, got, want)
+		}
+	}
+	// And the fields that must never be sent really are above P0 there.
+	for key, floor := range map[string]privacy.Class{
+		"TaxComponentResult.amount": privacy.P5, "TaxComponentResult.rate": privacy.P5, "TaxComponentResult.base": privacy.P5,
+		"TaxComponentResult.jurisdiction": privacy.P4, "DeterminationStep.detail": privacy.P5, "DocumentTotals.net": privacy.P5,
+		"DeterminationItem.placeOfSupply": privacy.P4, "ResultValue.text": privacy.P4,
+	} {
+		schema, property, _ := strings.Cut(key, ".")
+		got, ok := propertyClass(text, schema, property)
+		if !ok || got == privacy.P0 || got == privacy.P1 || got == privacy.P2 || got == privacy.P3 && floor != privacy.P3 {
+			t.Errorf("%s is %q in the contract, expected at least %s", key, got, floor)
+		}
+		if _, sent := app.DecisionExplanationFields()[key]; sent {
+			t.Errorf("%s is in the table of fields sent", key)
+		}
+	}
+	if got := app.DecisionExplanationDataClasses(); len(got) != 1 || got[0] != privacy.P0 {
+		t.Fatalf("DecisionExplanationDataClasses = %v, want [P0]", got)
+	}
+}
+
+// propertyClass reads schema.property's class: an inline tag, the tag on the
+// schema it refers to, or (for an array) the one on its items.
+func propertyClass(text, schema, property string) (privacy.Class, bool) {
+	lines := block(text, schema)
+	for i, l := range lines {
+		if !strings.HasPrefix(l, "        "+property+":") || strings.HasPrefix(l, "         ") {
+			continue
+		}
+		window := []string{l}
+		for j := i + 1; j < len(lines) && strings.HasPrefix(lines[j], "          "); j++ {
+			window = append(window, lines[j])
+		}
+		for _, w := range window {
+			if m := refRE.FindStringSubmatch(w); m != nil {
+				return schemaClass(text, m[1])
+			}
+			if m := classRE.FindStringSubmatch(w); m != nil {
+				return privacy.Class(m[1]), true
+			}
+		}
+	}
+	return "", false
+}
+
+// The registry the dev stack loads permits this use case P0 only, at the tiers
+// the call sends, and the call is accepted by the real policy gate.
+func TestTheDevRegistryAcceptsTheCallAndPermitsNoP5(t *testing.T) {
+	pol, err := gateway.LoadPolicy(filepath.Join(repoRoot(t), "intelligence", "config", "registry.dev.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rd := syntheticDecision(t, tenantID)
+	transport := &gatewaytest.Fake{Reply: decisionReply(rd.Record.DecisionID.String(), goodTemplate)}
+	svc := app.NewDecisionExplanationService(explainClient(t, transport, pol, "local", nil), decisionReaderStub{rd: rd, scoped: true})
+	if o, err := svc.Explain(as(security.RoleAnalyst), rd.Record.DecisionID); err != nil || o.Status != app.ExplanationAnswered {
+		t.Fatalf("the real dev registry refused the call: %+v, %v", o, err)
+	}
+	reg := loadRegistry(t, registryDev)
+	e := entry(t, reg, registryDev, string(app.ExplainDecisionUseCase))
+	if e.MaxAuthority != "A1" || e.MaxRiskTier != "T1" || len(e.DataClasses) != 1 || e.DataClasses[0] != "P0" {
+		t.Fatalf("the registry carries %+v, want A1/T1 and P0 only", e)
+	}
+}

@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "cb905e88-84e9-5651-855b-29c48a58fd33",
     "name": "ZoikoTax API (v1)",
-    "description": "**Generated from `contracts/openapi/ztax.v1.yaml` — do not edit.**\n\nRun `npm run postman` in `contracts/` after changing the contract or the overlay. A hand edit fails CI (ADR-0010 §2.1): a hand-maintained collection is a second, kinder statement of what the API is.\n\nContract digest: `sha256:7c912ff103c79650ed3bbebd6f567792df7bf39dbdbf02bb0a1ada33f258c707`\n\nImport and run; there is no environment to select. `baseUrl` defaults to the local cell and every other value rides along as a collection variable.\n\n## Before you run it\n\nBring the stack up (`docker compose up --build`), which bootstraps the `acme` tenant and its administrator. Then run the whole collection: `02 · Sign in` opens the session everything below depends on.\n\nFolders `05`, `07` and `90` are the ones worth reading. Each request there sends something a well-behaved client would never send, and each asserts a control from the ADRs against an endpoint that exists today.\n\nFolders `06` and `07` exercise the determination surface and are skipped unless `runDetermination` is `true`: they need a cell with a content bundle and a session holding `OPERATOR`, which the local stack's bootstrap administrator does not have. `98 · Destructive` is skipped unless `runDestructive` is `true`.",
+    "description": "**Generated from `contracts/openapi/ztax.v1.yaml` — do not edit.**\n\nRun `npm run postman` in `contracts/` after changing the contract or the overlay. A hand edit fails CI (ADR-0010 §2.1): a hand-maintained collection is a second, kinder statement of what the API is.\n\nContract digest: `sha256:e7b26cf88f3d11b636bb71b8168a957194254fb7c552b0654850f35f6e3f3b9e`\n\nImport and run; there is no environment to select. `baseUrl` defaults to the local cell and every other value rides along as a collection variable.\n\n## Before you run it\n\nBring the stack up (`docker compose up --build`), which bootstraps the `acme` tenant and its administrator. Then run the whole collection: `02 · Sign in` opens the session everything below depends on.\n\nFolders `05`, `07` and `90` are the ones worth reading. Each request there sends something a well-behaved client would never send, and each asserts a control from the ADRs against an endpoint that exists today.\n\nFolders `06` and `07` exercise the determination surface and are skipped unless `runDetermination` is `true`: they need a cell with a content bundle and a session holding `OPERATOR`, which the local stack's bootstrap administrator does not have. `98 · Destructive` is skipped unless `runDestructive` is `true`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -5873,6 +5873,134 @@
                   "pm.test('ADR-0011 §2.8 — the decision just committed replays exactly', function () {",
                   "  pm.response.to.have.status(200);",
                   "  pm.expect(pm.response.json().verdict).to.eql('MATCH');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /v1/decisions/{decisionId}/explanation — Ask the AI plane to explain the rules one committed decision applied",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/problem+json, application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/decisions/{{decisionId}}/explanation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "decisions",
+                "{{decisionId}}",
+                "explanation"
+              ]
+            },
+            "description": "Ask the AI plane to explain the rules one committed decision applied\n\n`OPERATOR` or `ANALYST`. Sends the **rule labels** of one committed\ndecision of the caller's own tenant to the Governed Model Gateway under\nthe `explain-decision-rules` use case (ADR-0006) and returns the\nsentence it writes. The request has no body: the tenant comes from the\nsession and the decision from the store, so a caller cannot choose what\nis sent. A quote is not stored and cannot be explained.\n\nThe explanation is **advisory and never authoritative**. It is not a\ndetermination, an assessment or tax advice, and nothing in this\nresponse changes the decision, its result or its digests. The\ndeterministic figures are the decision itself; this is wording about\nthem.\n\n**The model never sees a figure.** The call sends only labels (class\nP0): rule ids and versions, regime, authority, tax type, treatment,\nrate kind, situs rule and outcome, service family, states and reason\ncodes, and the bundle id. No amount, rate, base, jurisdiction, party\nreference, trace detail or emitted text is sent, and the call declares\ndata class P0. The model writes its sentence with named placeholders\nsuch as `{net}` or `{c1_amount}`, which are a closed list this service\noffered. After the answer has passed its checks, the service refuses\nany digit outside a placeholder and any placeholder it did not offer,\nand then fills each placeholder with the decision's own stored decimal\nstring. The figures in `explanation` are therefore exact, and the\nwording around them is the model's.\n\nThe answer is checked twice: by the AI Gateway, and here. `explanation`\nis returned only when the Gateway reports `ANSWERED`, `citedIds` is\nexactly the decision that was sent, and the text passes the placeholder\ncheck. Any other answer carries no explanation text. A decision with no\nlocation-aware document, or with too many components to send, is not\nexplained: `REVIEW_REQUIRED` with `AI_EXPLANATION_NOT_SUPPORTED`, and\nnothing is sent.\n\nWhen the AI plane cannot help, the answer is still `200`: a Gateway\nwith no approved provider, one that is down or slow, a reply without\nits provenance, or a reply that cannot be used give\n`status: REVIEW_REQUIRED` with the reason in `reviewReason` and no\nexplanation. `status: ABSTAINED` means the Gateway answered and set the\nexplanation aside. Quote and commit are unaffected by any of them. A\ndecision of another tenant, or one that does not exist, is `404`. A cell\nwith no determination or no explanation service wired answers `503`. A\ngovernance refusal (kill switch, residency, authority, data class) is a\n`403` with the Gateway's reason code."
+          },
+          "response": [
+            {
+              "name": "200 · An explanation whose figures the service filled in",
+              "originalRequest": {
+                "method": "POST",
+                "url": {
+                  "raw": "{{baseUrl}}/v1/decisions/{{decisionId}}/explanation",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "decisions",
+                    "{{decisionId}}",
+                    "explanation"
+                  ]
+                }
+              },
+              "status": "200",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"decisionId\": \"01920a4b-7c3e-7d21-9f40-3c1a2b4d5e6f\",\n  \"status\": \"ANSWERED\",\n  \"explanation\": \"The XT voice tax applied at a rate of 0.08 to a base of 40.00, giving 3.20 of tax, and the customer total is 43.20 USD.\",\n  \"citedIds\": [\n    \"01920a4b-7c3e-7d21-9f40-3c1a2b4d5e6f\"\n  ],\n  \"validatorVersion\": \"explanation_guard@1\",\n  \"authoritative\": false,\n  \"provenance\": {\n    \"useCase\": \"explain-decision-rules\",\n    \"modelProfile\": \"model:explain-2027.03\",\n    \"providerProfile\": \"provider:approved-a\",\n    \"promptProfile\": \"prompt:explain-decision-rules-v1\",\n    \"aiTrainVersion\": \"ai-2027.03.1\",\n    \"invocationId\": \"call-id-1\"\n  }\n}"
+            },
+            {
+              "name": "200 · The Gateway set the answer aside",
+              "originalRequest": {
+                "method": "POST",
+                "url": {
+                  "raw": "{{baseUrl}}/v1/decisions/{{decisionId}}/explanation",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "decisions",
+                    "{{decisionId}}",
+                    "explanation"
+                  ]
+                }
+              },
+              "status": "200",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"decisionId\": \"01920a4b-7c3e-7d21-9f40-3c1a2b4d5e6f\",\n  \"status\": \"ABSTAINED\",\n  \"reviewReason\": \"AI_EXPLANATION_ABSTAINED\",\n  \"citedIds\": [],\n  \"authoritative\": false\n}"
+            },
+            {
+              "name": "200 · The AI plane could not help",
+              "originalRequest": {
+                "method": "POST",
+                "url": {
+                  "raw": "{{baseUrl}}/v1/decisions/{{decisionId}}/explanation",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "decisions",
+                    "{{decisionId}}",
+                    "explanation"
+                  ]
+                }
+              },
+              "status": "200",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"decisionId\": \"01920a4b-7c3e-7d21-9f40-3c1a2b4d5e6f\",\n  \"status\": \"REVIEW_REQUIRED\",\n  \"reviewReason\": \"AI_GATEWAY_UNAVAILABLE\",\n  \"citedIds\": [],\n  \"authoritative\": false\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('explainDecision returns a status the contract declares', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 403, 503]);",
+                  "});",
+                  "pm.test('ADR-0006 — advisory, refused by the AI rules, or not available here; never authoritative', function () {",
+                  "  pm.expect([200, 403, 503]).to.include(pm.response.code);",
+                  "  if (pm.response.code === 200) { pm.expect(pm.response.json().authoritative).to.eql(false); }",
                   "});"
                 ]
               }
@@ -19060,7 +19188,7 @@
     },
     {
       "key": "contractDigest",
-      "value": "sha256:7c912ff103c79650ed3bbebd6f567792df7bf39dbdbf02bb0a1ada33f258c707",
+      "value": "sha256:e7b26cf88f3d11b636bb71b8168a957194254fb7c552b0654850f35f6e3f3b9e",
       "type": "string"
     }
   ]
