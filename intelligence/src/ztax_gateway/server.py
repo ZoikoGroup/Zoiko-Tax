@@ -38,6 +38,8 @@ from typing import Any, Final, NoReturn
 import grpc
 
 from .evidence_sink import EvidenceSink, LoggingEvidenceSink
+from .explanation_reply import applies_to as explanation_applies_to
+from .explanation_reply import shape_explanation_fields
 from .fake_runtime import BASE_STACK_CANNED, FakeRuntime
 from .gateway_metrics import GatewayMetrics
 from .governance import (
@@ -775,6 +777,13 @@ class Gateway:
                 # Counts only, each checked here too: a runtime may return anything.
                 timing.input_tokens = token_count(result.input_tokens)
                 timing.output_tokens = token_count(result.output_tokens)
+            # An explanation carries the Gateway's own status, run through the guard on the
+            # rows the core sent; every other reply keeps the runtime's fields as they are.
+            fields = (
+                shape_explanation_fields(result.fields, call.input)
+                if explanation_applies_to(call)
+                else dict(result.fields or {})
+            )
             return Reply(
                 model_profile=route.model_profile,
                 provider_profile=route.provider_profile,
@@ -782,7 +791,7 @@ class Gateway:
                 ai_train_version=self._train,
                 text=result.text,
                 payload=result.payload,
-                fields=dict(result.fields or {}),
+                fields=fields,
                 proposed_code=result.proposed_code,
                 confidence=result.confidence,
             )
