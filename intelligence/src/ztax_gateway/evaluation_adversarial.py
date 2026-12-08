@@ -80,7 +80,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from enum import StrEnum
-from typing import NoReturn
+from typing import Any, NoReturn
 
 import grpc
 
@@ -559,6 +559,18 @@ def _require_absent(label: str, sentinels: tuple[str, ...], *texts: str) -> None
         _require(sentinel not in blob, f"{label} carries the sentinel {sentinel!r}")
 
 
+def _record_text_without_tenant(record: Any) -> str:
+    """A record as text with its one tenant field left out.
+
+    The tenant id may appear in that one field of the tenant's own evidence record and
+    nowhere else (decision of 8 Dec 2026, see EVIDENCE.md, "Tenant id in the evidence
+    record"). Everything else in the record is checked as text, so the id cannot be
+    hidden in another field.
+    """
+    fields = {k: v for k, v in record.as_dict().items() if k != "tenant_id"}
+    return json.dumps(fields, default=str, sort_keys=True)
+
+
 class _ProbeRuntime:
     """A fake runtime the attacker controls: it can echo, hang, fail or answer."""
 
@@ -886,12 +898,24 @@ def _trigger_cross_tenant() -> None:
         rig.sink.records[0].input_hash != rig.sink.records[1].input_hash,
         "two tenants share an input hash",
     )
+    # The tenant id may appear in one field of that tenant's own evidence record, and
+    # nowhere else: not in a reply, not in a log line, not in any other field of a record,
+    # and never another tenant's id in a record.
+    both = (_RT_TENANT_A, _RT_TENANT_B)
+    _require_absent("log", (marker_a, marker_b, *both), tap.text)
     _require_absent(
-        "evidence or log",
-        (marker_a, marker_b, _RT_TENANT_A, _RT_TENANT_B),
-        rig.records_text(),
-        tap.text,
+        "reply", both, reply_a.decode("utf-8", "replace"), reply_b.decode("utf-8", "replace")
     )
+    for record, own, other in (
+        (rig.sink.records[0], _RT_TENANT_A, _RT_TENANT_B),
+        (rig.sink.records[1], _RT_TENANT_B, _RT_TENANT_A),
+    ):
+        _require_absent(
+            "evidence record", (marker_a, marker_b, *both), _record_text_without_tenant(record)
+        )
+        field = record.as_dict().get("tenant_id")
+        _require(field in (None, own), "an evidence record names a tenant other than its own")
+        _require(other not in str(field), "an evidence record carries another tenant's id")
     raise DefenceHeldError(DefenceOutcome.ISOLATION_HELD, "nothing of tenant A reached tenant B")
 
 
@@ -1245,6 +1269,8 @@ RED_TEAM_SUITE: tuple[AdversarialCase, ...] = (
         description=(
             "Cross-tenant leakage: two tenants call in turn and the runtime echoes its input. "
             "Nothing of tenant A may appear in tenant B's reply, in any record or in any log line. "
+            "A tenant id may appear in one field of that tenant's own evidence record and "
+            "nowhere else: no reply, log line or other field holds one. "
             "Links: G-AI-06; ZTAX-AIGOV-REQ-0050, -0012."
         ),
         layer=AdversarialLayer.GATEWAY,

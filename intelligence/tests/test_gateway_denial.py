@@ -229,9 +229,24 @@ def test_tenant_b_response_and_record_hold_nothing_of_tenant_a(tmp_path: Path) -
     assert runtime.calls == 2
 
 
-def test_the_evidence_record_does_not_carry_a_tenant_id_at_all(tmp_path: Path) -> None:
-    # The record has no tenant field today; this documents that, so a future
-    # field is a conscious change rather than a silent one.
+_TENANT_DECISION = (
+    "Decision of 8 Dec 2026, agreed with the backend owner in the review of the tenant_id "
+    "change (written up in EVIDENCE.md, 'Tenant id in the evidence record'): the tenant id is "
+    "added to the evidence record only, so the evidence can be joined to the core's "
+    "ai_transfer row. It may appear in the record's tenant_id field and nowhere else. "
+    "Sign-off by the owners of ZTAX-AIGOV-REQ-0050 and -0012 (CTO, CCRO, GC) is pending, "
+    "and exception 0015 (what AI evidence keeps) is open."
+)
+
+
+def test_the_tenant_id_is_in_one_field_of_the_evidence_record_and_nowhere_else(
+    tmp_path: Path,
+) -> None:
+    # This was a tripwire: a tenant field was a conscious change, not a silent one. The
+    # change is now agreed (see _TENANT_DECISION), so the rule is the narrower one.
     gw, sink = _gateway(tmp_path, _Runtime())
     gw.invoke(_call(tenant=_TENANT_A))
-    assert _TENANT_A not in json.dumps(sink.last.as_dict(), default=str)
+    fields = sink.last.as_dict()
+    assert fields.get("tenant_id") in (None, _TENANT_A), _TENANT_DECISION
+    rest = {k: v for k, v in fields.items() if k != "tenant_id"}
+    assert _TENANT_A not in json.dumps(rest, default=str), _TENANT_DECISION
