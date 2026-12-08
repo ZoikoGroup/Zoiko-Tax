@@ -193,7 +193,7 @@ copy a new file over it; a replaced file may not appear inside the container).
 ```
 
 No container restart needed for the Python gateway container: the gateway re-reads `killed` and `global_kill` on every call
-(`Gateway._refresh_kill_state` in `server.py` line 507, verified by `tests/test_server.py::test_unknown_use_case_and_kill_switch_are_refused`). Note per layer: on the Go side, `wireModelGateway` loads the policy file once at startup into `gateway.StaticPolicy` (`backend/cmd/ztax-core/main.go` around lines 761 and 781, read from source, not run here), so any Go-side policy update or kill switch requires a service restart.
+(`Gateway._refresh_kill_state` in `server.py` line 507, verified by `tests/test_server.py::test_unknown_use_case_and_kill_switch_are_refused`). Note per layer: on the Go side, `wireModelGateway` builds `gateway.NewFilePolicy` when a gateway target is set (`backend/cmd/ztax-core/main.go` around lines 786 to 789, read from source, not run here). The core follows `killed` and `global_kill` on every call too (`backend/internal/adapter/gateway/livepolicy.go`), so a kill switch needs no restart on either side. The other fields (use cases, ceilings, regions, data classes, suspended flag) are loaded once at start on both sides, so a change to those needs a restart.
 
 **What you should see**
 
