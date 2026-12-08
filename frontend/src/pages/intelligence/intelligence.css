@@ -218,6 +218,47 @@
   overflow-x: auto;
 }
 
+/* The Explain panel sits in the last cell of the obligations table, which is right-aligned. */
+.ztax-intel-explain {
+  text-align: left;
+}
+
+.ztax-intel-answer {
+  font-size: 0.95rem;
+  line-height: 1.5;
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  color: var(--ztax-text, #1a1a1a);
+  background: var(--ztax-code-bg, #eff6ff);
+  border: 1px solid var(--ztax-code-border, #bfdbfe);
+  border-left: 3px solid var(--ztax-code-fg, #1d4ed8);
+  border-radius: 5px;
+}
+
+/* The row's own values, shown as chips under the answer. */
+.ztax-intel-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+
+.ztax-intel-facts-label {
+  font-size: 0.75rem;
+  color: var(--ztax-muted-text, #6b7280);
+}
+
+.ztax-intel-fact-name {
+  font-weight: 400;
+  color: var(--ztax-muted-text, #6b7280);
+  margin-right: 5px;
+}
+
+.ztax-intel-evidence-row dd {
+  margin: 0;
+}
+
 .ztax-intel-details .ztax-action-table {
   margin-top: 8px;
   width: 100%;

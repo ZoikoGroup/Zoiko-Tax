@@ -351,7 +351,17 @@ const Register = ({ session, selected, setSelected }: {
                       {explaining === o.id ? (
                         <tr>
                           <td colSpan={8}>
-                            <ObligationExplainPanel obligationId={o.id} onClose={closeExplain} />
+                            <ObligationExplainPanel
+                              obligationId={o.id}
+                              row={{
+                                type: o.type,
+                                duty: o.duty,
+                                period: `${civilDate(o.periodStart)} – ${civilDate(o.periodEnd)}`,
+                                due: civilDate(o.dueDate),
+                                state: o.effectiveStatus,
+                              }}
+                              onClose={closeExplain}
+                            />
                           </td>
                         </tr>
                       ) : null}
