@@ -396,6 +396,7 @@ class Gateway:
             authority_outcome=g.authority_outcome,
             ai_train_version=self._train,
             data_classes=g.data_classes,
+            tenant_id=g.tenant_id,
         )
 
         # What a refusal record may hold. A use-case id the registry does not know is

@@ -73,6 +73,10 @@ class Provenance:
     # continue to work without change. The trailing default makes this field
     # backward-compatible: existing Provenance() calls need no update.
     data_classes: tuple[str, ...] = field(default_factory=tuple)
+    # The tenant of the call, from the governance context the caller sent (Go's
+    # GovernanceContext.Tenant). It only labels the evidence record; no check reads it.
+    # None when no tenant is known, so existing Provenance() calls need no update.
+    tenant_id: str | None = None
 
     def validate(self) -> None:
         """Raise ``ValueError`` if this context cannot be acted on.

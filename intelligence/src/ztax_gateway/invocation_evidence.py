@@ -603,6 +603,12 @@ class InvocationEvidenceRecord:
     # Stored only when the caller has a PromptProfile to hash; absent on
     # old records and on records where no PromptProfile was reachable.
     prompt_content_hash: str | None = None
+
+    # Trailing optional field. The tenant the call came from, read from the governance
+    # context the Gateway decoded (a canonical UUID). None means no tenant was known
+    # for this record; as_dict() then writes an explicit null, so a missing tenant is
+    # visible and is never made up. Never used to refuse a call.
+    tenant_id: str | None = None
  
     def __post_init__(self) -> None:
         _validate_invariants(
@@ -645,6 +651,7 @@ class InvocationEvidenceRecord:
             "guardrail_results": [gr.as_dict() for gr in self.guardrail_results],
             "usage": self.usage.as_dict(),
             "recorded_at": self.recorded_at.isoformat(),
+            "tenant_id": self.tenant_id,
         }
         if self.input_hash is not None:
             d["input_hash"] = self.input_hash
@@ -967,6 +974,7 @@ class InvocationEvidenceBuilder:
             usage=self._usage,
             recorded_at=datetime.now(tz=UTC),
             prompt_content_hash=self._prompt_content_hash,
+            tenant_id=self._provenance.tenant_id,
         )
         self._built = True
         return record
