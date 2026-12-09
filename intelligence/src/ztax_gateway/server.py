@@ -780,7 +780,7 @@ class Gateway:
             # An explanation carries the Gateway's own status, run through the guard on the
             # rows the core sent; every other reply keeps the runtime's fields as they are.
             fields = (
-                shape_explanation_fields(result.fields, call.input)
+                shape_explanation_fields(result.fields, call.input, call.governance.use_case)
                 if explanation_applies_to(call)
                 else dict(result.fields or {})
             )

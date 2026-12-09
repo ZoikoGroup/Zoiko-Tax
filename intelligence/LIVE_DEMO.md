@@ -149,8 +149,8 @@ browser.
 the compose overlay publishes it on `127.0.0.1` only. Never forward, tunnel or
 otherwise expose that port. Its use cases (`explain-*`) are registered at risk
 tier T1 and data class P0 only. In the development registry
-(`config/registry.dev.json`), all three explainers (`explain-report-figure`,
-`explain-obligation-row`, `explain-shadow-variance`) are registered on the fake
+(`config/registry.dev.json`), all four explainers (`explain-report-figure`,
+`explain-obligation-row`, `explain-shadow-variance`, `explain-decision-rules`) are registered on the fake
 route (`model:fake-v1`, `provider:fake`, prompt profile `prompt:explain-*-v1`)
 with fixed canned answers beginning with `[fake]`
 (`src/ztax_gateway/fake_runtime.py::BASE_STACK_CANNED`, verified by

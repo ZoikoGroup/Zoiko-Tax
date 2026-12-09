@@ -75,6 +75,25 @@
         "provider_profile": "provider:groq-demo",
         "prompt_profile": "prompt:explain-shadow-variance-v1"
       }
+    },
+    {
+      "use_case_id": "explain-decision-rules",
+      "owner": "lane-l",
+      "description": "Explain one committed decision from the engine's rule trace, grounded only in labels (rule id, rule version, tax type, treatment). The model never sees an amount or a jurisdiction code: it writes digit-free text with placeholders such as {customer_tax}, and the Go core fills the engine's exact figures in after the reply passes the Gateway's checks. PROVISIONAL: written from the description of the use case, to be reconciled with the backend owner's patch.",
+      "max_risk_tier": "T1",
+      "max_authority": "A1",
+      "permitted_regions": [
+        "local"
+      ],
+      "permitted_data_classes": [
+        "P0"
+      ],
+      "suspended": false,
+      "route": {
+        "model_profile": "model:groq-live-demo",
+        "provider_profile": "provider:groq-demo",
+        "prompt_profile": "prompt:explain-decision-rules-v1"
+      }
     }
   ],
   "killed": [],

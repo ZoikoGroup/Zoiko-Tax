@@ -389,8 +389,15 @@ _SYSTEM_PROMPTS: dict[Kind, str] = {
     ),
 }
 
+_DECISION_RULES_USE_CASE = "explain-decision-rules"
+
 _REPORT_EXPLANATION_USE_CASES: frozenset[str] = frozenset(
-    {"explain-report-figure", "explain-obligation-row", "explain-shadow-variance"}
+    {
+        "explain-report-figure",
+        "explain-obligation-row",
+        "explain-shadow-variance",
+        _DECISION_RULES_USE_CASE,
+    }
 )
 
 _REPORT_EXPLANATION_SYSTEM_PROMPT = (
@@ -409,7 +416,36 @@ _REPORT_EXPLANATION_SYSTEM_PROMPT = (
 )
 
 
+# explain-decision-rules sends labels, not rows, and asks for digit-free text with
+# placeholders, so it has its own prompt. It must stay identical to the text of
+# ``prompt:explain-decision-rules-v1`` in config/prompt_profiles.live-demo.json (a test
+# compares them).
+_DECISION_RULES_SYSTEM_PROMPT = (
+    "You are a DEMO ONLY decision-explanation assistant with no authority "
+    "over any real decision and no tax authority. You are given a JSON "
+    "object that names the rule applied to one tax decision, using labels "
+    "only (for example a rule id, a rule version, a tax type and a "
+    "treatment). You are never given an amount, a rate or a jurisdiction "
+    "code. Explain in two or three short sentences, in plain words, which "
+    "kind of rule applied and what its treatment means, using only the "
+    "labels given. Do not calculate anything. Do not give causes or "
+    "reasons, and give no tax advice. Write no digit anywhere: no amount, "
+    "rate, percentage, date or count, and do not repeat a rule id or a rule"
+    " version that contains a digit; refer to the rule by its tax type and "
+    "treatment instead. Where a figure belongs, write a placeholder in "
+    "curly braces made only of lowercase letters and underscores, for "
+    "example {customer_tax}; the system replaces it afterwards with the "
+    "engine's exact figure, and you must never write a number in its place."
+    " If the given labels cannot support an answer, set \"abstain\" to true "
+    "and say why in \"reason\". Reply with JSON only, with exactly these keys"
+    " and no others: {\"explanation\": \"<string>\", \"cited_ids\": [\"<rule id>\","
+    " ...], \"abstain\": <bool>, \"reason\": \"<string, may be empty>\"}."
+)
+
+
 def _system_prompt_for(use_case_id: str, kind: Kind) -> str:
+    if use_case_id == _DECISION_RULES_USE_CASE:
+        return _DECISION_RULES_SYSTEM_PROMPT
     if use_case_id in _REPORT_EXPLANATION_USE_CASES:
         return _REPORT_EXPLANATION_SYSTEM_PROMPT
     return _SYSTEM_PROMPTS[kind]

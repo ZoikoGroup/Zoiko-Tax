@@ -131,6 +131,21 @@ BASE_STACK_CANNED: dict[tuple[str, Kind], Result] = {
         },
         confidence="0.9000",
     ),
+    # explain-decision-rules (PROVISIONAL): the model sees labels, not rows, and writes
+    # digit-free text with a placeholder the core fills in. There is no row to cite.
+    ("explain-decision-rules", Kind.EXTRACTION): Result(
+        fields={
+            "explanation": (
+                "[fake] Canned base-stack answer for explain-decision-rules. "
+                "No model was called. "
+                "The tax for this decision is {customer_tax}."
+            ),
+            "cited_ids": "[]",
+            "abstain": "false",
+            "reason": "",
+        },
+        confidence="0.9000",
+    ),
     ("explain-shadow-variance", Kind.EXTRACTION): Result(
         fields={
             "explanation": (

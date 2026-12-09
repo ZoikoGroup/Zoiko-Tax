@@ -132,8 +132,8 @@ Source: `LIVE_DEMO.md §3`.
 Open `http://localhost:13000`, navigate to **Reports (demo)**, and click **Explain** on any row.
 
 > [!NOTE]
-> The dev registry (`config/registry.dev.json`) registers three explainers (`explain-report-figure`,
-> `explain-obligation-row`, `explain-shadow-variance`). An obligation explain route is present in
+> The dev registry (`config/registry.dev.json`) registers four explainers (`explain-report-figure`,
+> `explain-obligation-row`, `explain-shadow-variance`, `explain-decision-rules`; the last is provisional and has no Go route yet). An obligation explain route is present in
 > the Go router (`POST /v1/obligations/{obligationId}/explanation` in `backend/internal/transport/http/router.go`,
 > read from source, not run here), while the buttons on Reports (demo) reach the demo HTTP service
 > (`report_ai_http.py`) on port 18090 directly. On the base stack (no Groq overlay), the development registry

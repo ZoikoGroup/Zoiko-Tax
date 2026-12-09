@@ -125,7 +125,12 @@ _SYSTEM_PROMPTS: dict[Kind, str] = {
 # generic EXTRACTION case above, so they are matched by use case id rather
 # than by kind.
 _REPORT_EXPLANATION_USE_CASES: frozenset[str] = frozenset(
-    {"explain-report-figure", "explain-obligation-row", "explain-shadow-variance"}
+    {
+        "explain-report-figure",
+        "explain-obligation-row",
+        "explain-shadow-variance",
+        "explain-decision-rules",
+    }
 )
 
 # A JSON reply needs more headroom than a short code or phrase.
@@ -141,6 +146,10 @@ _SLOW_CALL_MS = 2000
 
 _PROFILE_CLASSIFICATION = "prompt:classification-review-v1"
 _PROFILE_EXPLAIN = "prompt:explain-report-figure-v1"
+# explain-decision-rules sends labels, not rows, and asks for digit-free text with
+# placeholders, so it has its own prompt profile.
+_PROFILE_DECISION_RULES = "prompt:explain-decision-rules-v1"
+_DECISION_RULES_USE_CASE = "explain-decision-rules"
 
 # Loaded lazily and cached: the shipped profile file.  The path is taken from
 # the ZTAX_GATEWAY_PROMPT_PROFILES environment variable when it is set and
@@ -269,7 +278,11 @@ def system_prompt_for(use_case_id: str, kind: Kind) -> str:
     """
     profiles = _shipped_profiles()
     if use_case_id in _REPORT_EXPLANATION_USE_CASES:
-        profile = profiles.get(_PROFILE_EXPLAIN)
+        profile = profiles.get(
+            _PROFILE_DECISION_RULES
+            if use_case_id == _DECISION_RULES_USE_CASE
+            else _PROFILE_EXPLAIN
+        )
         if profile is not None:
             return profile.system_prompt
     elif kind == Kind.CLASSIFICATION_PROPOSAL:

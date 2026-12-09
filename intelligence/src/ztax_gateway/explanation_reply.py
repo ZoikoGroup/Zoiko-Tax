@@ -33,6 +33,7 @@ written against the wrong row, or an invented cause, so a person must still read
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
 from typing import Any, Final
 
@@ -40,6 +41,7 @@ from .explanation_guard import check_guard
 from .wire import Call, Kind
 
 __all__: list[str] = [
+    "DECISION_RULES_USE_CASE",
     "EXPLAIN_STATUS_USE_CASES",
     "STATUS_ABSTAINED",
     "STATUS_ANSWERED",
@@ -62,10 +64,20 @@ REASON_ROWS_UNREADABLE: Final = "GUARD_ROWS_UNREADABLE"
 REASON_EXPLANATION_EMPTY: Final = "EXPLANATION_EMPTY"
 REASON_NO_CITATION: Final = "GUARD_NO_CITATION"
 REASON_CHECK_FAILED: Final = "EXPLANATION_CHECK_FAILED"
+REASON_TEXT_HAS_DIGIT: Final = "DECISION_TEXT_HAS_DIGIT"
+REASON_BAD_PLACEHOLDER: Final = "DECISION_BAD_PLACEHOLDER"
 
 #: The use cases whose reply the core reads by ``status``. The other explainers have no
 #: such reader; their replies are unchanged.
-EXPLAIN_STATUS_USE_CASES: Final[frozenset[str]] = frozenset({"explain-obligation-row"})
+DECISION_RULES_USE_CASE: Final = "explain-decision-rules"
+EXPLAIN_STATUS_USE_CASES: Final[frozenset[str]] = frozenset(
+    {"explain-obligation-row", DECISION_RULES_USE_CASE}
+)
+
+#: A placeholder the core fills with an engine figure after the reply passes: lowercase
+#: letters and underscores between braces, for example ``{customer_tax}``. PROVISIONAL: the
+#: set of names the core accepts is the backend owner's; this checks only the shape.
+_PLACEHOLDER_RE: Final = re.compile(r"\{[a-z][a-z_]*\}")
 
 # The fields this module owns. Anything the model put under these names is replaced.
 _OWNED: Final = ("status", "reason_code", "validator_version")
@@ -129,14 +141,40 @@ def _decide(fields: Mapping[str, str], rows: list[dict[str, Any]] | None) -> tup
     return STATUS_REFUSED, verdict.code or REASON_CHECK_FAILED
 
 
-def shape_explanation_fields(fields: Mapping[str, str] | None, call_input: bytes) -> dict[str, str]:
+def _decide_decision_rules(fields: Mapping[str, str]) -> tuple[str, str]:
+    """``(status, reason_code)`` for an ``explain-decision-rules`` answer.
+
+    The model sees labels only, so there are no rows to check the text against. What the
+    Gateway can still check is the rule the core relies on: the text has no digit (a figure
+    in the model's own words would be one the engine did not produce) and every brace is part
+    of a well-formed placeholder, which the core fills in after this check.
+    """
+    if fields.get("abstain") == "true":
+        return STATUS_ABSTAINED, REASON_MODEL_ABSTAINED
+    explanation = fields.get("explanation", "")
+    if not isinstance(explanation, str) or not explanation.strip():
+        return STATUS_REFUSED, REASON_EXPLANATION_EMPTY
+    rest = _PLACEHOLDER_RE.sub("", explanation)
+    if "{" in rest or "}" in rest:
+        return STATUS_REFUSED, REASON_BAD_PLACEHOLDER
+    if any(ch.isdigit() for ch in rest):
+        return STATUS_REFUSED, REASON_TEXT_HAS_DIGIT
+    return STATUS_ANSWERED, ""
+
+
+def shape_explanation_fields(
+    fields: Mapping[str, str] | None, call_input: bytes, use_case: str | None = None
+) -> dict[str, str]:
     """The reply fields for an explanation: the model's own plus the Gateway's three.
 
     Never raises: an error while checking gives ``REFUSED`` with ``EXPLANATION_CHECK_FAILED``.
     """
     out: dict[str, str] = {k: v for k, v in (fields or {}).items() if k not in _OWNED}
     try:
-        status, reason = _decide(out, _rows(call_input))
+        if use_case == DECISION_RULES_USE_CASE:
+            status, reason = _decide_decision_rules(out)
+        else:
+            status, reason = _decide(out, _rows(call_input))
     except Exception:
         status, reason = STATUS_REFUSED, REASON_CHECK_FAILED
     out["status"] = status
