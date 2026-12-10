@@ -192,6 +192,10 @@ environment:
   ZTAX_ONTOLOGY_APPROVED_LIST: /etc/ztax/ai/approved_ontology.json
 ```
 
+**Set this variable before the server starts.** Without it the approved-list check does not run
+(`NOT_CONFIGURED`), so an unknown code is not caught. The live-demo overlay sets it; the base
+compose file does not. Any other way of starting the server must set it too.
+
 > [!WARNING]
 > If the list file is invalid or unreadable, the HTTP server (`report_ai_http.py`) exits with code 2
 > before it opens its port. The container stays up, because the other process keeps it running, but

@@ -77,7 +77,7 @@ EXPLAIN_STATUS_USE_CASES: Final[frozenset[str]] = frozenset(
 #: A placeholder the core fills with an engine figure after the reply passes: lowercase
 #: letters and underscores between braces, for example ``{customer_tax}``. PROVISIONAL: the
 #: set of names the core accepts is the backend owner's; this checks only the shape.
-_PLACEHOLDER_RE: Final = re.compile(r"\{[a-z][a-z_]*\}")
+_PLACEHOLDER_RE: Final = re.compile(r"\{[a-z][a-z0-9_]*\}")
 
 # The fields this module owns. Anything the model put under these names is replaced.
 _OWNED: Final = ("status", "reason_code", "validator_version")

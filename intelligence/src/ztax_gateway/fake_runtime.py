@@ -131,16 +131,17 @@ BASE_STACK_CANNED: dict[tuple[str, Kind], Result] = {
         },
         confidence="0.9000",
     ),
-    # explain-decision-rules (PROVISIONAL): the model sees labels, not rows, and writes
-    # digit-free text with a placeholder the core fills in. There is no row to cite.
+    # explain-decision-rules (PROVISIONAL): digit-free text with placeholders the core
+    # fills in. Like the other explainers it cites the row id it is given (see
+    # _citing_the_row_sent); the fixed id below stands only when no row is readable.
     ("explain-decision-rules", Kind.EXTRACTION): Result(
         fields={
             "explanation": (
                 "[fake] Canned base-stack answer for explain-decision-rules. "
                 "No model was called. "
-                "The tax for this decision is {customer_tax}."
+                "The amount for {c1_id} is {c1_amount}."
             ),
-            "cited_ids": "[]",
+            "cited_ids": '["DEC-001"]',
             "abstain": "false",
             "reason": "",
         },
@@ -166,7 +167,12 @@ BASE_STACK_CANNED: dict[tuple[str, Kind], Result] = {
 # carries rows, the fake cites the first row it was given instead, so the base stack
 # can pass the explanation checks against the very rows the core sent.
 _ROW_EXPLAINERS = frozenset(
-    {"explain-report-figure", "explain-obligation-row", "explain-shadow-variance"}
+    {
+        "explain-report-figure",
+        "explain-obligation-row",
+        "explain-shadow-variance",
+        "explain-decision-rules",
+    }
 )
 
 
@@ -210,10 +216,17 @@ def _citing_the_row_sent(canned: Result, use_case: str, call: Call) -> Result:
         return canned
     fields = dict(canned.fields)
     fields["cited_ids"] = json.dumps([row_id])
-    fields["explanation"] = (
-        f"[fake] Canned base-stack answer for {use_case}. No model was called. "
-        "The cited row is the one supplied with this request."
-    )
+    if use_case == "explain-decision-rules":
+        # Digit-free text; the core fills the placeholders after its checks.
+        fields["explanation"] = (
+            "[fake] Canned base-stack answer for explain-decision-rules. "
+            "No model was called. The amount for {c1_id} is {c1_amount}."
+        )
+    else:
+        fields["explanation"] = (
+            f"[fake] Canned base-stack answer for {use_case}. No model was called. "
+            "The cited row is the one supplied with this request."
+        )
     return replace(canned, fields=fields)
 
 

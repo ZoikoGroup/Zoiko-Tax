@@ -258,9 +258,9 @@ class TestS5AndS7ClosingChecks:
         assert exc_info.value.code is grpc.StatusCode.UNAVAILABLE
 
     def test_s7_hosted_runtime_token_caps_and_alias_refusal(self) -> None:
-        """S7: Shipped HostedRuntime sends max_tokens=256 for classify, 384 cap, refuses alias."""
+        """S7: Shipped HostedRuntime sends max_tokens=256 for classify, 1024 cap, refuses alias."""
         assert _MAX_TOKENS == 256
-        assert _REPORT_EXPLANATION_MAX_TOKENS == 384
+        assert _REPORT_EXPLANATION_MAX_TOKENS == 1024
 
         with pytest.raises(HostedRuntimeConfigError, match="floating alias"):
             HostedRuntime.from_env(

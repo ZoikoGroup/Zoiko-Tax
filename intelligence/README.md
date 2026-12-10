@@ -122,7 +122,7 @@ With neither variable set (the default), the Gateway behaves exactly as before: 
 | `ZTAX_HOSTED_MODEL` | an exact model name; floating names (`latest`, `default`, `stable`, `preview`) are refused, and it must match the route profile |
 | `ZTAX_GATEWAY_RUNTIME_TIMEOUT_SECONDS` | optional; default `4.0`; must be strictly between 3 and 5 (the runtime's own limit is 3 s and the Go call is 5 s) |
 
-The request is the model, two messages, temperature 0 and a token cap (256, or 384 for report explanations). It sends no tools and no streaming. Redirects and oversized replies are refused.
+The request is the model, two messages, temperature 0 and a token cap (256, or 1024 for report explanations). It sends no tools and no streaming. Redirects and oversized replies are refused.
 
 What is proven: these guards, the start-up path and the request shape, by tests that make no network call (`tests/test_hosted_runtime.py`, `tests/test_server_main_wiring.py`). What is **not** proven: a real call from the real server to a provider and back through Go and the screen.
 

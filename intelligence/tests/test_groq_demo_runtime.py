@@ -240,7 +240,7 @@ def test_every_report_use_case_is_sent_the_report_explanation_prompt(use_case: s
     body = json.loads(build_request(_FAKE_MODEL, _FAKE_KEY, _report_call(use_case)).data)
     assert body["messages"][0]["content"] == _explain_prompt()
     assert body["messages"][1]["content"] == '[{"id": "FIG-001", "value": "1.00"}]'
-    assert body["max_tokens"] == 384
+    assert body["max_tokens"] == 1024
 
 
 def test_report_prompt_restates_only_the_given_values_and_labels() -> None:

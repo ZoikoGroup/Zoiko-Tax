@@ -134,7 +134,7 @@ _REPORT_EXPLANATION_USE_CASES: frozenset[str] = frozenset(
 )
 
 # A JSON reply needs more headroom than a short code or phrase.
-_REPORT_EXPLANATION_MAX_TOKENS = 384
+_REPORT_EXPLANATION_MAX_TOKENS = 1024
 
 # Elapsed-time threshold (ms) above which a WARNING is emitted to alert that
 # the call is approaching the Go side's 5 s deadline.

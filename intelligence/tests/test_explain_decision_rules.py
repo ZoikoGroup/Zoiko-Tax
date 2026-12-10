@@ -50,14 +50,17 @@ _REGION = "euc1-dev-01"
 _LABELS = json.dumps(
     {
         "kind": "decision-rules",
-        "labels": {
-            "ruleId": "RULE-STD-VAT",
-            "ruleVersion": "v3",
-            "taxType": "VAT",
-            "treatment": "STANDARD",
-        },
+        "rows": [
+            {
+                "id": "RULE-STD-VAT",
+                "ruleVersion": "v3",
+                "taxType": "VAT",
+                "treatment": "STANDARD",
+            }
+        ],
     }
 ).encode()
+_ROW_ID = "RULE-STD-VAT"
 _GOOD = "The standard VAT treatment applied to this decision, so the tax is {customer_tax}."
 
 
@@ -119,9 +122,12 @@ def test_the_runtime_sends_exactly_the_profile_text() -> None:
 
 def test_the_prompt_asks_for_no_digits_and_for_placeholders_and_gives_no_amounts() -> None:
     prompt = _profile()["system_prompt"]
-    assert "Write no digit" in prompt
-    assert "{customer_tax}" in prompt
-    assert "never given an amount" in prompt
+    assert "Never write a digit" in prompt
+    assert "You are never given a figure" in prompt
+    assert "{c1_amount}" in prompt
+    for suffix in ("_id", "_version", "_rate", "_base", "_amount", "_charged"):
+        assert suffix in prompt
+    assert "Cite the row's \"id\" in \"cited_ids\"" in prompt
 
 
 # --- the status ---------------------------------------------------------------------------
@@ -159,7 +165,6 @@ def test_a_digit_outside_a_placeholder_is_refused(text: str) -> None:
     "text",
     [
         "The tax is {Customer_Tax}.",
-        "The tax is {customer_tax1}.",
         "The tax is {customer-tax}.",
         "The tax is {customer_tax.",
         "The tax is customer_tax}.",
@@ -186,7 +191,7 @@ def test_a_model_that_abstains_is_abstained_whatever_else_it_says() -> None:
 
 def test_there_are_no_rows_to_check_so_labels_alone_are_enough() -> None:
     # The obligation explainer would refuse this input (no readable rows); this one must not.
-    out = shape_explanation_fields(_fields(), b'{"labels": {"treatment": "STANDARD"}}', _USE_CASE)
+    out = shape_explanation_fields(_fields(), b'{"rows": [{"id": "RULE-STD-VAT"}]}', _USE_CASE)
     assert out["status"] == STATUS_ANSWERED
 
 
@@ -212,7 +217,8 @@ def test_the_use_case_is_in_the_status_set_and_the_other_explainers_are_unchange
 
 def test_the_obligation_explainer_still_uses_the_row_guard() -> None:
     # Same fields, but for the obligation use case and with labels instead of rows: refused.
-    out = shape_explanation_fields(_fields(), _LABELS, "explain-obligation-row")
+    labels = b'{"kind": "decision-rules", "labels": {"treatment": "STANDARD"}}'
+    out = shape_explanation_fields(_fields(), labels, "explain-obligation-row")
     assert out["status"] == STATUS_REFUSED
     assert out["reason_code"] == "GUARD_ROWS_UNREADABLE"
 
@@ -285,6 +291,14 @@ def test_the_base_stack_fake_answers_with_a_placeholder_and_says_no_model_was_ca
     assert (_USE_CASE, Kind.EXTRACTION) in BASE_STACK_CANNED
     fields = _reply(_gateway(FakeRuntime(canned=BASE_STACK_CANNED)))
     assert fields["status"] == STATUS_ANSWERED
-    assert "{customer_tax}" in fields["explanation"]
+    assert "{c1_id}" in fields["explanation"]
+    assert "{c1_amount}" in fields["explanation"]
     assert "No model was called" in fields["explanation"]
-    assert json.loads(fields["cited_ids"]) == []
+    assert json.loads(fields["cited_ids"]) == [_ROW_ID]
+
+
+def test_placeholders_with_digits_in_the_name_are_answered() -> None:
+    # The Go core's names carry a digit: {c1_amount}, {c1_id}, {c1_rate}, {c1_version}.
+    text = "The amount for {c1_id} is {c1_amount} at {c1_rate} under {c1_version}."
+    out = _shape(explanation=text)
+    assert (out["status"], out["reason_code"]) == (STATUS_ANSWERED, "")
