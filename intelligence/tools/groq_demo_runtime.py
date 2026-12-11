@@ -178,6 +178,16 @@ _SAFE_FINISH_REASONS: frozenset[str] = frozenset(
 )
 
 
+def _failure(message: str, token: str) -> RuntimeUnavailableError:
+    """The error for a provider failure, logged once at warning with its fixed token.
+
+    *token* is one of a small fixed set (``provider_429``, ``provider_timeout``,
+    ``truncated`` ...). Nothing the provider or the model wrote is logged or carried.
+    """
+    log.warning("provider_failure token=%s", token)
+    return RuntimeUnavailableError(message, token=token)
+
+
 def _safe_finish_reason(doc: object) -> str:
     """Extract finish_reason from a decoded reply, sanitized to a known value or 'other'."""
     try:
@@ -538,19 +548,21 @@ class GroqDemoRuntime:
                 error_body = b""
             log.debug("provider HTTP %s; reply starts: %r", exc.code, _snippet(error_body))
             log.info("http_error status_code=%s elapsed_ms=%s", exc.code, elapsed_ms)
-            raise RuntimeUnavailableError(
-                f"groq demo runtime: provider returned HTTP {exc.code}"
+            raise _failure(
+                f"groq demo runtime: provider returned HTTP {exc.code}",
+                "provider_429" if exc.code == 429 else "provider_http_error",
             ) from exc
         except urllib.error.URLError as exc:
             elapsed_ms = int((time.monotonic() - t0) * 1000)
             log.debug("network error: %s", exc.reason)
             log.info("network_error elapsed_ms=%s", elapsed_ms)
-            raise RuntimeUnavailableError("groq demo runtime: network error") from exc
+            raise _failure("groq demo runtime: network error", "provider_network") from exc
         except TimeoutError as exc:
             elapsed_ms = int((time.monotonic() - t0) * 1000)
             log.info("timeout elapsed_ms=%s", elapsed_ms)
-            raise RuntimeUnavailableError(
-                f"groq demo runtime: request timed out after {_TIMEOUT_SECONDS}s"
+            raise _failure(
+                f"groq demo runtime: request timed out after {_TIMEOUT_SECONDS}s",
+                "provider_timeout",
             ) from exc
 
         elapsed_ms = int((time.monotonic() - t0) * 1000)
@@ -562,8 +574,9 @@ class GroqDemoRuntime:
                 raise TypeError("content is not a string")
         except (ValueError, RecursionError, KeyError, IndexError, TypeError) as exc:
             log.debug("reply not chat-completion shaped; reply starts: %r", _snippet(raw))
-            raise RuntimeUnavailableError(
-                "groq demo runtime: provider response was not shaped like a chat completion"
+            raise _failure(
+                "groq demo runtime: provider response was not shaped like a chat completion",
+                "provider_bad_shape",
             ) from exc
 
         finish_reason = _safe_finish_reason(doc)
@@ -578,7 +591,10 @@ class GroqDemoRuntime:
                 completion_tokens,
                 max_tokens,
             )
-            raise RuntimeUnavailableError("groq demo runtime: provider returned an empty reply")
+            raise _failure(
+                "groq demo runtime: provider returned an empty reply",
+                "truncated" if finish_reason == "length" else "provider_empty",
+            )
 
         if finish_reason == "length":
             log.info(
@@ -591,8 +607,9 @@ class GroqDemoRuntime:
             result = _result_from_content(call, content)
         except (ValueError, RecursionError) as exc:
             log.debug("reply rejected (%s); reply starts: %r", exc, _snippet(raw))
-            raise RuntimeUnavailableError(
-                "groq demo runtime: provider reply was not in the required shape"
+            raise _failure(
+                "groq demo runtime: provider reply was not in the required shape",
+                "truncated" if finish_reason == "length" else "provider_bad_shape",
             ) from exc
         input_tokens, output_tokens = usage_counts(doc)
 

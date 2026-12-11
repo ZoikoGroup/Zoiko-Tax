@@ -30,7 +30,17 @@ class RuntimeNotConfiguredError(Exception):
 
 class RuntimeUnavailableError(Exception):
     """The configured runtime failed transiently. Safe to retry: an advisory
-    call has no side effect."""
+    call has no side effect.
+
+    ``token`` is an optional fixed, low-cardinality word for logs and the
+    ``ztax_gateway_runtime_errors_total`` metric (for example ``provider_429``,
+    ``provider_timeout`` or ``truncated``). It is never free text and never carries
+    anything a provider or a model wrote. Without one the metric kind is ``unavailable``.
+    """
+
+    def __init__(self, *args: object, token: str | None = None) -> None:
+        super().__init__(*args)
+        self.token = token
 
 
 class UnroutedUseCaseError(Exception):

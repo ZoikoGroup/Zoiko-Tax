@@ -196,6 +196,47 @@ def _first_row_id(raw: bytes) -> str | None:
     return str(rows[0]["id"])
 
 
+# The placeholders the fake prefers when the row lists them, in this order. A decision with
+# no components lists none of the per-component names (c1_amount ...), only the document ones.
+_PREFERRED_PLACEHOLDERS = (
+    "c1_amount",
+    "customer_tax",
+    "net",
+    "customer_total",
+    "provider_accrual",
+    "reverse_charge",
+    "bundle_id",
+    "currency",
+)
+
+
+def _decision_sentence(raw: bytes) -> str:
+    """One digit-free sentence for a decision, using only a placeholder the row lists.
+
+    With ``c1_id`` and ``c1_amount`` offered it names the first component. With only
+    document-level names (a decision with no components) it uses the first one it knows. With
+    none, or rows it cannot read, it says so in plain words and uses no placeholder.
+    """
+    offered: set[str] = set()
+    listed = False
+    try:
+        doc = json.loads(raw)
+        rows = doc.get("rows") if isinstance(doc, dict) else doc
+        names = rows[0].get("placeholders") if isinstance(rows, list) and rows else None
+        if isinstance(names, list):
+            listed = True
+            offered = {n for n in names if isinstance(n, str)}
+    except (ValueError, RecursionError, TypeError, AttributeError, IndexError):
+        offered = set()
+    if not listed or {"c1_id", "c1_amount"} <= offered:
+        # No list at all (an older caller): the names the core's first component would offer.
+        return "The amount for {c1_id} is {c1_amount}."
+    for name in _PREFERRED_PLACEHOLDERS:
+        if name in offered:
+            return f"The figure for this decision is {{{name}}}."
+    return "The rules for this decision are shown in the exact result."
+
+
 def _citing_the_row_sent(canned: Result, use_case: str, call: Call) -> Result:
     """``canned`` with its citation changed to the row the request carried.
 
@@ -217,10 +258,11 @@ def _citing_the_row_sent(canned: Result, use_case: str, call: Call) -> Result:
     fields = dict(canned.fields)
     fields["cited_ids"] = json.dumps([row_id])
     if use_case == "explain-decision-rules":
-        # Digit-free text; the core fills the placeholders after its checks.
+        # Digit-free text; the core fills the placeholders after its checks. Only a
+        # placeholder the row lists is used, because the core refuses any other name.
         fields["explanation"] = (
             "[fake] Canned base-stack answer for explain-decision-rules. "
-            "No model was called. The amount for {c1_id} is {c1_amount}."
+            f"No model was called. {_decision_sentence(call.input)}"
         )
     else:
         fields["explanation"] = (
