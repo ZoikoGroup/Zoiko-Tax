@@ -163,6 +163,12 @@ _LOADED_PROFILES: PromptProfileRegistry | None = None
 _ERR_NO_SHIPPED_FILE = (
     "groq demo runtime: the shipped prompt-profile file could not be loaded"
 )
+# The most common cause of the error above: the profile offers the approved codes and the
+# setting that names the approved list is not set. Fixed text; names only the setting.
+_ERR_APPROVED_LIST_UNSET = (
+    "groq demo runtime: the prompt profile needs the approved list, "
+    "and ZTAX_ONTOLOGY_APPROVED_LIST is not set"
+)
 
 # Provider-controlled finish_reason values that are safe to log verbatim.
 # Any other value is logged as "other" so provider-specific text never enters
@@ -188,6 +194,22 @@ def _max_tokens_for(call: Call) -> int:
     if call.governance.use_case in _REPORT_EXPLANATION_USE_CASES:
         return _REPORT_EXPLANATION_MAX_TOKENS
     return _MAX_TOKENS
+
+
+def _approved_list_is_the_cause(profile_path: Path) -> bool:
+    """True when the profile file asks for the approved codes and the setting is not set.
+
+    Reads the file only to look for the placeholder; nothing from it, and no path, is ever
+    put in a message. Any read problem means "not the cause", so the generic message stands.
+    """
+    from ztax_gateway.prompt_profile_file import APPROVED_CODES_PLACEHOLDER, ENV_APPROVED_LIST
+
+    if os.environ.get(ENV_APPROVED_LIST, "").strip():
+        return False
+    try:
+        return APPROVED_CODES_PLACEHOLDER in profile_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return False
 
 
 def _shipped_profiles() -> PromptProfileRegistry:
@@ -218,7 +240,11 @@ def _shipped_profiles() -> PromptProfileRegistry:
         _failed = True
         result = None  # type: ignore[assignment]
     if _failed:
-        raise GroqDemoConfigError(_ERR_NO_SHIPPED_FILE)
+        raise GroqDemoConfigError(
+            _ERR_APPROVED_LIST_UNSET
+            if _approved_list_is_the_cause(profile_path)
+            else _ERR_NO_SHIPPED_FILE
+        )
     _LOADED_PROFILES = result
     return _LOADED_PROFILES
 

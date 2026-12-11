@@ -828,6 +828,32 @@ def test_single_source_proof_no_prompt_string_in_runtime_module_source() -> None
     assert "report-explanation assistant" not in source
 
 
+def test_profile_that_needs_the_approved_list_names_the_missing_setting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A profile asking for {{approved_codes}} while the setting is unset names the setting.
+
+    The message is fixed text: it names only ZTAX_ONTOLOGY_APPROVED_LIST, never the path
+    or anything read from the file.
+    """
+    profile = tmp_path / "profiles.json"
+    profile.write_text('{"note": "{{approved_codes}}"}', encoding="utf-8")
+    monkeypatch.setenv("ZTAX_GATEWAY_PROMPT_PROFILES", str(profile))
+    monkeypatch.delenv("ZTAX_ONTOLOGY_APPROVED_LIST", raising=False)
+    monkeypatch.setattr(groq_demo_runtime, "_LOADED_PROFILES", None)
+
+    with pytest.raises(groq_demo_runtime.GroqDemoConfigError) as exc_info:
+        groq_demo_runtime._shipped_profiles()
+
+    err = str(exc_info.value)
+    assert "ZTAX_ONTOLOGY_APPROVED_LIST" in err
+    assert "is not set" in err
+    assert str(profile) not in err
+    assert "profiles.json" not in err
+    assert exc_info.value.__cause__ is None
+    assert exc_info.value.__context__ is None
+
+
 def test_bare_path_failure_missing_file_gives_fixed_message_no_path(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

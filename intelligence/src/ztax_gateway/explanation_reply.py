@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from collections.abc import Mapping
 from typing import Any, Final
 
@@ -42,6 +43,7 @@ from .wire import Call, Kind
 
 __all__: list[str] = [
     "DECISION_RULES_USE_CASE",
+    "DECISION_RULES_VALIDATOR_VERSION",
     "EXPLAIN_STATUS_USE_CASES",
     "STATUS_ABSTAINED",
     "STATUS_ANSWERED",
@@ -59,6 +61,11 @@ STATUS_REFUSED: Final = "REFUSED"
 #: ``validatorVersionRE`` (letters, digits, ``._@-``, at most 64 characters).
 VALIDATOR_VERSION: Final = "explanation_guard@1"
 
+#: The version recorded beside a decision-rules answer. That check is a different one (no
+#: rows; no digit, no number word, well-formed placeholders), so it must not claim
+#: ``explanation_guard@1``. Same shape rule as above.
+DECISION_RULES_VALIDATOR_VERSION: Final = "decision_rules_guard@1"
+
 REASON_MODEL_ABSTAINED: Final = "MODEL_ABSTAINED"
 REASON_ROWS_UNREADABLE: Final = "GUARD_ROWS_UNREADABLE"
 REASON_EXPLANATION_EMPTY: Final = "EXPLANATION_EMPTY"
@@ -66,6 +73,7 @@ REASON_NO_CITATION: Final = "GUARD_NO_CITATION"
 REASON_CHECK_FAILED: Final = "EXPLANATION_CHECK_FAILED"
 REASON_TEXT_HAS_DIGIT: Final = "DECISION_TEXT_HAS_DIGIT"
 REASON_BAD_PLACEHOLDER: Final = "DECISION_BAD_PLACEHOLDER"
+REASON_TEXT_HAS_NUMBER_WORD: Final = "DECISION_TEXT_HAS_NUMBER_WORD"
 
 #: The use cases whose reply the core reads by ``status``. The other explainers have no
 #: such reader; their replies are unchanged.
@@ -81,6 +89,123 @@ _PLACEHOLDER_RE: Final = re.compile(r"\{[a-z][a-z0-9_]*\}")
 
 # The fields this module owns. Anything the model put under these names is replaced.
 _OWNED: Final = ("status", "reason_code", "validator_version")
+
+# --- the number check for decision-rules text ------------------------------------------------
+# The model is told never to write a digit or a number in words. A figure in its own words
+# would be one the engine did not produce. Three layers, all fail-closed:
+#   1. any character in a Unicode number category (Nd, Nl, No): fractions such as 1/2,
+#      superscripts, circled digits, Roman numeral signs, digits of other scripts;
+#   2. CJK numerals and a percent sign, which are not in a number category;
+#   3. an English number word, after format characters are removed, the text is folded
+#      (NFKC, lower case) and common look-alike letters are mapped to Latin ones.
+# Known limit: a word in another language, or a number spelled with spaces between its
+# letters, is not caught. A person still reads the text.
+_CJK_NUMERALS: Final = frozenset("零〇一二三四五六七八九十百千万萬億兆壱弐参")
+_PERCENT_SIGNS: Final = frozenset("%\uff05٪‰‱")
+# Common Cyrillic and Greek letters that look like Latin ones, written as escapes.
+_LOOKALIKES: Final = {
+    ord(src): dst
+    for src, dst in {
+        "\u0430": "a",
+        "\u0435": "e",
+        "\u043e": "o",
+        "\u0440": "p",
+        "\u0441": "c",
+        "\u0445": "x",
+        "\u0443": "y",
+        "\u0456": "i",
+        "\u0455": "s",
+        "\u04bb": "h",
+        "\u0410": "a",
+        "\u0415": "e",
+        "\u041e": "o",
+        "\u0420": "p",
+        "\u0421": "c",
+        "\u0425": "x",
+        "\u0406": "i",
+        "\u0422": "t",
+        "\u041d": "h",
+        "\u0412": "b",
+        "\u03bf": "o",
+        "\u039f": "o",
+        "\u03bd": "v",
+        "\u03b9": "i",
+        "\u03b1": "a",
+        "\u03c1": "p",
+        "\u03c4": "t",
+        "\u03c5": "u",
+        "\u0391": "a",
+        "\u0395": "e",
+        "\u0399": "i",
+        "\u03a4": "t",
+        "\u0397": "h",
+    }.items()
+}
+_NUMBER_WORDS: Final = (
+    "zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|"
+    "fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|"
+    "eighty|ninety|hundred|hundreds|thousand|thousands|million|millions|billion|billions|"
+    "trillion|dozen|dozens|half|halves|percent|cent|cents|nil|naught"
+)
+_NUMBER_WORD_RE: Final = re.compile(rf"\b(?:{_NUMBER_WORDS})\b|\bper\s+cent\b")
+
+
+def _fold(text: str) -> str:
+    """*text* for the number-word check: no format characters, folded, look-alikes mapped."""
+    kept = "".join(ch for ch in text if unicodedata.category(ch) not in ("Cf", "Mn", "Me"))
+    return unicodedata.normalize("NFKC", kept).translate(_LOOKALIKES).lower()
+
+
+# "zero-rated" is a tax treatment, not a figure the model wrote.
+_ZERO_RATED_RE: Final = re.compile(r"\bzero[- ]rated\b")
+
+
+def _label_strings(raw: bytes) -> tuple[str, ...]:
+    """The text values of the labels the core sent, longest first; empty if unreadable.
+
+    A label such as ``RULE-GST-ZERO`` or ``ZERO_RATED`` may contain a number word. The model
+    quoting a label it was given is not writing a number of its own, so the word check skips
+    these exact strings. The digit check does not: a digit is refused even inside a label.
+    """
+    try:
+        doc = json.loads(raw)
+    except (ValueError, RecursionError):
+        return ()
+    rows = doc.get("rows") if isinstance(doc, dict) else doc
+    if not isinstance(rows, list):
+        return ()
+    found = {
+        value
+        for row in rows
+        if isinstance(row, dict)
+        for value in row.values()
+        if isinstance(value, str) and len(value) >= 2
+    }
+    return tuple(sorted(found, key=len, reverse=True))
+
+
+def _number_reason(text: str, labels: tuple[str, ...] = ()) -> str | None:
+    """The reason code if *text* carries a digit or a number written in words, else ``None``.
+
+    *labels* are the label strings the core sent: they are left out of the number-word check
+    only (see :func:`_label_strings`).
+    """
+    stripped = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
+    if any(unicodedata.category(ch).startswith("N") for ch in stripped):
+        return REASON_TEXT_HAS_DIGIT
+    folded = _fold(text)
+    # NFKC turns a fullwidth or circled digit into an ASCII digit, so check that too.
+    if any(ch.isdigit() for ch in folded):
+        return REASON_TEXT_HAS_DIGIT
+    without_labels = stripped
+    for label in labels:
+        without_labels = without_labels.replace(label, " ")
+    if any(ch in _CJK_NUMERALS or ch in _PERCENT_SIGNS for ch in without_labels):
+        return REASON_TEXT_HAS_NUMBER_WORD
+    folded_words = _ZERO_RATED_RE.sub(" ", _fold(without_labels))
+    if _NUMBER_WORD_RE.search(folded_words):
+        return REASON_TEXT_HAS_NUMBER_WORD
+    return None
 
 
 def applies_to(call: Call) -> bool:
@@ -141,7 +266,9 @@ def _decide(fields: Mapping[str, str], rows: list[dict[str, Any]] | None) -> tup
     return STATUS_REFUSED, verdict.code or REASON_CHECK_FAILED
 
 
-def _decide_decision_rules(fields: Mapping[str, str]) -> tuple[str, str]:
+def _decide_decision_rules(
+    fields: Mapping[str, str], labels: tuple[str, ...] = ()
+) -> tuple[str, str]:
     """``(status, reason_code)`` for an ``explain-decision-rules`` answer.
 
     The model sees labels only, so there are no rows to check the text against. What the
@@ -157,8 +284,9 @@ def _decide_decision_rules(fields: Mapping[str, str]) -> tuple[str, str]:
     rest = _PLACEHOLDER_RE.sub("", explanation)
     if "{" in rest or "}" in rest:
         return STATUS_REFUSED, REASON_BAD_PLACEHOLDER
-    if any(ch.isdigit() for ch in rest):
-        return STATUS_REFUSED, REASON_TEXT_HAS_DIGIT
+    number_reason = _number_reason(rest, labels)
+    if number_reason is not None:
+        return STATUS_REFUSED, number_reason
     return STATUS_ANSWERED, ""
 
 
@@ -172,14 +300,18 @@ def shape_explanation_fields(
     out: dict[str, str] = {k: v for k, v in (fields or {}).items() if k not in _OWNED}
     try:
         if use_case == DECISION_RULES_USE_CASE:
-            status, reason = _decide_decision_rules(out)
+            status, reason = _decide_decision_rules(out, _label_strings(call_input))
         else:
             status, reason = _decide(out, _rows(call_input))
     except Exception:
         status, reason = STATUS_REFUSED, REASON_CHECK_FAILED
     out["status"] = status
     out["reason_code"] = reason
-    out["validator_version"] = VALIDATOR_VERSION
+    out["validator_version"] = (
+        DECISION_RULES_VALIDATOR_VERSION
+        if use_case == DECISION_RULES_USE_CASE
+        else VALIDATOR_VERSION
+    )
     if status == STATUS_ANSWERED:
         # A normalised list, so the core always reads a well-formed JSON array of strings.
         out["cited_ids"] = json.dumps(_cited_ids(out.get("cited_ids")) or [])

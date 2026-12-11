@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,7 @@ from ztax_gateway import local_runtime
 from ztax_gateway.evidence_sink import InMemoryEvidenceSink
 from ztax_gateway.explanation_reply import (
     DECISION_RULES_USE_CASE,
+    DECISION_RULES_VALIDATOR_VERSION,
     EXPLAIN_STATUS_USE_CASES,
     STATUS_ABSTAINED,
     STATUS_ANSWERED,
@@ -137,7 +139,7 @@ def test_text_with_a_placeholder_and_no_digit_is_answered() -> None:
     out = _shape()
     assert out["status"] == STATUS_ANSWERED
     assert out["reason_code"] == ""
-    assert out["validator_version"] == VALIDATOR_VERSION
+    assert out["validator_version"] == DECISION_RULES_VALIDATOR_VERSION
     assert out["explanation"] == _GOOD
     assert json.loads(out["cited_ids"]) == ["RULE-STD-VAT"]
 
@@ -195,12 +197,120 @@ def test_there_are_no_rows_to_check_so_labels_alone_are_enough() -> None:
     assert out["status"] == STATUS_ANSWERED
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The tax is \u00bd.",  # a fraction sign (category No)
+        "The tax is x\u00b2.",  # a superscript
+        "The tax is \u2460.",  # a circled digit
+        "The tax is \u216b.",  # a Roman numeral sign (category Nl)
+        "The tax is \uff12\uff10.",  # fullwidth digits
+        "The tax is \u0967\u0968.",  # Devanagari digits
+    ],
+)
+def test_a_character_in_a_unicode_number_category_is_refused_as_a_digit(text: str) -> None:
+    out = _shape(explanation=text)
+    assert (out["status"], out["reason_code"]) == (STATUS_REFUSED, "DECISION_TEXT_HAS_DIGIT")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The tax is twenty dollars.",
+        "The tax is a dozen of them.",
+        "Half of it applies.",
+        "The rate is five percent.",
+        "The rate is five per cent.",
+        "The tax is fifty cents.",
+        "The tax is zero.",
+        "The tax is 三.",  # a CJK numeral
+        "The rate is %.",  # a bare percent sign
+        "The tax is tw\u200benty.",  # a zero-width space inside the word
+        "The tax is tw\u0435nty.",  # a Cyrillic letter in place of a Latin one
+        "The tax is \u043ene.",  # a Cyrillic letter at the start
+        "The tax is TWENTY.",
+    ],
+)
+def test_a_number_written_in_words_is_refused(text: str) -> None:
+    out = _shape(explanation=text)
+    assert (out["status"], out["reason_code"]) == (STATUS_REFUSED, "DECISION_TEXT_HAS_NUMBER_WORD")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The reduced treatment applied, so the tax is {c1_amount}.",
+        "A third party is not involved; this applies for the quarter.",
+        "Someone reviewed the standard treatment for {c1_id}.",
+        "The rule {c1_id} version {c1_version} gave the rate {c1_rate}.",
+    ],
+)
+def test_ordinary_wording_and_placeholders_are_not_mistaken_for_numbers(text: str) -> None:
+    out = _shape(explanation=text)
+    assert (out["status"], out["reason_code"]) == (STATUS_ANSWERED, "")
+
+
+_ZERO_LABELS = json.dumps(
+    {
+        "kind": "decision-rules",
+        "rows": [
+            {
+                "id": "RULE-GST-ZERO",
+                "ruleVersion": "v3",
+                "taxType": "GST",
+                "treatment": "ZERO_RATED",
+            }
+        ],
+    }
+).encode()
+
+
+def _shape_zero(text: str) -> dict[str, str]:
+    fields = _fields(explanation=text, cited_ids='["RULE-GST-ZERO"]')
+    return shape_explanation_fields(fields, _ZERO_LABELS, _USE_CASE)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The rule RULE-GST-ZERO applies the treatment ZERO_RATED to GST.",
+        "The decision is zero-rated under the rule RULE-GST-ZERO.",
+        "A zero rated supply under GST.",
+    ],
+)
+def test_a_label_the_core_sent_and_zero_rated_are_not_mistaken_for_a_number(text: str) -> None:
+    out = _shape_zero(text)
+    assert (out["status"], out["reason_code"]) == (STATUS_ANSWERED, "")
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ("The tax is zero.", "DECISION_TEXT_HAS_NUMBER_WORD"),
+        ("RULE-GST-ZERO gave twenty.", "DECISION_TEXT_HAS_NUMBER_WORD"),
+        ("The rule RULE-GST-ZERO version v3 applies.", "DECISION_TEXT_HAS_DIGIT"),
+    ],
+)
+def test_quoting_a_label_does_not_hide_a_number_or_a_digit(text: str, reason: str) -> None:
+    out = _shape_zero(text)
+    assert (out["status"], out["reason_code"]) == (STATUS_REFUSED, reason)
+
+
+def test_decision_rules_use_their_own_validator_version() -> None:
+    # A set, so the two constants are compared as plain strings (they are Final literals).
+    assert len({DECISION_RULES_VALIDATOR_VERSION, VALIDATOR_VERSION}) == 2
+    assert re.fullmatch(r"[A-Za-z0-9._@-]{1,64}", DECISION_RULES_VALIDATOR_VERSION)
+    assert _shape()["validator_version"] == DECISION_RULES_VALIDATOR_VERSION
+    other = shape_explanation_fields(_fields(), _LABELS, "explain-obligation-row")
+    assert other["validator_version"] == VALIDATOR_VERSION
+
+
 def test_a_status_the_model_wrote_is_overwritten() -> None:
     out = _shape(
         explanation="The tax is 20.", status="ANSWERED", reason_code="", validator_version="x@9"
     )
     assert out["status"] == STATUS_REFUSED
-    assert out["validator_version"] == VALIDATOR_VERSION
+    assert out["validator_version"] == DECISION_RULES_VALIDATOR_VERSION
 
 
 def test_a_reply_with_no_fields_at_all_is_refused_and_does_not_raise() -> None:
