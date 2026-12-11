@@ -7,10 +7,11 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import {
-  AI_LABEL, DECISION_EXACT_HEADING, DECISION_EXPLAIN_ESCALATION_LINE, DECISION_WORDING_HEADING,
+  AI_LABEL, DECISION_EXACT_HEADING, DECISION_EXACT_NOTE, DECISION_EXACT_NOTE_NO_FIGURE,
+  DECISION_WORDING_HEADING,
 } from '../src/components/ai/aiLabel.ts'
-import { DecisionExplainCard, ExactFigures } from '../src/pages/determine/DecisionExplainPanel.tsx'
-import { viewOfDecisionExplanation } from '../src/pages/determine/viewOfDecisionExplanation.ts'
+import { copyFor, DecisionExplainCard, ExactFigures } from '../src/pages/determine/DecisionExplainPanel.tsx'
+import { exactNoteFor, sentenceHasFigure, viewOfDecisionExplanation } from '../src/pages/determine/viewOfDecisionExplanation.ts'
 import { ExplanationBody } from '../src/pages/obligations/ObligationExplainPanel.tsx'
 import { viewOfExplanationWaiting } from '../src/pages/obligations/viewOfExplanation.ts'
 import { SLOW_AFTER_MS } from '../src/pages/intelligence/viewOfProposal.ts'
@@ -33,16 +34,15 @@ const review = (reviewReason) => ({ kind: 'reply', reply: { decisionId: ID, stat
 const apiError = (status, reasonCode = 'X_CODE') =>
   ({ kind: 'failure', error: Object.assign(new Error(`POST failed ${MARKER}`), { status, reasonCode }) })
 const view = (ending, ms = 2000) => viewOfDecisionExplanation(ending, ms, ID)
-const copy = { sourceLine: 'SRC', escalationLine: DECISION_EXPLAIN_ESCALATION_LINE, citedLabel: 'Cited decision', wordingHeading: DECISION_WORDING_HEADING, exact: createElement(ExactFigures, { document: DOC }) }
-const body = (v, slow = null) => renderToStaticMarkup(createElement(ExplanationBody, { view: v, slow, shownElapsed: v?.elapsed ?? null, onRetry() {}, onClose() {}, copy }))
+const body = (v, slow = null) => renderToStaticMarkup(createElement(ExplanationBody, { view: v, slow, shownElapsed: v?.elapsed ?? null, onRetry() {}, onClose() {}, copy: copyFor(DOC, v) }))
 
 describe('the endings of a decision explanation', () => {
-  test('answered carries the sentence and the cited decision, and says the service filled the figures', () => {
+  test('answered carries the sentence and the cited decision, and says the AI wrote no figure', () => {
     const v = view(reply())
     assert.equal(v.state, 'answered')
     assert.equal(v.explanation, TEXT)
     assert.deepEqual(v.citedIds, [ID])
-    assert.match(v.sentence, /filled in by the service, not written by the AI/)
+    assert.match(v.sentence, /The AI did not write any figure\./)
   })
   test('every other ending has no text, even when the reply carries some', () => {
     const endings = [
@@ -118,6 +118,61 @@ describe('what the panel renders', () => {
   })
 })
 
+const NO_FIGURE_TEXT = 'The voice part is charged to the customer and the sector contribution is a cost to the provider, in USD.'
+const exact = (sentence) => renderToStaticMarkup(createElement(ExactFigures, { document: DOC, sentence }))
+
+describe('the note under "Exact (engine)" follows the sentence', () => {
+  test('a sentence with a figure says the service filled the figures in, and not that there is none', () => {
+    assert.equal(sentenceHasFigure(TEXT), true)
+    const html = exact(TEXT)
+    assert.ok(html.includes(DECISION_EXACT_NOTE))
+    assert.ok(!html.includes(DECISION_EXACT_NOTE_NO_FIGURE))
+    assert.match(html, /The AI did not write them\./)
+  })
+  test('a sentence with no figure says no value was filled in, keeps the exact figures, and does not claim any were filled in', () => {
+    assert.equal(sentenceHasFigure(NO_FIGURE_TEXT), false)
+    const html = exact(NO_FIGURE_TEXT)
+    assert.ok(html.includes(DECISION_EXACT_NOTE_NO_FIGURE))
+    assert.ok(!html.includes(DECISION_EXACT_NOTE))
+    assert.match(html, /No value was filled into this sentence by the service\./)
+    assert.match(html, /Net 40\.00 · Tax 3\.20 · Total 43\.20 USD/)
+  })
+  test('any digit counts as a figure, including a filled version or a decimal, and a sentence of words does not', () => {
+    for (const t of ['It took 3.20.', 'Since 2026-01-01 the rule applies.', 'Total 0.00 USD']) assert.equal(sentenceHasFigure(t), true, t)
+    for (const t of ['', 'No numbers here, only USD.', 'The sector contribution is a cost to the provider.']) assert.equal(sentenceHasFigure(t), false, t)
+    assert.equal(exactNoteFor('x 1'), DECISION_EXACT_NOTE)
+    assert.equal(exactNoteFor('x'), DECISION_EXACT_NOTE_NO_FIGURE)
+  })
+  test('the panel draws the note from the answered sentence: a figure says the service filled it in, none says no value was', () => {
+    const withFigure = body(view(reply()))
+    assert.ok(withFigure.includes(TEXT) && withFigure.includes(DECISION_EXACT_NOTE))
+    assert.ok(!withFigure.includes(DECISION_EXACT_NOTE_NO_FIGURE))
+    const without = body(view(reply({ explanation: NO_FIGURE_TEXT })))
+    assert.ok(without.includes(NO_FIGURE_TEXT) && without.includes(DECISION_EXACT_NOTE_NO_FIGURE))
+    assert.ok(!without.includes(DECISION_EXACT_NOTE))
+    assert.match(without, /Net 40\.00 · Tax 3\.20 · Total 43\.20 USD/)
+  })
+  test('the note is decided by the sentence, not by the status line, which has no digit either way', () => {
+    // The status line under the headline is the same for both answers and holds no digit: if the
+    // panel were wired to it, the figure answer would get the "no value" note.
+    const a = view(reply())
+    const b = view(reply({ explanation: NO_FIGURE_TEXT }))
+    assert.equal(a.sentence, b.sentence)
+    assert.equal(sentenceHasFigure(a.sentence), false)
+    assert.ok(body(a).includes(DECISION_EXACT_NOTE))
+  })
+  test('with no answer there is no exact block, and so no note', () => {
+    for (const v of [null, view(reply({ status: 'ABSTAINED' })), view(review('AI_EXPLANATION_NOT_SUPPORTED'))]) {
+      const html = body(v)
+      assert.ok(!html.includes(DECISION_EXACT_NOTE) && !html.includes(DECISION_EXACT_NOTE_NO_FIGURE))
+    }
+  })
+  test('the old status line no longer makes a claim about figures', () => {
+    assert.ok(!/filled in by the service/.test(view(reply()).sentence))
+    assert.equal(view(reply()).sentence, 'Read it against the exact result above. The AI did not write any figure.')
+  })
+})
+
 describe('the panel source', () => {
   const read = (f) => readFileSync(join(process.cwd(), 'src', 'pages', 'determine', f), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
@@ -134,6 +189,14 @@ describe('the panel source', () => {
     assert.match(src, /panel\.addEventListener\('keydown'/)
     assert.match(src, /e\.key === 'Escape'/)
     assert.match(src, /buttonRef\.current\?\.focus\(\)/)
+  })
+  test('Try again keeps focus in the panel instead of letting it fall to the page', () => {
+    // No DOM here, so this reads the source: the focus call must be inside retry(), before the state resets.
+    const src = read('DecisionExplainPanel.tsx')
+    const retry = /const retry = \(\) => \{([\s\S]*?)\n {2}\}/.exec(src)
+    assert.ok(retry !== null, 'retry() is found')
+    assert.match(retry[1], /panelRef\.current\?\.focus\(\)/)
+    assert.ok(retry[1].indexOf('focus()') < retry[1].indexOf('setPhase'))
   })
   test('the page mounts it under the engine result with the loaded decision id', () => {
     const src = read('DecisionTab.tsx')

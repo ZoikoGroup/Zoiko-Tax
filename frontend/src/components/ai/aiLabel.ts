@@ -89,3 +89,6 @@ export const DECISION_WORDING_HEADING = 'Wording (AI)'
 export const DECISION_EXACT_HEADING = 'Exact (engine)'
 export const DECISION_EXACT_NOTE =
   'The figures in the sentence were filled in by the service from the stored decision. The AI did not write them.'
+/** Said instead of DECISION_EXACT_NOTE when the sentence holds no figure at all. */
+export const DECISION_EXACT_NOTE_NO_FIGURE =
+  'No value was filled into this sentence by the service.'

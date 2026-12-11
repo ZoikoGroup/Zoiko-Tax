@@ -13,8 +13,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { S } from '@zoikotax/sdk'
 
 import {
-  DECISION_EXACT_HEADING, DECISION_EXACT_NOTE, DECISION_EXPLAIN_ESCALATION_LINE, DECISION_EXPLAIN_SOURCE_LINE,
-  DECISION_WORDING_HEADING,
+  DECISION_EXACT_HEADING, DECISION_EXPLAIN_ESCALATION_LINE, DECISION_EXPLAIN_SOURCE_LINE, DECISION_WORDING_HEADING,
 } from '../../components/ai/aiLabel'
 import { ztax } from '../../platform/client'
 import { Card } from '../../ui/kit'
@@ -23,18 +22,21 @@ import {
   viewOfExplanationWaiting, type ExplanationEnding, type ExplanationView,
 } from '../obligations/viewOfExplanation'
 import { rulesApplied } from './rulesApplied'
-import { viewOfDecisionExplanation } from './viewOfDecisionExplanation'
+import { exactNoteFor, viewOfDecisionExplanation } from './viewOfDecisionExplanation'
 
 type Phase = { readonly kind: 'asking' } | { readonly kind: 'done'; readonly view: ExplanationView }
 
-/** The engine's own figures and the rules they came from, headed and noted so they are not mistaken for the AI's words. */
-export const ExactFigures = ({ document }: { document: S<'DocumentDetermination'> }) => {
+/**
+ * The engine's own figures and the rules they came from, headed and noted so they are not mistaken for the AI's words.
+ * The note depends on the sentence shown above: it says the service filled in its figures only if it has one.
+ */
+export const ExactFigures = ({ document, sentence }: { document: S<'DocumentDetermination'>; sentence: string }) => {
   const totals = document.totals
   const rules = rulesApplied(document)
   return (
     <div aria-label="Exact figures from the engine">
       <p className="ztax-note ztax-intel-strong" style={{ marginBottom: 0 }}>{DECISION_EXACT_HEADING}</p>
-      <p className="ztax-note muted" style={{ marginTop: 0, marginBottom: 4 }}>{DECISION_EXACT_NOTE}</p>
+      <p className="ztax-note muted" style={{ marginTop: 0, marginBottom: 4 }}>{exactNoteFor(sentence)}</p>
       {totals === undefined ? null : (
         <p className="mono" style={{ margin: '4px 0' }}>
           Net {totals.net} · Tax {totals.customerTax} · Total {totals.customerTotal} {document.currency}
@@ -49,12 +51,16 @@ export const ExactFigures = ({ document }: { document: S<'DocumentDetermination'
   )
 }
 
-const copyFor = (document: S<'DocumentDetermination'>): ExplanationCopy => ({
+/**
+ * The copy the panel's body is drawn with. The exact block is told the sentence that is shown above it,
+ * which is the answered explanation and nothing else, so its note matches what the person reads.
+ */
+export const copyFor = (document: S<'DocumentDetermination'>, view: ExplanationView | null): ExplanationCopy => ({
   sourceLine: DECISION_EXPLAIN_SOURCE_LINE,
   escalationLine: DECISION_EXPLAIN_ESCALATION_LINE,
   citedLabel: 'Cited decision',
   wordingHeading: DECISION_WORDING_HEADING,
-  exact: <ExactFigures document={document} />,
+  exact: <ExactFigures document={document} sentence={view?.explanation ?? ''} />,
 })
 
 const Panel = ({ decisionId, document, onClose }: {
@@ -104,6 +110,8 @@ const Panel = ({ decisionId, document, onClose }: {
   }, [])
 
   const retry = () => {
+    // The button that was pressed goes away while the AI is asked again: keep focus in the panel.
+    panelRef.current?.focus()
     setWaitedMs(0)
     setPhase({ kind: 'asking' })
     setAttempt((n) => n + 1)
@@ -115,7 +123,7 @@ const Panel = ({ decisionId, document, onClose }: {
 
   return (
     <section ref={panelRef} tabIndex={-1} className="ztax-stepper" aria-label="AI explanation of this decision">
-      <ExplanationBody view={view} slow={slow} shownElapsed={shownElapsed} onRetry={retry} onClose={onClose} copy={copyFor(document)} />
+      <ExplanationBody view={view} slow={slow} shownElapsed={shownElapsed} onRetry={retry} onClose={onClose} copy={copyFor(document, view)} />
     </section>
   )
 }

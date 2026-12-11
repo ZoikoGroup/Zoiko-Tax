@@ -9,6 +9,7 @@
  * Nothing the service sent is shown as it came; the sentence is returned only
  * for an ANSWERED reply, and the service has already filled its figures.
  */
+import { DECISION_EXACT_NOTE, DECISION_EXACT_NOTE_NO_FIGURE } from '../../components/ai/aiLabel'
 import { viewOfExplanation, type ExplanationEnding, type ExplanationView } from '../obligations/viewOfExplanation'
 
 const READ = 'A person should read the decision.'
@@ -18,7 +19,7 @@ const WORDS: readonly (readonly [string, string])[] = [
   ['This obligation could not be found. Refresh the list and try again.', 'This decision could not be found. Look it up again.'],
   ['The AI explained this row', 'The AI explained this decision'],
   ['Read it against the row. The figures come from the register, not from the AI.',
-    'Read it against the exact result above. The figures were filled in by the service, not written by the AI.'],
+    'Read it against the exact result above. The AI did not write any figure.'],
   ['Refresh the list and try again.', 'Look it up again and try again.'],
   ['A person should read the row.', READ],
   ['a person should read the row.', 'a person should read the decision.'],
@@ -47,3 +48,15 @@ export function viewOfDecisionExplanation(result: ExplanationEnding, elapsedMs: 
   const sentence = base.sentence.startsWith('Only an operator or an analyst') ? REVIEW_TO_REVIEWER : reword(base.sentence)
   return { ...base, headline: reword(base.headline), sentence }
 }
+
+/**
+ * True when the answered sentence holds a figure. The service refuses any digit the
+ * model wrote outside a placeholder and fills each placeholder from the stored
+ * decision, so a digit in the sentence you are shown is a figure the service filled in.
+ * Any Unicode number counts, as it does for the service's own check.
+ */
+export const sentenceHasFigure = (sentence: string): boolean => /\p{N}/u.test(sentence)
+
+/** The note under "Exact (engine)": it speaks of filled-in figures only when the sentence has one. */
+export const exactNoteFor = (sentence: string): string =>
+  sentenceHasFigure(sentence) ? DECISION_EXACT_NOTE : DECISION_EXACT_NOTE_NO_FIGURE
