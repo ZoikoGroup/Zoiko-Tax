@@ -32,24 +32,24 @@ Owner: Architecture + Product. Source: [`docs/register.yaml`](../register.yaml).
 
 | ID | Version | Status | Approval recorded | Source held | Hash | Source crosswalk | Disposition | Exceptions |
 |---|---|---|---|---|---|---|---|---|
-| `ZTAX-STR-003` | — | EFFECTIVE | no | no | no | — | Not held: retrieve signed copy | ZTAX-EXC-2026-0002 |
+| `ZTAX-STR-003` | — | EFFECTIVE | no | no | no | — | Not held: retrieve signed copy | ZTAX-EXC-2026-0002, ZTAX-EXC-2026-0022 |
 | `ZTAX-STR-002` | — | SUPERSEDED | no | no | no | — | Retained (superseded) | — |
-| `ZTAX-ARCH-001` | 2.0 | EFFECTIVE | no | no | no | — | Not held: retrieve signed copy | ZTAX-EXC-2026-0002, ZTAX-EXC-2026-0003 |
-| `ZTAX-GOV-001` | 3.0 | DRAFT | no | yes | yes | source has no requirement register | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0001, ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0019, ZTAX-EXC-2026-0021 |
-| `ZTAX-PRD-000` | 1.0 | DRAFT | no | yes | yes | 50 in source / 50 in registry / 50 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021 |
-| `ZTAX-DOM-001` | 1.0 | DRAFT | no | yes | yes | 70 in source / 70 in registry / 70 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021 |
-| `ZTAX-CONT-001` | 1.0 | DRAFT | no | yes | yes | 93 in source / 93 in registry / 93 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021 |
-| `ZTAX-EVID-001` | 1.0 | DRAFT | no | yes | yes | 131 in source / 131 in registry / 131 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021 |
-| `ZTAX-LEG-001` | 1.0 | DRAFT | no | yes | yes | 104 in source / 104 in registry / 104 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021 |
-| `ZTAX-SRC-001` | 1.0 | DRAFT | no | yes | yes | 107 in source / 107 in registry / 107 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021 |
-| `ZTAX-SEC-001` | 1.0 | DRAFT | no | yes | yes | 135 in source / 136 in registry / 135 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0016, ZTAX-EXC-2026-0021 |
-| `ZTAX-PRIV-001` | 1.0 | DRAFT | no | yes | yes | 121 in source / 121 in registry / 121 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021 |
-| `ZTAX-AIGOV-001` | 1.0 | DRAFT | no | yes | yes | 108 in source / 108 in registry / 108 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021 |
-| `ZTAX-CLS-001` | 1.0 | DRAFT | no | yes | yes | 124 in source / 124 in registry / 124 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021 |
+| `ZTAX-ARCH-001` | 2.0 | EFFECTIVE | no | no | no | — | Not held: retrieve signed copy | ZTAX-EXC-2026-0002, ZTAX-EXC-2026-0003, ZTAX-EXC-2026-0022 |
+| `ZTAX-GOV-001` | 3.0 | DRAFT | no | yes | yes | source has no requirement register | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0001, ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0019, ZTAX-EXC-2026-0021, ZTAX-EXC-2026-0022 |
+| `ZTAX-PRD-000` | 1.0 | DRAFT | no | yes | yes | 50 in source / 50 in registry / 50 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021, ZTAX-EXC-2026-0022 |
+| `ZTAX-DOM-001` | 1.0 | DRAFT | no | yes | yes | 70 in source / 70 in registry / 70 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021, ZTAX-EXC-2026-0022 |
+| `ZTAX-CONT-001` | 1.0 | DRAFT | no | yes | yes | 93 in source / 93 in registry / 93 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021, ZTAX-EXC-2026-0022 |
+| `ZTAX-EVID-001` | 1.0 | DRAFT | no | yes | yes | 131 in source / 131 in registry / 131 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021, ZTAX-EXC-2026-0022 |
+| `ZTAX-LEG-001` | 1.0 | DRAFT | no | yes | yes | 104 in source / 104 in registry / 104 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021, ZTAX-EXC-2026-0022 |
+| `ZTAX-SRC-001` | 1.0 | DRAFT | no | yes | yes | 107 in source / 107 in registry / 107 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021, ZTAX-EXC-2026-0022 |
+| `ZTAX-SEC-001` | 1.0 | DRAFT | no | yes | yes | 135 in source / 136 in registry / 135 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0016, ZTAX-EXC-2026-0021, ZTAX-EXC-2026-0022 |
+| `ZTAX-PRIV-001` | 1.0 | DRAFT | no | yes | yes | 121 in source / 121 in registry / 121 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021, ZTAX-EXC-2026-0022 |
+| `ZTAX-AIGOV-001` | 1.0 | DRAFT | no | yes | yes | 108 in source / 108 in registry / 108 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021, ZTAX-EXC-2026-0022 |
+| `ZTAX-CLS-001` | 1.0 | DRAFT | no | yes | yes | 124 in source / 124 in registry / 124 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021, ZTAX-EXC-2026-0022 |
 | `ZTAX-DET-001` | 1.0.0-draft | DRAFT | no | yes | yes | 38 in source / 38 in registry / 38 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0007, ZTAX-EXC-2026-0010 |
 | `ZTAX-JUR-001` | 1.0.0-draft | DRAFT | no | yes | yes | 27 in source / 27 in registry / 27 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0007, ZTAX-EXC-2026-0013 |
-| `ZTAX-OBL-001` | 1.0 | DRAFT | no | yes | yes | 142 in source / 142 in registry / 142 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021 |
-| `ZTAX-FIN-001` | 1.0 | DRAFT | no | yes | yes | 123 in source / 123 in registry / 123 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0010, ZTAX-EXC-2026-0021 |
+| `ZTAX-OBL-001` | 1.0 | DRAFT | no | yes | yes | 142 in source / 142 in registry / 142 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0021, ZTAX-EXC-2026-0022 |
+| `ZTAX-FIN-001` | 1.0 | DRAFT | no | yes | yes | 123 in source / 123 in registry / 123 exact | Held, unapproved: approve exact hash | ZTAX-EXC-2026-0008, ZTAX-EXC-2026-0010, ZTAX-EXC-2026-0021, ZTAX-EXC-2026-0022 |
 | `ZTAX-INT-001` | — | PROPOSED | no | no | no | — | No source: retrieve or exclude | — |
 | `ZTAX-NFR-001` | — | PROPOSED | no | no | no | — | No source: coverage exception | ZTAX-EXC-2026-0020 |
 | `ZTAX-QA-001` | — | PROPOSED | no | no | no | — | No source: retrieve or exclude | ZTAX-EXC-2026-0001, ZTAX-EXC-2026-0005, ZTAX-EXC-2026-0019 |
@@ -62,7 +62,7 @@ Owner: Architecture + Product. Source: [`docs/register.yaml`](../register.yaml).
 | `ZTAX-UX-001` | — | PROPOSED | no | no | no | — | No source: coverage exception | ZTAX-EXC-2026-0020 |
 | `ZTAX-DEVOPS-001` | — | PROPOSED | no | no | no | — | No source: coverage exception | ZTAX-EXC-2026-0020 |
 | `ZTAX-COM-001` | — | PROPOSED | no | no | no | — | No source: coverage exception | ZTAX-EXC-2026-0020 |
-| `ADR-0001` | — | UNVERIFIED | no | no | no | — | Not held: retrieve signed copy | ZTAX-EXC-2026-0003, ZTAX-EXC-2026-0004 |
+| `ADR-0001` | — | UNVERIFIED | no | no | no | — | Not held: retrieve signed copy | ZTAX-EXC-2026-0003, ZTAX-EXC-2026-0004, ZTAX-EXC-2026-0022 |
 | `ADR-0002` | — | UNVERIFIED | no | no | no | — | Not held: retrieve signed copy | ZTAX-EXC-2026-0003, ZTAX-EXC-2026-0004 |
 | `ADR-0003` | — | UNVERIFIED | no | no | no | — | Not held: retrieve signed copy | ZTAX-EXC-2026-0004 |
 | `ADR-0004` | — | UNVERIFIED | no | no | no | — | Not held: retrieve signed copy | ZTAX-EXC-2026-0004 |
@@ -84,9 +84,9 @@ Owner: Architecture + Product. Source: [`docs/register.yaml`](../register.yaml).
 | `ADR-0020` | — | UNVERIFIED | no | no | no | — | Not held: retrieve signed copy | ZTAX-EXC-2026-0004 |
 | `ZTAX-CTO-REQ-REVIEW-001` | 1.0 | instrument | — | yes | yes | — | Held, pinned by hash | — |
 | `ZTAX-CTO-RECON-001` | 1.0 | instrument | — | yes | yes | — | Held, pinned by hash | — |
-| `ZTAX-ENG-RESET-001` | 1.0 | instrument | — | no | no | — | Not held: retrieve | ZTAX-EXC-2026-0003 |
-| `ZTAX-ENG-020` | 1.0 | instrument | — | no | no | — | Not held: retrieve | — |
-| `ZTAX-MASTER-SPEC` | — | instrument | — | no | no | — | Not held: retrieve | ZTAX-EXC-2026-0005 |
+| `ZTAX-ENG-RESET-001` | 1.0 | instrument | — | no | no | — | Not held: retrieve | ZTAX-EXC-2026-0003, ZTAX-EXC-2026-0022 |
+| `ZTAX-ENG-020` | 1.0 | instrument | — | no | no | — | Not held: retrieve | ZTAX-EXC-2026-0022 |
+| `ZTAX-MASTER-SPEC` | — | instrument | — | no | no | — | Not held: retrieve | ZTAX-EXC-2026-0005, ZTAX-EXC-2026-0022 |
 
 Missing and disputed items are the open gaps in [`docs/ESTATE.md`](../ESTATE.md) and the exceptions in view 3.
 
@@ -142,24 +142,25 @@ Owner: Lead Engineer + domain owners. Source, with findings, evidence and propos
 
 | ID | Sev. | Kind | Title | Owner | Decision authority | Target | Status |
 |---|---|---|---|---|---|---|---|
-| `ZTAX-EXC-2026-0001` | P0 | CONTROL_GAP | The register gate and the other governance gates stopped running in CI on 2026-11-04 | Lead Engineer | CTO | 2026-12-11 | OPEN |
-| `ZTAX-EXC-2026-0002` | P0 | MISSING_EVIDENCE | The STR-003 and ARCH-001 VERIFY gaps lapsed and were re-dated, not closed | CTO / Chief Architect | CTO | 2026-12-11 | OPEN |
-| `ZTAX-EXC-2026-0003` | P0 | AUTHORITY_CONFLICT | Stack authority: Kotlin/JVM and Rust guidance versus the Go fiscal core that exists | CTO / Chief Architect | CTO / Founder | 2026-12-11 | OPEN |
-| `ZTAX-EXC-2026-0004` | P0 | MISSING_SOURCE | The twenty cited ADRs are not held in the repository | CTO / Chief Architect | CTO | 2026-12-11 | OPEN |
-| `ZTAX-EXC-2026-0005` | P0 | MISSING_SOURCE | 611 requirements cite a Master Specification the repository does not hold | CTO / Chief Architect | CTO | 2026-12-11 | OPEN |
-| `ZTAX-EXC-2026-0006` | P0 | REGISTER_DEFECT | Engineering-authored requirements filed under documents that do not contain them | Lead Engineer | CTO + document owners | 2026-12-11 | OPEN |
-| `ZTAX-EXC-2026-0007` | P0 | MISSING_EVIDENCE | DET-001 and JUR-001 are unapproved drafts with no approvers named | Head of Determination | CTO + Tax Content + Legal | 2026-12-11 | OPEN |
-| `ZTAX-EXC-2026-0008` | P0 | MISSING_EVIDENCE | None of the thirteen docx specifications held here has recorded approval | CTO / Chief Architect | Founder / CTO | 2026-12-11 | OPEN |
-| `ZTAX-EXC-2026-0009` | P0 | SEMANTIC_CONFLICT | Outcome protocol: the spec says "200, never an error"; the code does otherwise | Head of Determination | CTO + Head of Determination | 2026-12-11 | OPEN |
-| `ZTAX-EXC-2026-0010` | P0 | SEMANTIC_CONFLICT | A refused rule-graph decision can still contribute, assess and post | Lead Engineer | Head of Determination + Head of Finance Systems | 2026-12-11 | OPEN |
-| `ZTAX-EXC-2026-0011` | P0 | SEMANTIC_CONFLICT | Tax-on-tax always compounds on the rounded prior component | Head of Determination | Tax Content + Legal | 2026-12-11 | OPEN |
-| `ZTAX-EXC-2026-0012` | P0 | SEMANTIC_CONFLICT | CAP crossing defaults silently to SPLIT; corrections pick their rule version by endpoint | Head of Determination | Tax Content + Legal | 2026-12-11 | OPEN |
-| `ZTAX-EXC-2026-0013` | P0 | SEMANTIC_CONFLICT | Overlapping districts and apportionment are undeclared; JUR-001 contradicts itself | Head of Determination | Tax Content + Legal | 2026-12-11 | OPEN |
-| `ZTAX-EXC-2026-0014` | P0 | SEMANTIC_CONFLICT | No single A0-A4 authority matrix; AI requirements contradict each other | Head of AI + CCRO | CTO + CCRO + General Counsel | 2026-12-11 | OPEN |
-| `ZTAX-EXC-2026-0015` | P0 | SEMANTIC_CONFLICT | AI-REQ-0010 reads as a blanket ban on retaining raw evidence | Head of AI + DPO | CTO + DPO + General Counsel | 2026-12-11 | OPEN |
-| `ZTAX-EXC-2026-0016` | P0 | CONTROL_GAP | Secrets: requirement wording fixed; both scanners still allowlist whole files | CISO | CISO | 2026-12-11 | OPEN |
-| `ZTAX-EXC-2026-0017` | P0 | CONTROL_GAP | Idempotency is not scoped by seller, and a crashed claim never releases | Lead Engineer | CTO | 2026-12-11 | OPEN |
-| `ZTAX-EXC-2026-0018` | P0 | CONTROL_GAP | Filing and remittance: the authority adapter maps 2xx to ACCEPTED; no payment mandate gate | Head of Global Compliance | CFO + Reg Ops + General Counsel | 2026-12-11 | OPEN |
-| `ZTAX-EXC-2026-0019` | P0 | MISSING_EVIDENCE | 1,589 requirements have no verification reference, and none has execution evidence | Head of Quality Engineering | Independent QA | 2026-12-11 | OPEN |
-| `ZTAX-EXC-2026-0020` | P1 | COVERAGE | NFR, DEVOPS, CTC, UX and COM have no registered requirements | Product + SRE | CTO + CPO | 2026-12-11 | OPEN |
-| `ZTAX-EXC-2026-0021` | P1 | MISSING_EVIDENCE | Thirteen mandatory document reviews lapsed on 2026-11-29 and were re-dated, not held | Lead Engineer | CTO + document owners | 2026-12-11 | OPEN |
+| `ZTAX-EXC-2026-0001` | P0 | CONTROL_GAP | The register gate and the other governance gates stopped running in CI on 2026-11-04 | Lead Engineer | CTO | 2026-12-28 | OPEN |
+| `ZTAX-EXC-2026-0002` | P0 | MISSING_EVIDENCE | The STR-003 and ARCH-001 VERIFY gaps lapsed and were re-dated, not closed | CTO / Chief Architect | CTO | 2026-12-28 | OPEN |
+| `ZTAX-EXC-2026-0003` | P0 | AUTHORITY_CONFLICT | Stack authority: Kotlin/JVM and Rust guidance versus the Go fiscal core that exists | CTO / Chief Architect | CTO / Founder | 2026-12-28 | OPEN |
+| `ZTAX-EXC-2026-0004` | P0 | MISSING_SOURCE | The twenty cited ADRs are not held in the repository | CTO / Chief Architect | CTO | 2026-12-28 | OPEN |
+| `ZTAX-EXC-2026-0005` | P0 | MISSING_SOURCE | 611 requirements cite a Master Specification the repository does not hold | CTO / Chief Architect | CTO | 2026-12-28 | OPEN |
+| `ZTAX-EXC-2026-0006` | P0 | REGISTER_DEFECT | Engineering-authored requirements filed under documents that do not contain them | Lead Engineer | CTO + document owners | 2026-12-28 | OPEN |
+| `ZTAX-EXC-2026-0007` | P0 | MISSING_EVIDENCE | DET-001 and JUR-001 are unapproved drafts with no approvers named | Head of Determination | CTO + Tax Content + Legal | 2026-12-28 | OPEN |
+| `ZTAX-EXC-2026-0008` | P0 | MISSING_EVIDENCE | None of the thirteen docx specifications held here has recorded approval | CTO / Chief Architect | Founder / CTO | 2026-12-28 | OPEN |
+| `ZTAX-EXC-2026-0009` | P0 | SEMANTIC_CONFLICT | Outcome protocol: the spec says "200, never an error"; the code does otherwise | Head of Determination | CTO + Head of Determination | 2026-12-28 | OPEN |
+| `ZTAX-EXC-2026-0010` | P0 | SEMANTIC_CONFLICT | A refused rule-graph decision can still contribute, assess and post | Lead Engineer | Head of Determination + Head of Finance Systems | 2026-12-28 | OPEN |
+| `ZTAX-EXC-2026-0011` | P0 | SEMANTIC_CONFLICT | Tax-on-tax always compounds on the rounded prior component | Head of Determination | Tax Content + Legal | 2026-12-28 | OPEN |
+| `ZTAX-EXC-2026-0012` | P0 | SEMANTIC_CONFLICT | CAP crossing defaults silently to SPLIT; corrections pick their rule version by endpoint | Head of Determination | Tax Content + Legal | 2026-12-28 | OPEN |
+| `ZTAX-EXC-2026-0013` | P0 | SEMANTIC_CONFLICT | Overlapping districts and apportionment are undeclared; JUR-001 contradicts itself | Head of Determination | Tax Content + Legal | 2026-12-28 | OPEN |
+| `ZTAX-EXC-2026-0014` | P0 | SEMANTIC_CONFLICT | No single A0-A4 authority matrix; AI requirements contradict each other | Head of AI + CCRO | CTO + CCRO + General Counsel | 2026-12-28 | OPEN |
+| `ZTAX-EXC-2026-0015` | P0 | SEMANTIC_CONFLICT | AI-REQ-0010 reads as a blanket ban on retaining raw evidence | Head of AI + DPO | CTO + DPO + General Counsel | 2026-12-28 | OPEN |
+| `ZTAX-EXC-2026-0016` | P0 | CONTROL_GAP | Secrets: requirement wording fixed; both scanners still allowlist whole files | CISO | CISO | 2026-12-28 | OPEN |
+| `ZTAX-EXC-2026-0017` | P0 | CONTROL_GAP | Idempotency is not scoped by seller, and a crashed claim never releases | Lead Engineer | CTO | 2026-12-28 | OPEN |
+| `ZTAX-EXC-2026-0018` | P0 | CONTROL_GAP | Filing and remittance: the authority adapter maps 2xx to ACCEPTED; no payment mandate gate | Head of Global Compliance | CFO + Reg Ops + General Counsel | 2026-12-28 | OPEN |
+| `ZTAX-EXC-2026-0019` | P0 | MISSING_EVIDENCE | 1,589 requirements have no verification reference, and none has execution evidence | Head of Quality Engineering | Independent QA | 2026-12-28 | OPEN |
+| `ZTAX-EXC-2026-0020` | P1 | COVERAGE | NFR, DEVOPS, CTC, UX and COM have no registered requirements | Product + SRE | CTO + CPO | 2026-12-28 | OPEN |
+| `ZTAX-EXC-2026-0021` | P1 | MISSING_EVIDENCE | Thirteen mandatory document reviews lapsed on 2026-11-29 and were re-dated, not held | Lead Engineer | CTO + document owners | 2026-12-28 | OPEN |
+| `ZTAX-EXC-2026-0022` | P1 | MISSING_EVIDENCE | Forty register dates lapsed on 2026-12-11 and were re-dated, not resolved | Lead Engineer | CTO + document owners | 2026-12-28 | OPEN |
