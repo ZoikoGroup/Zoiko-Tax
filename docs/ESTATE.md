@@ -7,21 +7,21 @@ Generated from [`register.yaml`](register.yaml) and [`requirements.yaml`](requir
 | `ZTAX-STR-003` | Global Strategic Blueprint | C | EXISTING | — | EFFECTIVE | Executive Strategy | — | — |
 | `ZTAX-STR-002` | Global Strategic Blueprint (prior) | C | EXISTING | — | SUPERSEDED | Executive Strategy | — | — |
 | `ZTAX-ARCH-001` | Global Backend Architecture | C | EXISTING | 2.0 | EFFECTIVE | CTO / Chief Architect | — | 2 PROPOSED |
-| `ZTAX-GOV-001` | Documentation Estate & Specification Governance | C | F0 | 3.0 | DRAFT | CTO + CCRO | 2026-12-11 | 1 PROPOSED |
-| `ZTAX-PRD-000` | Global Product Charter & Scope Boundary | C | F0 | 1.0 | DRAFT | CPO | 2026-12-11 | 50 PROPOSED |
-| `ZTAX-DOM-001` | Canonical Domain Model, Data Model & Lifecycles | C | F0 | 1.0 | DRAFT | Chief Architect | 2026-12-11 | 70 PROPOSED |
-| `ZTAX-CONT-001` | Global Tax & Regulatory Content / Country Pack Standard | C | F0 | 1.0 | DRAFT | CCRO | 2026-12-11 | 93 PROPOSED |
-| `ZTAX-EVID-001` | Evidence Ledger, Replay, Retention & Legal Hold | C | F0 | 1.0 | DRAFT | Chief Architect + GC | 2026-12-11 | 131 PROPOSED |
-| `ZTAX-LEG-001` | Legal, Liability & Regulatory Posture | C | F0 | 1.0 | DRAFT | General Counsel | 2026-12-11 | 104 PROPOSED |
-| `ZTAX-SRC-001` | Content Sourcing, Licensing & Redistribution | C | F0 | 1.0 | DRAFT | CCRO + GC | 2026-12-11 | 107 PROPOSED |
-| `ZTAX-SEC-001` | Security, IAM, Tenant Isolation & Residency | C | F0 | 1.0 | DRAFT | CISO | 2026-12-11 | 136 PROPOSED |
-| `ZTAX-PRIV-001` | Privacy Engineering & Situs Evidence Handling | C | F0 | 1.0 | DRAFT | DPO + Chief Architect | 2026-12-11 | 121 PROPOSED |
-| `ZTAX-AIGOV-001` | AI Governance, Model Risk & Authority Boundary | C | F0 | 1.0 | DRAFT | CTO + CCRO + GC | 2026-12-11 | 108 PROPOSED |
-| `ZTAX-CLS-001` | Telecom Product Ontology & Dual Classification | S | F1 | 1.0 | DRAFT | Head of Content Engineering | 2026-12-11 | 124 PROPOSED |
+| `ZTAX-GOV-001` | Documentation Estate & Specification Governance | C | F0 | 3.0 | DRAFT | CTO + CCRO | 2026-12-28 | 1 PROPOSED |
+| `ZTAX-PRD-000` | Global Product Charter & Scope Boundary | C | F0 | 1.0 | DRAFT | CPO | 2026-12-28 | 50 PROPOSED |
+| `ZTAX-DOM-001` | Canonical Domain Model, Data Model & Lifecycles | C | F0 | 1.0 | DRAFT | Chief Architect | 2026-12-28 | 70 PROPOSED |
+| `ZTAX-CONT-001` | Global Tax & Regulatory Content / Country Pack Standard | C | F0 | 1.0 | DRAFT | CCRO | 2026-12-28 | 93 PROPOSED |
+| `ZTAX-EVID-001` | Evidence Ledger, Replay, Retention & Legal Hold | C | F0 | 1.0 | DRAFT | Chief Architect + GC | 2026-12-28 | 131 PROPOSED |
+| `ZTAX-LEG-001` | Legal, Liability & Regulatory Posture | C | F0 | 1.0 | DRAFT | General Counsel | 2026-12-28 | 104 PROPOSED |
+| `ZTAX-SRC-001` | Content Sourcing, Licensing & Redistribution | C | F0 | 1.0 | DRAFT | CCRO + GC | 2026-12-28 | 107 PROPOSED |
+| `ZTAX-SEC-001` | Security, IAM, Tenant Isolation & Residency | C | F0 | 1.0 | DRAFT | CISO | 2026-12-28 | 136 PROPOSED |
+| `ZTAX-PRIV-001` | Privacy Engineering & Situs Evidence Handling | C | F0 | 1.0 | DRAFT | DPO + Chief Architect | 2026-12-28 | 121 PROPOSED |
+| `ZTAX-AIGOV-001` | AI Governance, Model Risk & Authority Boundary | C | F0 | 1.0 | DRAFT | CTO + CCRO + GC | 2026-12-28 | 108 PROPOSED |
+| `ZTAX-CLS-001` | Telecom Product Ontology & Dual Classification | S | F1 | 1.0 | DRAFT | Head of Content Engineering | 2026-12-28 | 124 PROPOSED |
 | `ZTAX-DET-001` | Global Tax Determination Engine | S | F1 | 1.0.0-draft | DRAFT | Head of Determination | 2026-12-22 | 38 PROPOSED |
 | `ZTAX-JUR-001` | Jurisdiction, Situs & Place-of-Supply | S | F1 | 1.0.0-draft | DRAFT | Head of Determination | 2026-12-22 | 27 PROPOSED |
-| `ZTAX-OBL-001` | Responsibility & Regulatory Obligation Engine | S | F1 | 1.0 | DRAFT | Head of Obligations | 2026-12-11 | 142 PROPOSED |
-| `ZTAX-FIN-001` | Fiscal Document Lifecycle, Tax Control Subledger & Reconciliation | S | F1 | 1.0 | DRAFT | Head of Finance Systems | 2026-12-11 | 123 PROPOSED |
+| `ZTAX-OBL-001` | Responsibility & Regulatory Obligation Engine | S | F1 | 1.0 | DRAFT | Head of Obligations | 2026-12-28 | 142 PROPOSED |
+| `ZTAX-FIN-001` | Fiscal Document Lifecycle, Tax Control Subledger & Reconciliation | S | F1 | 1.0 | DRAFT | Head of Finance Systems | 2026-12-28 | 123 PROPOSED |
 | `ZTAX-INT-001` | Global API, Event, Webhook, SDK & Integration Contracts | S | F1 | — | PROPOSED | Head of Platform | — | 1 PROPOSED |
 | `ZTAX-NFR-001` | Non-Functional Requirements, Capacity, Availability & Resilience | S | F0-F1 | — | PROPOSED | Chief Architect | — | — |
 | `ZTAX-QA-001` | Verification, Golden Testing & Certification Standard | S | F1 | — | PROPOSED | Head of Quality Engineering | — | 120 PROPOSED |
@@ -43,12 +43,12 @@ Generated from [`register.yaml`](register.yaml) and [`requirements.yaml`](requir
 
 | Document | Kind | Owner | Due | Issue |
 |---|---|---|---|---|
-| `ZTAX-STR-003` | VERIFY | Executive Strategy | 2026-12-11 | Existing baseline not held in this repository. Version, approvers, publication hash and effective date are not yet registered. Escalated under ZTAX-CTO-RECON-001 (ZTAX-EXC-2026-0002). |
-| `ZTAX-ARCH-001` | VERIFY | CTO / Chief Architect | 2026-12-11 | Existing baseline not held in this repository. DOM-001 declares a hard dependency on it; the v2.0 approvers, publication hash and effective date are not yet registered, and the stack it prescribes is disputed (ZTAX-EXC-2026-0003). Escalated under ZTAX-CTO-RECON-001 (ZTAX-EXC-2026-0002). |
-| `ZTAX-ENG-RESET-001` | MISSING_SOURCE | Lead Engineer | 2026-12-11 | Cited by ZTAX-CTO-REQ-REVIEW-001 and docs/engineering-reset-status.md as the source of the stack guidance and first-slice acceptance script; no copy is held in this repository. |
-| `ZTAX-ENG-020` | MISSING_SOURCE | Lead Engineer | 2026-12-11 | Document 20 (release control, G0-G4) is cited by ZTAX-CTO-REQ-REVIEW-001 §09; no copy is held in this repository, and Engineering Documents 01-19 are not identified at all. |
-| `ZTAX-MASTER-SPEC` | MISSING_SOURCE | CTO / Chief Architect | 2026-12-11 | 611 requirements (QA, COMP, REM, SHD, MIG) cite requirement registers "in the Master Specification", which is not held in this repository; their text cannot be crosswalked to source (ZTAX-EXC-2026-0005). |
-| `ADR-0001` | MISSING_SOURCE | CTO / Chief Architect | 2026-12-11 | The ADR set (ADR-0001 to ADR-0020) is held in the estate workspace outside this repository (README.md). None of the twenty signed copies, their approvals or supersession history is registered here; every ADR is UNVERIFIED. This gap stands for the set (ZTAX-EXC-2026-0004). |
+| `ZTAX-STR-003` | VERIFY | Executive Strategy | 2026-12-28 | Existing baseline not held in this repository. Version, approvers, publication hash and effective date are not yet registered. Escalated under ZTAX-CTO-RECON-001 (ZTAX-EXC-2026-0002). |
+| `ZTAX-ARCH-001` | VERIFY | CTO / Chief Architect | 2026-12-28 | Existing baseline not held in this repository. DOM-001 declares a hard dependency on it; the v2.0 approvers, publication hash and effective date are not yet registered, and the stack it prescribes is disputed (ZTAX-EXC-2026-0003). Escalated under ZTAX-CTO-RECON-001 (ZTAX-EXC-2026-0002). |
+| `ZTAX-ENG-RESET-001` | MISSING_SOURCE | Lead Engineer | 2026-12-28 | Cited by ZTAX-CTO-REQ-REVIEW-001 and docs/engineering-reset-status.md as the source of the stack guidance and first-slice acceptance script; no copy is held in this repository. |
+| `ZTAX-ENG-020` | MISSING_SOURCE | Lead Engineer | 2026-12-28 | Document 20 (release control, G0-G4) is cited by ZTAX-CTO-REQ-REVIEW-001 §09; no copy is held in this repository, and Engineering Documents 01-19 are not identified at all. |
+| `ZTAX-MASTER-SPEC` | MISSING_SOURCE | CTO / Chief Architect | 2026-12-28 | 611 requirements (QA, COMP, REM, SHD, MIG) cite requirement registers "in the Master Specification", which is not held in this repository; their text cannot be crosswalked to source (ZTAX-EXC-2026-0005). |
+| `ADR-0001` | MISSING_SOURCE | CTO / Chief Architect | 2026-12-28 | The ADR set (ADR-0001 to ADR-0020) is held in the estate workspace outside this repository (README.md). None of the twenty signed copies, their approvals or supersession history is registered here; every ADR is UNVERIFIED. This gap stands for the set (ZTAX-EXC-2026-0004). |
 
 ## Architecture decision records
 

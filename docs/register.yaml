@@ -38,6 +38,8 @@ documents:
 # The thirteen review dates of 2026-11-29 lapsed on 2026-11-30 with no review
 # held. Re-dated that day to 2026-12-11, the reconciliation resubmission date,
 # and escalated rather than silently extended: ZTAX-EXC-2026-0021.
+# They lapsed again on 2026-12-11 with no review held, and were re-dated on
+# 2026-12-14 to 2026-12-28 and escalated: ZTAX-EXC-2026-0022.
 
   - document_id: ZTAX-STR-003
     title: "Global Strategic Blueprint"
@@ -106,7 +108,7 @@ documents:
     dependencies: []
     source_path: "complete-info-docs/ZoikoTax_Documentation_Estate_Governance.docx"
     publication_hash: "sha256:bba0f5c8379fa0bbfa1400a389e67422303d2944d1aed155ab4f7c0a003b8d0f"
-    review_due: "2026-12-11"
+    review_due: "2026-12-28"
     applicable_release: null
     retention_policy: PERMANENT
     notes: "Source status reads \"For approval\". Registered as DRAFT until the named approvers approve this exact version."
@@ -124,7 +126,7 @@ documents:
     dependencies: ["ZTAX-STR-003", "ZTAX-ARCH-001", "ZTAX-GOV-001"]
     source_path: "complete-info-docs/ZTAX-PRD-000_ZoikoTax_Global_Product_Charter_and_Scope_Boundary.docx"
     publication_hash: "sha256:b34ee97da4ccb7f3ac58eb4a579746d2a08bae7a848d31fa1ae63236b46a1a57"
-    review_due: "2026-12-11"
+    review_due: "2026-12-28"
     applicable_release: null
     retention_policy: PERMANENT
     notes: "Source status reads \"For approval\". Registered as DRAFT until the named approvers approve this exact version."
@@ -142,7 +144,7 @@ documents:
     dependencies: ["ZTAX-PRD-000", "ZTAX-ARCH-001", "ZTAX-PRIV-001"]
     source_path: "complete-info-docs/ZTAX-DOM-001_ZoikoTax_Canonical_Domain_Model_Data_Model_and_Lifecycles.docx"
     publication_hash: "sha256:4404510dbbfadabddce3b70bdcf0a77bf95159762ea80c9362b756a81574bc57"
-    review_due: "2026-12-11"
+    review_due: "2026-12-28"
     applicable_release: null
     retention_policy: PERMANENT
     notes: "Source status reads \"For approval / BASELINED-FOR-BUILD candidate\". Registered as DRAFT until the named approvers approve this exact version."
@@ -160,7 +162,7 @@ documents:
     dependencies: ["ZTAX-STR-003", "ZTAX-GOV-001", "ZTAX-SRC-001"]
     source_path: "complete-info-docs/ZTAX-CONT-001_ZoikoTax_Global_Tax_Regulatory_Content_Country_Pack.docx"
     publication_hash: "sha256:3ce7f1c43c98fc8f865be10494dbebc5a0ab7e8364019227deb73e59b2ef9307"
-    review_due: "2026-12-11"
+    review_due: "2026-12-28"
     applicable_release: null
     retention_policy: PERMANENT
     notes: "Source status reads \"For approval\". Registered as DRAFT until the named approvers approve this exact version."
@@ -178,7 +180,7 @@ documents:
     dependencies: ["ZTAX-DOM-001", "ZTAX-PRIV-001", "ZTAX-LEG-001"]
     source_path: "complete-info-docs/ZTAX-EVID-001_ZoikoTax_Evidence_Ledger_Replay_Retention_Legal_Hold.docx"
     publication_hash: "sha256:aaf98fd0c990cf08cfa54df182a03bde2eeee529163be385a51118fc8b60dd66"
-    review_due: "2026-12-11"
+    review_due: "2026-12-28"
     applicable_release: null
     retention_policy: PERMANENT
     notes: "Source status reads \"For approval / build baseline\". Registered as DRAFT until the named approvers approve this exact version."
@@ -196,7 +198,7 @@ documents:
     dependencies: []
     source_path: "complete-info-docs/ZTAX-LEG-001_ZoikoTax_Legal_Liability_Regulatory_Posture.docx"
     publication_hash: "sha256:07be8d983d4ef86003a812bfe41a52e843d563d9e38d664e71797d30012ba7a4"
-    review_due: "2026-12-11"
+    review_due: "2026-12-28"
     applicable_release: null
     retention_policy: PERMANENT
     notes: "Source status reads \"For approval\". Registered as DRAFT until the named approvers approve this exact version."
@@ -214,7 +216,7 @@ documents:
     dependencies: ["ZTAX-LEG-001", "ZTAX-CONT-001"]
     source_path: "complete-info-docs/ZTAX-SRC-001_ZoikoTax_Content_Sourcing_Licensing_Redistribution.docx"
     publication_hash: "sha256:f769ccd220519d95e60c0099e4aebf09a33723d7c85e667c394276a7b334fae9"
-    review_due: "2026-12-11"
+    review_due: "2026-12-28"
     applicable_release: null
     retention_policy: PERMANENT
     notes: "Source status reads \"For approval\". Registered as DRAFT until the named approvers approve this exact version."
@@ -232,7 +234,7 @@ documents:
     dependencies: []
     source_path: "complete-info-docs/ZTAX-SEC-001_ZoikoTax_Security_IAM_Tenant_Isolation_Residency.docx"
     publication_hash: "sha256:05599a649ed373f30f0245ac4f0650445995391e84dd76d87d4461d2c3230f1e"
-    review_due: "2026-12-11"
+    review_due: "2026-12-28"
     applicable_release: null
     retention_policy: PERMANENT
     notes: "Source status reads \"For approval\". Registered as DRAFT until the named approvers approve this exact version."
@@ -250,7 +252,7 @@ documents:
     dependencies: []
     source_path: "complete-info-docs/ZTAX-PRIV-001_ZoikoTax_Privacy_Engineering_Situs_Evidence_Handling.docx"
     publication_hash: "sha256:33014b47dba299a1952865e34dc39bdb0a784d4cace4e411e76e6f45fc2b95eb"
-    review_due: "2026-12-11"
+    review_due: "2026-12-28"
     applicable_release: null
     retention_policy: PERMANENT
     notes: "Source status reads \"For approval\". Registered as DRAFT until the named approvers approve this exact version."
@@ -268,7 +270,7 @@ documents:
     dependencies: ["ZTAX-STR-003", "ZTAX-LEG-001", "ZTAX-SEC-001", "ZTAX-PRIV-001"]
     source_path: "complete-info-docs/ZTAX-AIGOV-001_ZoikoTax_AI_Governance_Model_Risk_Authority_Boundary.docx"
     publication_hash: "sha256:fffd6d6bd99847d73fcef91cf24505be1b4fc35b726716d82f19375582d2acd5"
-    review_due: "2026-12-11"
+    review_due: "2026-12-28"
     applicable_release: null
     retention_policy: PERMANENT
     notes: "Source status reads \"For approval\". Registered as DRAFT until the named approvers approve this exact version."
@@ -286,7 +288,7 @@ documents:
     dependencies: []
     source_path: "complete-info-docs/ZTAX-CLS-001_ZoikoTax_Telecom_Product_Ontology_Dual_Classification.docx"
     publication_hash: "sha256:313a2b943358d524398e905883158e793d53681be13ed37db0d2d0d5d6f6f712"
-    review_due: "2026-12-11"
+    review_due: "2026-12-28"
     applicable_release: null
     retention_policy: 10Y_AFTER_SUPERSESSION
     notes: "Source status reads \"For approval\". Registered as DRAFT until the named approvers approve this exact version."
@@ -340,7 +342,7 @@ documents:
     dependencies: ["ZTAX-DOM-001", "ZTAX-CONT-001", "ZTAX-CLS-001", "ZTAX-JUR-001", "ZTAX-LEG-001"]
     source_path: "complete-info-docs/ZTAX-OBL-001_ZoikoTax_Responsibility_Obligation_Engine.docx"
     publication_hash: "sha256:04179fd3305c4966c9cc4dec0584d8b284562045d8f048219d847853b8105bef"
-    review_due: "2026-12-11"
+    review_due: "2026-12-28"
     applicable_release: null
     retention_policy: 10Y_AFTER_SUPERSESSION
     notes: "Source status reads \"For approval\". Registered as DRAFT until the named approvers approve this exact version."
@@ -358,7 +360,7 @@ documents:
     dependencies: ["ZTAX-DOM-001", "ZTAX-DET-001", "ZTAX-OBL-001", "ZTAX-EVID-001"]
     source_path: "complete-info-docs/ZTAX-FIN-001_ZoikoTax_Fiscal_Document_Lifecycle_Tax_Control_Subledger_Reconciliation.docx"
     publication_hash: "sha256:9cf4eec36d9635dcc458167bc284cc720639c5f9414229b0a593a2b8bef4392e"
-    review_due: "2026-12-11"
+    review_due: "2026-12-28"
     applicable_release: null
     retention_policy: 10Y_AFTER_SUPERSESSION
     notes: "Source status reads \"For approval\". Registered as DRAFT until the named approvers approve this exact version."
@@ -587,17 +589,19 @@ gaps:
   # running in CI on 2026-11-04 (ZTAX-EXC-2026-0001). Re-dated on 2026-11-27 to
   # the proposed reconciliation resubmission date, and escalated rather than
   # silently extended: ZTAX-EXC-2026-0002 records them as a CTO decision.
+  # All six gaps below lapsed again on 2026-12-11; re-dated on 2026-12-14 to
+  # 2026-12-28 and escalated, not closed: ZTAX-EXC-2026-0022.
   - document_id: ZTAX-STR-003
     kind: VERIFY
     issue: "Existing baseline not held in this repository. Version, approvers, publication hash and effective date are not yet registered. Escalated under ZTAX-CTO-RECON-001 (ZTAX-EXC-2026-0002)."
     owner: "Executive Strategy"
-    due: "2026-12-11"
+    due: "2026-12-28"
 
   - document_id: ZTAX-ARCH-001
     kind: VERIFY
     issue: "Existing baseline not held in this repository. DOM-001 declares a hard dependency on it; the v2.0 approvers, publication hash and effective date are not yet registered, and the stack it prescribes is disputed (ZTAX-EXC-2026-0003). Escalated under ZTAX-CTO-RECON-001 (ZTAX-EXC-2026-0002)."
     owner: "CTO / Chief Architect"
-    due: "2026-12-11"
+    due: "2026-12-28"
 
   # ZTAX-CTO-RECON-001 §01: a governing source missing from the repository is
   # retrieved from its owner or escalated — never rewritten here.
@@ -605,25 +609,25 @@ gaps:
     kind: MISSING_SOURCE
     issue: "Cited by ZTAX-CTO-REQ-REVIEW-001 and docs/engineering-reset-status.md as the source of the stack guidance and first-slice acceptance script; no copy is held in this repository."
     owner: "Lead Engineer"
-    due: "2026-12-11"
+    due: "2026-12-28"
 
   - document_id: ZTAX-ENG-020
     kind: MISSING_SOURCE
     issue: "Document 20 (release control, G0-G4) is cited by ZTAX-CTO-REQ-REVIEW-001 §09; no copy is held in this repository, and Engineering Documents 01-19 are not identified at all."
     owner: "Lead Engineer"
-    due: "2026-12-11"
+    due: "2026-12-28"
 
   - document_id: ZTAX-MASTER-SPEC
     kind: MISSING_SOURCE
     issue: "611 requirements (QA, COMP, REM, SHD, MIG) cite requirement registers \"in the Master Specification\", which is not held in this repository; their text cannot be crosswalked to source (ZTAX-EXC-2026-0005)."
     owner: "CTO / Chief Architect"
-    due: "2026-12-11"
+    due: "2026-12-28"
 
   - document_id: ADR-0001
     kind: MISSING_SOURCE
     issue: "The ADR set (ADR-0001 to ADR-0020) is held in the estate workspace outside this repository (README.md). None of the twenty signed copies, their approvals or supersession history is registered here; every ADR is UNVERIFIED. This gap stands for the set (ZTAX-EXC-2026-0004)."
     owner: "CTO / Chief Architect"
-    due: "2026-12-11"
+    due: "2026-12-28"
 
 # ---------------------------------------------------------------------------
 # ADR register — ZTAX-CTO-RECON-001 §02 B, C.
