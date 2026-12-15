@@ -35,6 +35,9 @@ Usage in tests — inject the canned table::
 
 from __future__ import annotations
 
+import json
+from dataclasses import replace
+
 from .runtime import (
     Result,
     Route,
@@ -94,16 +97,14 @@ BASE_STACK_CANNED: dict[tuple[str, Kind], Result] = {
     # tools/report_ai_http.py sends Kind.EXTRACTION for all explain use cases;
     # the reply's fields dict must carry "explanation" and "cited_ids".
     #
-    # Fixed answers cannot dynamically cite the right row for every request.
-    # check_guard will reject them if the cited id is not among the rows the
-    # caller supplied for this particular request (GUARD_FOREIGN_CITATION), or
-    # if the explanation text contains numbers not present in those rows
-    # (GUARD_NUMBER_NOT_IN_ROWS).  That is the documented and expected outcome
-    # for the base stack; it means the explain button returns ABSTAINED rather
-    # than EXPLAINED.  This is acceptable: the base stack has no real model,
-    # and the canned answer is here to prove the route is wired, not to pass
-    # the guard on every call.  See Task 3 test_fake_runtime.py for the recorded
-    # guard outcome.
+    # A fixed answer cites a fixed row id. When the request carries readable rows,
+    # FakeRuntime.run cites the first row it was given instead (see
+    # _citing_the_row_sent), so the base stack can pass the explanation checks against
+    # the very rows the core sent. When the request carries no readable rows, the fixed
+    # id stands, and check_guard rejects it as a foreign citation
+    # (GUARD_FOREIGN_CITATION): the explain button then returns ABSTAINED rather than
+    # EXPLAINED, which is acceptable because the base stack has no real model. See
+    # test_fake_runtime.py for the recorded guard outcomes.
     ("explain-report-figure", Kind.EXTRACTION): Result(
         fields={
             "explanation": (
@@ -130,6 +131,22 @@ BASE_STACK_CANNED: dict[tuple[str, Kind], Result] = {
         },
         confidence="0.9000",
     ),
+    # explain-decision-rules (PROVISIONAL): digit-free text with placeholders the core
+    # fills in. Like the other explainers it cites the row id it is given (see
+    # _citing_the_row_sent); the fixed id below stands only when no row is readable.
+    ("explain-decision-rules", Kind.EXTRACTION): Result(
+        fields={
+            "explanation": (
+                "[fake] Canned base-stack answer for explain-decision-rules. "
+                "No model was called. "
+                "The amount for {c1_id} is {c1_amount}."
+            ),
+            "cited_ids": '["DEC-001"]',
+            "abstain": "false",
+            "reason": "",
+        },
+        confidence="0.9000",
+    ),
     ("explain-shadow-variance", Kind.EXTRACTION): Result(
         fields={
             "explanation": (
@@ -144,6 +161,115 @@ BASE_STACK_CANNED: dict[tuple[str, Kind], Result] = {
         confidence="0.9000",
     ),
 }
+
+
+# The explainers whose base-stack canned answer cites a fixed row id. When the request
+# carries rows, the fake cites the first row it was given instead, so the base stack
+# can pass the explanation checks against the very rows the core sent.
+_ROW_EXPLAINERS = frozenset(
+    {
+        "explain-report-figure",
+        "explain-obligation-row",
+        "explain-shadow-variance",
+        "explain-decision-rules",
+    }
+)
+
+
+def _first_row_id(raw: bytes) -> str | None:
+    """The id of the first row in the request, or ``None`` if the rows cannot be read.
+
+    The core sends ``{"kind": ..., "rows": [ {...} ]}`` and the demo service sends a bare
+    JSON array of rows. Every row must be an object with a non-empty string ``id``;
+    anything else returns ``None`` and the fixed canned answer stands.
+    """
+    try:
+        doc = json.loads(raw)
+    except (ValueError, RecursionError, TypeError):
+        return None
+    rows = doc.get("rows") if isinstance(doc, dict) else doc
+    if not isinstance(rows, list) or not rows:
+        return None
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("id"), str) or not row["id"]:
+            return None
+    return str(rows[0]["id"])
+
+
+# The placeholders the fake prefers when the row lists them, in this order. A decision with
+# no components lists none of the per-component names (c1_amount ...), only the document ones.
+_PREFERRED_PLACEHOLDERS = (
+    "c1_amount",
+    "customer_tax",
+    "net",
+    "customer_total",
+    "provider_accrual",
+    "reverse_charge",
+    "bundle_id",
+    "currency",
+)
+
+
+def _decision_sentence(raw: bytes) -> str:
+    """One digit-free sentence for a decision, using only a placeholder the row lists.
+
+    With ``c1_id`` and ``c1_amount`` offered it names the first component. With only
+    document-level names (a decision with no components) it uses the first one it knows. With
+    none, or rows it cannot read, it says so in plain words and uses no placeholder.
+    """
+    offered: set[str] = set()
+    listed = False
+    try:
+        doc = json.loads(raw)
+        rows = doc.get("rows") if isinstance(doc, dict) else doc
+        names = rows[0].get("placeholders") if isinstance(rows, list) and rows else None
+        if isinstance(names, list):
+            listed = True
+            offered = {n for n in names if isinstance(n, str)}
+    except (ValueError, RecursionError, TypeError, AttributeError, IndexError):
+        offered = set()
+    if not listed or {"c1_id", "c1_amount"} <= offered:
+        # No list at all (an older caller): the names the core's first component would offer.
+        return "The amount for {c1_id} is {c1_amount}."
+    for name in _PREFERRED_PLACEHOLDERS:
+        if name in offered:
+            return f"The figure for this decision is {{{name}}}."
+    return "The rules for this decision are shown in the exact result."
+
+
+def _citing_the_row_sent(canned: Result, use_case: str, call: Call) -> Result:
+    """``canned`` with its citation changed to the row the request carried.
+
+    Only the base-stack explainer answers change, and only when the request carries
+    readable rows. The text is rewritten without the fixed id, because an id with digits
+    in the text would fail the guard's number check. Any other answer, including one a test
+    supplied, is returned as it is.
+    """
+    if (
+        call.kind is not Kind.EXTRACTION
+        or use_case not in _ROW_EXPLAINERS
+        or canned is not BASE_STACK_CANNED.get((use_case, call.kind))
+        or canned.fields is None
+    ):
+        return canned
+    row_id = _first_row_id(call.input)
+    if row_id is None:
+        return canned
+    fields = dict(canned.fields)
+    fields["cited_ids"] = json.dumps([row_id])
+    if use_case == "explain-decision-rules":
+        # Digit-free text; the core fills the placeholders after its checks. Only a
+        # placeholder the row lists is used, because the core refuses any other name.
+        fields["explanation"] = (
+            "[fake] Canned base-stack answer for explain-decision-rules. "
+            f"No model was called. {_decision_sentence(call.input)}"
+        )
+    else:
+        fields["explanation"] = (
+            f"[fake] Canned base-stack answer for {use_case}. No model was called. "
+            "The cited row is the one supplied with this request."
+        )
+    return replace(canned, fields=fields)
 
 
 class FakeRuntime:
@@ -189,5 +315,5 @@ class FakeRuntime:
             )
         key = (use_case, call.kind)
         if key in self._canned:
-            return self._canned[key]
+            return _citing_the_row_sent(self._canned[key], use_case, call)
         return _DEFAULTS[call.kind]

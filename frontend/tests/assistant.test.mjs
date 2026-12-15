@@ -150,7 +150,7 @@ describe('C9: plain labels in the card', () => {
     assert.ok(out.includes('<th scope="row">Use case</th>'))
     assert.ok(!out.includes('<th scope="row">Prompt</th>'))
     assert.ok(out.includes('>Call record id<'))
-    assert.ok(read('pages', 'obligations', 'ObligationExplainPanel.tsx').includes('<dt>Call record id</dt>'))
+    assert.match(read('pages', 'obligations', 'ObligationExplainPanel.tsx'), />Call record id<\/dt>/)
     assert.ok(!read('pages', 'obligations', 'ObligationExplainPanel.tsx').includes('Evidence id'))
     assert.ok(!read('pages', 'intelligence', 'intelligence.css').includes('Evidence id'))
     assert.ok(!out.includes('>Evidence id<'))

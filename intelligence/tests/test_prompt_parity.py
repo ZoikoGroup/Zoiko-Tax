@@ -1,9 +1,9 @@
 """The system prompt the Groq demo runtime sends hashes to the route's profile.
 
-For each of the four live-demo routes, and each wire kind the route can
+For each of the five live-demo routes, and each wire kind the route can
 receive WITH a prompt registry in force:
 
-* the three explain routes accept every kind and send one prompt, whose hash is
+* the four explain routes accept every kind and send one prompt, whose hash is
   the ``content_hash`` of the profile named by ``route.prompt_profile``;
 * ``classification-review`` accepts ``CLASSIFICATION_PROPOSAL`` (hash matches
   its profile) and refuses the other two kinds before any request is built or
@@ -38,7 +38,12 @@ _REGISTRY = _ROOT / "config" / "registry.live-demo.json"
 _PROFILES = _ROOT / "config" / "prompt_profiles.live-demo.json"
 _SENTINEL_INPUT = "PARITY-INPUT-2e8b60"
 _CLASSIFICATION = "classification-review"
-_EXPLAIN = ("explain-report-figure", "explain-obligation-row", "explain-shadow-variance")
+_EXPLAIN = (
+    "explain-report-figure",
+    "explain-obligation-row",
+    "explain-shadow-variance",
+    "explain-decision-rules",
+)
 
 _spec = importlib.util.spec_from_file_location(
     "groq_demo_runtime_for_parity", _ROOT / "tools" / "groq_demo_runtime.py"

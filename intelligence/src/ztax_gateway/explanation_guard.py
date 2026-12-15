@@ -87,6 +87,16 @@ _LIFECYCLE_STATES: tuple[str, ...] = (
 )
 _PAYMENT_STATES: tuple[str, ...] = ("SETTLED", "PROCESSING", "SUBMITTED")
 _STATUS_WORDS: tuple[str, ...] = (*_LIFECYCLE_STATES, *_PAYMENT_STATES)
+# A cited row's status words. The obligation rows the core sends carry both its recorded
+# ``status`` and its ``effectiveStatus`` as of today (OPEN and OVERDUE, say), so an explanation
+# may truthfully use either. A word that is neither is still refused.
+_STATUS_KEYS: tuple[str, ...] = ("status", "effectiveStatus")
+# Models write the hyphen of a date as a non-breaking hyphen or a dash. All of these are
+# read as an ordinary hyphen, so ``2026-11-01`` is still recognised as the row's own date.
+# Only the character is changed: a different date, number or status is still refused.
+_DASHES: dict[int, str] = dict.fromkeys(
+    (0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2015, 0x2212), "-"
+)
 _ANY_CASE_STATUS_WORDS: tuple[str, ...] = (
     "OVERDUE", "DISPUTED", "SUSPENDED", "CANCELLED", "SETTLED",
     "PAYMENT_DUE", "AMENDMENT_REQUIRED", "DATA_REQUIRED",
@@ -280,6 +290,7 @@ def _check(
     if not cited_ids:
         return GUARD_NO_CITATION, "the explanation cites no row id"
 
+    explanation = explanation.translate(_DASHES)
     row_ids = {str(row["id"]) for row in rows}
     foreign = sorted({c for c in cited_ids if c not in row_ids})
     if foreign:
@@ -289,7 +300,11 @@ def _check(
         )
 
     cited_statuses = {
-        str(row["status"]) for row in rows if str(row["id"]) in cited_ids and "status" in row
+        str(row[key])
+        for row in rows
+        if str(row["id"]) in cited_ids
+        for key in _STATUS_KEYS
+        if key in row
     }
     if cited_statuses:
         # Only checked when a cited row carries a status at all: figures,

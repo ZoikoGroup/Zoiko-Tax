@@ -371,8 +371,8 @@ describe('the panel and the page', () => {
     const src = panel()
     assert.match(src, /view\.sourceNote === null \? null : view\.sourceNote\.tone === 'badge'/)
     assert.match(src, /\{view\.sourceNote\.text\}/)
-    // It sits inside the block that only an answer reaches, after the label and before the text.
-    assert.ok(src.indexOf('{AI_LABEL}') < src.indexOf('view.sourceNote') && src.indexOf('view.sourceNote') < src.indexOf('{view.explanation}'))
+    // It sits inside the block that only an answer reaches, before the text; the label follows the text.
+    assert.ok(src.indexOf('view.sourceNote') < src.indexOf('{view.explanation}') && src.indexOf('{view.explanation}') < src.indexOf('{AI_LABEL}'))
     // The panel does not read the ids itself.
     assert.ok(!/provenanceKind|provenanceNote|modelProfile|providerProfile/.test(src))
   })

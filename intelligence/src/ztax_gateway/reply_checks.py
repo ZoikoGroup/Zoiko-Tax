@@ -33,8 +33,10 @@ Explanation guard (B.4 from the task)
 --------------------------------------
 The gRPC ``Call.input`` is opaque JSON carrying the caller's description text,
 not structured register rows.  The ``explanation_guard`` requires those rows to
-function.  Since the wire format does not carry them and we must not invent one,
-the explanation guard is **not wired** on this path.  See EVIDENCE.md.
+function.  The wire format does not carry them and we must not invent one, so the
+row-based ``explanation_guard`` is not run by this module.  It runs after these
+checks, in ``explanation_reply.shape_explanation_fields`` (called from
+``server.py``), against the rows the core sent.  See EVIDENCE.md.
 
 Design rules
 ------------

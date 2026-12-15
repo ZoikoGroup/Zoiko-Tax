@@ -38,6 +38,8 @@ from typing import Any, Final, NoReturn
 import grpc
 
 from .evidence_sink import EvidenceSink, LoggingEvidenceSink
+from .explanation_reply import applies_to as explanation_applies_to
+from .explanation_reply import shape_explanation_fields
 from .fake_runtime import BASE_STACK_CANNED, FakeRuntime
 from .gateway_metrics import GatewayMetrics
 from .governance import (
@@ -297,6 +299,15 @@ class Gateway:
         except Exception:
             log.warning("gateway: metrics observer failed")
 
+    def _observe_explanation(self, fields: dict[str, str]) -> None:
+        """Count one explanation outcome: its status and the fixed reason code the guard set."""
+        try:
+            self._metrics.observe_explanation(
+                fields.get("status", ""), fields.get("reason_code", "")
+            )
+        except Exception:
+            log.warning("gateway: metrics observer failed")
+
     def record_answer_check(
         self,
         invocation_id: str,
@@ -513,7 +524,9 @@ class Gateway:
             if isinstance(exc, ReplyCheckError):
                 self._observe_check_block(exc.reason)
             else:
-                self._observe_runtime_error("unavailable")
+                # A runtime may name its failure with a fixed token (provider_429,
+                # truncated ...); without one the kind stays "unavailable".
+                self._observe_runtime_error(exc.token or "unavailable")
             if isinstance(exc, ReplyCheckError) and ledger.value is not None:
                 try:
                     from datetime import UTC, datetime
@@ -774,6 +787,15 @@ class Gateway:
                 # Counts only, each checked here too: a runtime may return anything.
                 timing.input_tokens = token_count(result.input_tokens)
                 timing.output_tokens = token_count(result.output_tokens)
+            # An explanation carries the Gateway's own status, run through the guard on the
+            # rows the core sent; every other reply keeps the runtime's fields as they are.
+            fields = (
+                shape_explanation_fields(result.fields, call.input, call.governance.use_case)
+                if explanation_applies_to(call)
+                else dict(result.fields or {})
+            )
+            if explanation_applies_to(call):
+                self._observe_explanation(fields)
             return Reply(
                 model_profile=route.model_profile,
                 provider_profile=route.provider_profile,
@@ -781,7 +803,7 @@ class Gateway:
                 ai_train_version=self._train,
                 text=result.text,
                 payload=result.payload,
-                fields=dict(result.fields or {}),
+                fields=fields,
                 proposed_code=result.proposed_code,
                 confidence=result.confidence,
             )
@@ -790,7 +812,8 @@ class Gateway:
         except Exception as exc:
             # Class name only: the text and traceback can carry provider text.
             log.error(
-                "gateway: runtime raised an unexpected error",
+                "gateway: runtime raised an unexpected error error_type=%s",
+                type(exc).__name__,
                 extra={"error_type": type(exc).__name__},
             )
             unexpected = exc
@@ -1020,7 +1043,13 @@ def handler(gateway: Gateway) -> grpc.GenericRpcHandler:
         except GatewayError as err:
             _abort(context, err)
         except Exception as exc:
-            log.error("gateway: unhandled error", extra={"error_type": type(exc).__name__})
+            # The class name is in the message itself, so a plain log format shows it. Never
+            # the text or the traceback: both can carry provider text.
+            log.error(
+                "gateway: unhandled error error_type=%s",
+                type(exc).__name__,
+                extra={"error_type": type(exc).__name__},
+            )
             _abort(
                 context,
                 GatewayError(
