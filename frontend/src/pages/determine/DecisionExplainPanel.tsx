@@ -21,18 +21,17 @@ import { ExplanationBody, type ExplanationCopy } from '../obligations/Obligation
 import {
   viewOfExplanationWaiting, type ExplanationEnding, type ExplanationView,
 } from '../obligations/viewOfExplanation'
-import { rulesApplied } from './rulesApplied'
 import { exactNoteFor, viewOfDecisionExplanation } from './viewOfDecisionExplanation'
 
 type Phase = { readonly kind: 'asking' } | { readonly kind: 'done'; readonly view: ExplanationView }
 
 /**
- * The engine's own figures and the rules they came from, headed and noted so they are not mistaken for the AI's words.
+ * The engine's own totals, headed and noted so they are not mistaken for the AI's words. The rules and their
+ * amounts are in the breakdown table above, so they are not listed again here.
  * The note depends on the sentence shown above: it says the service filled in its figures only if it has one.
  */
 export const ExactFigures = ({ document, sentence }: { document: S<'DocumentDetermination'>; sentence: string }) => {
   const totals = document.totals
-  const rules = rulesApplied(document)
   return (
     <div aria-label="Exact figures from the engine">
       <p className="ztax-note ztax-intel-strong" style={{ marginBottom: 0 }}>{DECISION_EXACT_HEADING}</p>
@@ -41,11 +40,6 @@ export const ExactFigures = ({ document, sentence }: { document: S<'DocumentDete
         <p className="mono" style={{ margin: '4px 0' }}>
           Net {totals.net} · Tax {totals.customerTax} · Total {totals.customerTotal} {document.currency}
         </p>
-      )}
-      {rules.length === 0 ? null : (
-        <ul aria-label="Rules cited">
-          {rules.map((r) => <li key={`${r.id}|${r.version}|${r.treatment}`} className="mono">{r.id} · since {r.version}</li>)}
-        </ul>
       )}
     </div>
   )

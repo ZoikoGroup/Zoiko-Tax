@@ -95,7 +95,8 @@ describe('what the panel renders', () => {
     assert.ok(at(DECISION_WORDING_HEADING) > 0 && at(TEXT) > at(DECISION_WORDING_HEADING))
     assert.ok(at(DECISION_EXACT_HEADING) > at(TEXT))
     assert.match(html, /Net 40\.00 · Tax 3\.20 · Total 43\.20 USD/)
-    assert.match(html, /xt\.voice-tax · since 2026-01-01/)
+    // The rules and their amounts are in the breakdown table above, so the AI block does not list them again.
+    assert.ok(!/xt\.voice-tax · since/.test(html) && !html.includes('Rules cited') && !html.includes('<table'))
     assert.match(html, /call-id-1/)
     assert.match(html, /Think this is wrong\? Raise it with your reviewer\./)
     assert.ok(!/flag/i.test(html))

@@ -8,6 +8,7 @@ import {
   Amount, Card, Columns, Field, Id, Loaded, Outcome, Raw, Status, Submit, useAction, useLoad,
 } from '../../ui/kit'
 import { DeterminationCard } from '../locations/document'
+import { BreakdownTable } from './BreakdownTable'
 import { DecisionExplainCard } from './DecisionExplainPanel'
 import { ExactResultHeader } from './ExactResultHeader'
 import { RecentDecisions } from '../recent'
@@ -60,6 +61,7 @@ const DecisionView = ({ id, onOpenRefund }: { id: string; onOpenRefund: (id: str
           {d.document === undefined ? null : (
             <>
               <ExactResultHeader document={d.document} />
+              <BreakdownTable document={d.document} />
               <DeterminationCard determination={d.document} title="Decided at the location" />
               <DecisionExplainCard decisionId={d.id} document={d.document} />
             </>
