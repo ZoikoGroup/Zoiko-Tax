@@ -149,8 +149,8 @@ browser.
 the compose overlay publishes it on `127.0.0.1` only. Never forward, tunnel or
 otherwise expose that port. Its use cases (`explain-*`) are registered at risk
 tier T1 and data class P0 only. In the development registry
-(`config/registry.dev.json`), all three explainers (`explain-report-figure`,
-`explain-obligation-row`, `explain-shadow-variance`) are registered on the fake
+(`config/registry.dev.json`), all four explainers (`explain-report-figure`,
+`explain-obligation-row`, `explain-shadow-variance`, `explain-decision-rules`) are registered on the fake
 route (`model:fake-v1`, `provider:fake`, prompt profile `prompt:explain-*-v1`)
 with fixed canned answers beginning with `[fake]`
 (`src/ztax_gateway/fake_runtime.py::BASE_STACK_CANNED`, verified by
@@ -191,6 +191,10 @@ volumes:
 environment:
   ZTAX_ONTOLOGY_APPROVED_LIST: /etc/ztax/ai/approved_ontology.json
 ```
+
+**Set this variable before the server starts.** Without it the approved-list check does not run
+(`NOT_CONFIGURED`), so an unknown code is not caught. The live-demo overlay sets it; the base
+compose file does not. Any other way of starting the server must set it too.
 
 > [!WARNING]
 > If the list file is invalid or unreadable, the HTTP server (`report_ai_http.py`) exits with code 2
@@ -403,6 +407,7 @@ only runs the existing Python and Go test suites against the base stack fake run
 
 - **Required env var:** `ZTAX_GATEWAY_PROMPT_PROFILES` names the prompt-profile file. There is no default path and no fallback.
 - **Mount:** the compose overlay mounts `config/prompt_profiles.live-demo.json` read-only (`:ro`) at `/etc/ztax/ai/prompt_profiles.json`, next to the registry, and sets the variable to that path.
+- **Approved codes in the classification prompt:** the profile holds the placeholder `{{approved_codes}}`, not a list. At start-up it is filled with the codes of the approved list that are in force today, read from the file `ZTAX_ONTOLOGY_APPROVED_LIST` names (the overlay mounts `config/approved_ontology.live-demo.json` and sets it). Expired and not-yet-effective codes are left out. Without the variable the load fails with a fixed message. The prompt hash and version on the record are those of the filled-in text (`tests/test_prompt_approved_codes.py`).
 - **Startup fails closed:** `serve_live_demo.py` and `report_ai_http.py` exit with status 2 if the variable is unset, the file is missing or invalid, a route's `prompt_profile` label has no profile, or a profile's text differs from the text the runtime sends. A profile that no route uses only logs one warning.
 - **Read once, never live:** the profiles are read at startup only, so after editing the file the service must be restarted. The single-file mount has the same edit-in-place caveat as the registry mount (see the warning under "Kill switch"): a replaced file may not show up inside the container.
 - **`live_demo.py`** reads the same variable (and exits with status 1 on the same failures), so set it before running it from a terminal.

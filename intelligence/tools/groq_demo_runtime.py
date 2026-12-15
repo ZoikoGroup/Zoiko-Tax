@@ -105,7 +105,8 @@ _LOG_SNIPPET_CHARS = 120
 # The real grammar the Go backend enforces for a proposed ontology node
 # (backend/internal/domain/classification/classification.go, OntologyID.Validate)
 # is stated only in the shipped profile file (prompt_profiles.live-demo.json);
-# this module no longer holds a copy. See the profile file for the rationale.
+# this module no longer holds a copy. The approved codes the prompt offers are filled
+# in from the approved list file at load time (prompt_profile_file.py), never typed here.
 
 _SYSTEM_PROMPTS: dict[Kind, str] = {
     Kind.EXTRACTION: (
@@ -124,11 +125,16 @@ _SYSTEM_PROMPTS: dict[Kind, str] = {
 # generic EXTRACTION case above, so they are matched by use case id rather
 # than by kind.
 _REPORT_EXPLANATION_USE_CASES: frozenset[str] = frozenset(
-    {"explain-report-figure", "explain-obligation-row", "explain-shadow-variance"}
+    {
+        "explain-report-figure",
+        "explain-obligation-row",
+        "explain-shadow-variance",
+        "explain-decision-rules",
+    }
 )
 
 # A JSON reply needs more headroom than a short code or phrase.
-_REPORT_EXPLANATION_MAX_TOKENS = 384
+_REPORT_EXPLANATION_MAX_TOKENS = 1024
 
 # Elapsed-time threshold (ms) above which a WARNING is emitted to alert that
 # the call is approaching the Go side's 5 s deadline.
@@ -140,6 +146,10 @@ _SLOW_CALL_MS = 2000
 
 _PROFILE_CLASSIFICATION = "prompt:classification-review-v1"
 _PROFILE_EXPLAIN = "prompt:explain-report-figure-v1"
+# explain-decision-rules sends labels, not rows, and asks for digit-free text with
+# placeholders, so it has its own prompt profile.
+_PROFILE_DECISION_RULES = "prompt:explain-decision-rules-v1"
+_DECISION_RULES_USE_CASE = "explain-decision-rules"
 
 # Loaded lazily and cached: the shipped profile file.  The path is taken from
 # the ZTAX_GATEWAY_PROMPT_PROFILES environment variable when it is set and
@@ -153,6 +163,12 @@ _LOADED_PROFILES: PromptProfileRegistry | None = None
 _ERR_NO_SHIPPED_FILE = (
     "groq demo runtime: the shipped prompt-profile file could not be loaded"
 )
+# The most common cause of the error above: the profile offers the approved codes and the
+# setting that names the approved list is not set. Fixed text; names only the setting.
+_ERR_APPROVED_LIST_UNSET = (
+    "groq demo runtime: the prompt profile needs the approved list, "
+    "and ZTAX_ONTOLOGY_APPROVED_LIST is not set"
+)
 
 # Provider-controlled finish_reason values that are safe to log verbatim.
 # Any other value is logged as "other" so provider-specific text never enters
@@ -160,6 +176,16 @@ _ERR_NO_SHIPPED_FILE = (
 _SAFE_FINISH_REASONS: frozenset[str] = frozenset(
     {"stop", "length", "content_filter", "tool_calls", "function_call"}
 )
+
+
+def _failure(message: str, token: str) -> RuntimeUnavailableError:
+    """The error for a provider failure, logged once at warning with its fixed token.
+
+    *token* is one of a small fixed set (``provider_429``, ``provider_timeout``,
+    ``truncated`` ...). Nothing the provider or the model wrote is logged or carried.
+    """
+    log.warning("provider_failure token=%s", token)
+    return RuntimeUnavailableError(message, token=token)
 
 
 def _safe_finish_reason(doc: object) -> str:
@@ -178,6 +204,22 @@ def _max_tokens_for(call: Call) -> int:
     if call.governance.use_case in _REPORT_EXPLANATION_USE_CASES:
         return _REPORT_EXPLANATION_MAX_TOKENS
     return _MAX_TOKENS
+
+
+def _approved_list_is_the_cause(profile_path: Path) -> bool:
+    """True when the profile file asks for the approved codes and the setting is not set.
+
+    Reads the file only to look for the placeholder; nothing from it, and no path, is ever
+    put in a message. Any read problem means "not the cause", so the generic message stands.
+    """
+    from ztax_gateway.prompt_profile_file import APPROVED_CODES_PLACEHOLDER, ENV_APPROVED_LIST
+
+    if os.environ.get(ENV_APPROVED_LIST, "").strip():
+        return False
+    try:
+        return APPROVED_CODES_PLACEHOLDER in profile_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return False
 
 
 def _shipped_profiles() -> PromptProfileRegistry:
@@ -208,7 +250,11 @@ def _shipped_profiles() -> PromptProfileRegistry:
         _failed = True
         result = None  # type: ignore[assignment]
     if _failed:
-        raise GroqDemoConfigError(_ERR_NO_SHIPPED_FILE)
+        raise GroqDemoConfigError(
+            _ERR_APPROVED_LIST_UNSET
+            if _approved_list_is_the_cause(profile_path)
+            else _ERR_NO_SHIPPED_FILE
+        )
     _LOADED_PROFILES = result
     return _LOADED_PROFILES
 
@@ -268,7 +314,11 @@ def system_prompt_for(use_case_id: str, kind: Kind) -> str:
     """
     profiles = _shipped_profiles()
     if use_case_id in _REPORT_EXPLANATION_USE_CASES:
-        profile = profiles.get(_PROFILE_EXPLAIN)
+        profile = profiles.get(
+            _PROFILE_DECISION_RULES
+            if use_case_id == _DECISION_RULES_USE_CASE
+            else _PROFILE_EXPLAIN
+        )
         if profile is not None:
             return profile.system_prompt
     elif kind == Kind.CLASSIFICATION_PROPOSAL:
@@ -498,19 +548,21 @@ class GroqDemoRuntime:
                 error_body = b""
             log.debug("provider HTTP %s; reply starts: %r", exc.code, _snippet(error_body))
             log.info("http_error status_code=%s elapsed_ms=%s", exc.code, elapsed_ms)
-            raise RuntimeUnavailableError(
-                f"groq demo runtime: provider returned HTTP {exc.code}"
+            raise _failure(
+                f"groq demo runtime: provider returned HTTP {exc.code}",
+                "provider_429" if exc.code == 429 else "provider_http_error",
             ) from exc
         except urllib.error.URLError as exc:
             elapsed_ms = int((time.monotonic() - t0) * 1000)
             log.debug("network error: %s", exc.reason)
             log.info("network_error elapsed_ms=%s", elapsed_ms)
-            raise RuntimeUnavailableError("groq demo runtime: network error") from exc
+            raise _failure("groq demo runtime: network error", "provider_network") from exc
         except TimeoutError as exc:
             elapsed_ms = int((time.monotonic() - t0) * 1000)
             log.info("timeout elapsed_ms=%s", elapsed_ms)
-            raise RuntimeUnavailableError(
-                f"groq demo runtime: request timed out after {_TIMEOUT_SECONDS}s"
+            raise _failure(
+                f"groq demo runtime: request timed out after {_TIMEOUT_SECONDS}s",
+                "provider_timeout",
             ) from exc
 
         elapsed_ms = int((time.monotonic() - t0) * 1000)
@@ -522,8 +574,9 @@ class GroqDemoRuntime:
                 raise TypeError("content is not a string")
         except (ValueError, RecursionError, KeyError, IndexError, TypeError) as exc:
             log.debug("reply not chat-completion shaped; reply starts: %r", _snippet(raw))
-            raise RuntimeUnavailableError(
-                "groq demo runtime: provider response was not shaped like a chat completion"
+            raise _failure(
+                "groq demo runtime: provider response was not shaped like a chat completion",
+                "provider_bad_shape",
             ) from exc
 
         finish_reason = _safe_finish_reason(doc)
@@ -538,7 +591,10 @@ class GroqDemoRuntime:
                 completion_tokens,
                 max_tokens,
             )
-            raise RuntimeUnavailableError("groq demo runtime: provider returned an empty reply")
+            raise _failure(
+                "groq demo runtime: provider returned an empty reply",
+                "truncated" if finish_reason == "length" else "provider_empty",
+            )
 
         if finish_reason == "length":
             log.info(
@@ -551,8 +607,9 @@ class GroqDemoRuntime:
             result = _result_from_content(call, content)
         except (ValueError, RecursionError) as exc:
             log.debug("reply rejected (%s); reply starts: %r", exc, _snippet(raw))
-            raise RuntimeUnavailableError(
-                "groq demo runtime: provider reply was not in the required shape"
+            raise _failure(
+                "groq demo runtime: provider reply was not in the required shape",
+                "truncated" if finish_reason == "length" else "provider_bad_shape",
             ) from exc
         input_tokens, output_tokens = usage_counts(doc)
 

@@ -118,6 +118,48 @@ def _fail_hosted_http(status: int) -> str:
     return f"hosted runtime: provider returned HTTP {status}"
 
 
+# A fixed word for each failure, for the log line and the runtime-errors metric. Never free
+# text: nothing the provider or the model wrote is ever part of one.
+_FAIL_TOKENS: Final[dict[str, str]] = {
+    _FAIL_TIMEOUT: "provider_timeout",
+    _FAIL_NETWORK: "provider_network",
+    _FAIL_REDIRECT: "provider_redirect",
+    _FAIL_TOO_LARGE: "provider_too_large",
+    _FAIL_SHAPE: "provider_bad_shape",
+    _FAIL_EMPTY: "provider_empty",
+    _FAIL_REQUIRED_SHAPE: "provider_bad_shape",
+    _FAIL_NO_TIMER: "provider_no_timer",
+}
+
+
+def _provider_failure(failure: str, *, cut_off: bool = False) -> RuntimeUnavailableError:
+    """The error for a provider failure, logged once at warning with its fixed token.
+
+    A reply the provider stopped because of the token cap is ``truncated``, whatever its
+    shape turned out to be.
+    """
+    if cut_off:
+        token = "truncated"
+    elif failure == _fail_hosted_http(429):
+        token = "provider_429"
+    elif failure.startswith("hosted runtime: provider returned HTTP "):
+        token = "provider_http_error"
+    else:
+        token = _FAIL_TOKENS.get(failure, "provider_error")
+    log.warning("provider_failure token=%s", token)
+    return RuntimeUnavailableError(failure, token=token)
+
+
+def _cut_off(doc: object) -> bool:
+    """True when the decoded reply says the provider stopped at the token cap."""
+    try:
+        choices = doc["choices"] if isinstance(doc, dict) else None
+        first = choices[0] if isinstance(choices, list) and choices else None
+        return isinstance(first, dict) and first.get("finish_reason") == "length"
+    except (KeyError, IndexError, TypeError):
+        return False
+
+
 # ---------------------------------------------------------------------------
 # _ApiKey: a wrapper that never leaks the secret value
 # ---------------------------------------------------------------------------
@@ -444,12 +486,10 @@ class HostedRuntime:
             deadline.stop()
 
         if failure is not None:
-            log.debug(failure)
-            raise RuntimeUnavailableError(failure)
+            raise _provider_failure(failure)
 
         if len(raw) > _MAX_REPLY_BYTES:
-            log.debug(_FAIL_TOO_LARGE)
-            raise RuntimeUnavailableError(_FAIL_TOO_LARGE)
+            raise _provider_failure(_FAIL_TOO_LARGE)
 
         content = ""
         doc: object = None
@@ -475,8 +515,7 @@ class HostedRuntime:
                 failure = _FAIL_REQUIRED_SHAPE
 
         if failure is not None or result is None:
-            log.debug(failure or _FAIL_REQUIRED_SHAPE)
-            raise RuntimeUnavailableError(failure or _FAIL_REQUIRED_SHAPE)
+            raise _provider_failure(failure or _FAIL_REQUIRED_SHAPE, cut_off=_cut_off(doc))
 
         input_tokens, output_tokens = _usage_counts(doc)
         return Result(

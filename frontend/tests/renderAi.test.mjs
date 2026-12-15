@@ -111,24 +111,47 @@ describe('the explain panel with an answered reply, rendered', () => {
   }, 2000, ROW)
   const out = (view) => html(ExplanationBody, { view, slow: null, shownElapsed: view.elapsed, onRetry: noop, onClose: noop })
 
-  test('a fake runtime: the AI label, then the test-runtime note, then the explanation, in that order', () => {
+  test('a fake runtime: the test-runtime note, then the explanation, then the AI label, in that order', () => {
     const text = out(answered({ modelProfile: 'model:fake-v1', providerProfile: 'provider:fake', invocationId: 'call-1' }))
     const label = text.indexOf(AI_LABEL)
     const note = text.indexOf(TEST_RUNTIME_TEXT)
     const body = text.indexOf(TEXT)
     assert.ok(label >= 0 && note >= 0 && body >= 0, `label ${String(label)} note ${String(note)} text ${String(body)}`)
-    assert.ok(label < note && note < body, `order: label ${String(label)}, note ${String(note)}, text ${String(body)}`)
+    assert.ok(note < body && body < label, `order: note ${String(note)}, text ${String(body)}, label ${String(label)}`)
   })
 
-  test('an unknown source gets the quiet note, still between the label and the text', () => {
+  test('an unknown source gets the quiet note, still before the text, and the label comes after the text', () => {
     const text = out(answered({ modelProfile: 'model:other', providerProfile: 'provider:other' }))
-    assert.ok(text.indexOf(AI_LABEL) < text.indexOf(UNKNOWN_SOURCE_TEXT) && text.indexOf(UNKNOWN_SOURCE_TEXT) < text.indexOf(TEXT))
+    assert.ok(text.indexOf(UNKNOWN_SOURCE_TEXT) < text.indexOf(TEXT) && text.indexOf(TEXT) < text.indexOf(AI_LABEL))
   })
 
   test('a real model gets the label and the text and no note', () => {
     const text = out(answered({ modelProfile: 'model:groq-live-demo:x', providerProfile: 'provider:groq-demo' }))
     assert.ok(text.includes(AI_LABEL) && text.includes(TEXT))
     assert.ok(!text.includes(TEST_RUNTIME_TEXT) && !text.includes(UNKNOWN_SOURCE_TEXT))
+  })
+
+  const ROWFACTS = { type: 'VAT_MONTHLY', duty: 'INFORMATION_RETURN', period: '01 Nov 2026 – 30 Nov 2026', due: '20 Dec 2026', state: 'OPEN' }
+  const withRow = (view, row = ROWFACTS) => html(ExplanationBody, { view, slow: null, shownElapsed: view.elapsed, row, onRetry: noop, onClose: noop })
+
+  test('an answer shows the register row as chips, after the text and before the AI label', () => {
+    const text = withRow(answered({ modelProfile: 'model:groq-live-demo:x', providerProfile: 'provider:groq-demo', invocationId: 'call-1' }))
+    assert.ok(text.includes('From the register'))
+    for (const value of Object.values(ROWFACTS)) assert.ok(text.includes(value), value)
+    assert.ok(text.indexOf(TEXT) < text.indexOf('From the register') && text.indexOf('From the register') < text.indexOf(AI_LABEL))
+    assert.ok(text.includes('class="ztax-intel-answer"'))
+  })
+
+  test('the chips are the values of the row and never the AI text', () => {
+    const text = withRow(answered({ modelProfile: 'model:groq-live-demo:x', providerProfile: 'provider:groq-demo' }, { explanation: 'It says PAID and 1 Jan 2020.' }))
+    assert.ok(text.includes('It says PAID and 1 Jan 2020.'))
+    assert.ok(text.includes('OPEN') && text.includes('20 Dec 2026'))
+    assert.ok(!/ztax-intel-fact-name">[^<]*<\/span>PAID/.test(text))
+  })
+
+  test('without a row there are no chips, and an unusable reply has none either', () => {
+    assert.ok(!out(answered({ modelProfile: 'model:groq-live-demo:x', providerProfile: 'provider:groq-demo' })).includes('From the register'))
+    assert.ok(!withRow(answered({ modelProfile: 'model:fake-v1', providerProfile: 'provider:fake' }, { explanation: '   ' })).includes('From the register'))
   })
 
   test('an unusable reply shows no explanation text, no label and no note about a model', () => {
@@ -208,7 +231,7 @@ describe('the honesty lines, rendered', () => {
     }
   })
 
-  test('an answered explanation shows both lines, after the text, and the old order still holds', () => {
+  test('an answered explanation shows both lines, after the text, in the new order', () => {
     const text = body(reply())
     const label = text.indexOf(AI_LABEL)
     const note = text.indexOf(TEST_RUNTIME_TEXT)
@@ -216,7 +239,7 @@ describe('the honesty lines, rendered', () => {
     const source = text.indexOf(AI_EXPLAIN_SOURCE_LINE)
     const escalate = text.indexOf(AI_EXPLAIN_ESCALATION_LINE)
     assert.ok(label >= 0 && note >= 0 && answer >= 0 && source >= 0 && escalate >= 0)
-    assert.ok(label < note && note < answer && answer < source && source < escalate, `${String(label)} ${String(note)} ${String(answer)} ${String(source)} ${String(escalate)}`)
+    assert.ok(note < answer && answer < label && label < source && source < escalate, `${String(note)} ${String(answer)} ${String(label)} ${String(source)} ${String(escalate)}`)
   })
 
   test('the explain lines appear nowhere on the kill switch, review-required, abstained, refused or failed endings', () => {

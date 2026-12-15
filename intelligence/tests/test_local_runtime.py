@@ -12,6 +12,7 @@ import http.client
 import importlib.util
 import json
 import logging
+import re
 import socket
 import threading
 import time
@@ -477,6 +478,10 @@ def _groq() -> ModuleType:
     return module
 
 
+_WITHOUT_APPROVED_CODES = re.compile(
+    r" Choose exactly one code from this approved list: .*?\.(?= A valid code)"
+)
+
 _PARITY_CALLS: list[Callable[[], Call]] = [
     lambda: _call(Kind.CLASSIFICATION_PROPOSAL),
     lambda: _call(Kind.EXTRACTION),
@@ -494,6 +499,11 @@ def test_the_messages_match_the_groq_runtime(make: Callable[[], Call]) -> None:
     groq_request = groq.build_request(_MODEL, "synthetic-placeholder", call)
     groq_payload = json.loads(groq_request.data)
     ours = build_payload(_MODEL, call)
+    # The demo prompt now offers the approved codes (filled in from the approved list file).
+    # This runtime is not wired in and keeps its own copy of the prompt without that sentence,
+    # so the sentence is the one difference allowed here.
+    for message in groq_payload["messages"]:
+        message["content"] = _WITHOUT_APPROVED_CODES.sub("", message["content"])
     assert ours["messages"] == groq_payload["messages"]
     assert ours["max_tokens"] == groq_payload["max_tokens"]
     assert ours["model"] == groq_payload["model"] == _MODEL

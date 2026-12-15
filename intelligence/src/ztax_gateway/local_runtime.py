@@ -113,7 +113,7 @@ _FLOATING_ALIASES = frozenset({"latest", "default", "stable", "preview"})
 # A fixed placeholder, not a model-derived value (same as the Groq runtime).
 _FIXED_CONFIDENCE = "0.5000"
 _MAX_TOKENS = 256
-_REPORT_EXPLANATION_MAX_TOKENS = 384
+_REPORT_EXPLANATION_MAX_TOKENS = 1024
 
 # ---------------------------------------------------------------------------
 # Fixed texts. None of them carries input, output, an address or a status line.
@@ -389,8 +389,15 @@ _SYSTEM_PROMPTS: dict[Kind, str] = {
     ),
 }
 
+_DECISION_RULES_USE_CASE = "explain-decision-rules"
+
 _REPORT_EXPLANATION_USE_CASES: frozenset[str] = frozenset(
-    {"explain-report-figure", "explain-obligation-row", "explain-shadow-variance"}
+    {
+        "explain-report-figure",
+        "explain-obligation-row",
+        "explain-shadow-variance",
+        _DECISION_RULES_USE_CASE,
+    }
 )
 
 _REPORT_EXPLANATION_SYSTEM_PROMPT = (
@@ -409,7 +416,40 @@ _REPORT_EXPLANATION_SYSTEM_PROMPT = (
 )
 
 
+# explain-decision-rules sends one row of rule labels plus a list of placeholder names,
+# and asks for digit-free text with placeholders, so it has its own prompt. It must stay
+# identical to the text of ``prompt:explain-decision-rules-v1`` in
+# config/prompt_profiles.live-demo.json (a test compares them).
+_DECISION_RULES_SYSTEM_PROMPT = (
+    'You are a DEMO ONLY explanation assistant with no authority over any '
+    'real decision and no tax authority. You are given a JSON object '
+    '{"kind":"decision-rules","rows":[one row]}. The row has an "id", '
+    'labels of the tax rules that one committed decision applied (items, '
+    'and in each item its components with a "ref" such as c1, c2), and '
+    '"placeholders": the only names you may use for a figure, a date, a '
+    'version or an identifier. You are never given a figure. Write two or '
+    'three short sentences saying which rules applied and how, using only '
+    'the labels given: treatment, kind of rate, regime, authority, tax '
+    'type, situs rule and outcome, service family, state. To mention any '
+    'figure, rate, amount, base, date, rule version, rule id or bundle '
+    'name, write its placeholder in curly braces exactly as listed, for '
+    'example {net} or {c1_amount}. A name such as c1_amount belongs to the '
+    'component whose "ref" is c1; the suffixes are _id, _version, _rate, '
+    '_base, _amount and _charged. Only the names listed under '
+    '"placeholders" exist: never invent one. Never write a digit or a '
+    'number in words, never calculate, and never state a total that is not '
+    'a placeholder. Do not give causes or reasons for a rule, and give no '
+    'tax advice. If the given row cannot support an answer, set "abstain" '
+    "to true and say why in \"reason\". Cite the row's \"id\" in \"cited_ids\". "
+    'Reply with JSON only, with exactly these keys and no others: '
+    '{"explanation": "<string>", "cited_ids": ["<row id>"], "abstain": '
+    '<bool>, "reason": "<string, may be empty>"}.'
+)
+
+
 def _system_prompt_for(use_case_id: str, kind: Kind) -> str:
+    if use_case_id == _DECISION_RULES_USE_CASE:
+        return _DECISION_RULES_SYSTEM_PROMPT
     if use_case_id in _REPORT_EXPLANATION_USE_CASES:
         return _REPORT_EXPLANATION_SYSTEM_PROMPT
     return _SYSTEM_PROMPTS[kind]

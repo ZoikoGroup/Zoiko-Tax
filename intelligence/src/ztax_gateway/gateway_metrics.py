@@ -7,6 +7,7 @@ Never stores or emits prompts, replies, subject references, keys, or paths.
 
 from __future__ import annotations
 
+import re
 import threading
 from collections.abc import Callable, Iterable
 from typing import Final
@@ -33,6 +34,10 @@ LATENCY_BUCKETS_MS: Final[tuple[int, ...]] = (
     5000,
 )
 MAX_LABEL_VALUES: Final[int] = 64
+
+# The Gateway's own statuses for an explanation, and the shape of a fixed reason token.
+_EXPLANATION_STATUSES: Final[frozenset[str]] = frozenset({"ANSWERED", "ABSTAINED", "REFUSED"})
+_REASON_TOKEN_RE: Final = re.compile(r"[A-Z][A-Z0-9_]{0,63}|none")
 
 _S4_CHECK_REASONS: Final[frozenset[str]] = frozenset(
     {
@@ -101,7 +106,9 @@ class GatewayMetrics:
         self._refusal_cap = _LabelCap()
         self._check_block_cap = _LabelCap()
         self._runtime_error_cap = _LabelCap()
+        self._explanation_cap = _LabelCap()
 
+        self._explanations_total: dict[tuple[str, str], int] = {}
         self._calls_total: dict[tuple[str, str], int] = {}
         self._refusals_total: dict[str, int] = {}
         self._check_blocks_total: dict[str, int] = {}
@@ -178,6 +185,23 @@ class GatewayMetrics:
             label = self._runtime_error_cap.resolve(kind)
             self._runtime_errors_total[label] = self._runtime_errors_total.get(label, 0) + 1
 
+    def observe_explanation(self, status: str, reason_code: str) -> None:
+        """Count one explanation outcome in ``ztax_gateway_explanation_outcomes_total``.
+
+        *status* is ``ANSWERED``, ``ABSTAINED`` or ``REFUSED`` and *reason_code* is the fixed
+        token the Gateway's own guard set (empty for an answer, shown as ``none``). A value
+        that is not an upper-case token is counted as ``other``, so nothing a model wrote can
+        become a label.
+        """
+        status_label = status if status in _EXPLANATION_STATUSES else "other"
+        reason_label = reason_code or "none"
+        if not _REASON_TOKEN_RE.fullmatch(reason_label):
+            reason_label = "other"
+        with self._lock:
+            reason_label = self._explanation_cap.resolve(reason_label)
+            key = (status_label, reason_label)
+            self._explanations_total[key] = self._explanations_total.get(key, 0) + 1
+
     def render_prometheus(self) -> str:
         """Render all metrics in Prometheus text exposition format."""
         slots_in_use = self._slots_in_use_fn() if self._slots_in_use_fn is not None else 0
@@ -188,6 +212,7 @@ class GatewayMetrics:
             refusals = sorted(self._refusals_total.items())
             check_blocks = sorted(self._check_blocks_total.items())
             runtime_errors = sorted(self._runtime_errors_total.items())
+            explanations = sorted(self._explanations_total.items())
             in_tok = self._tokens_total["input"]
             out_tok = self._tokens_total["output"]
             cost_total = self._cost_usd_total
@@ -225,6 +250,15 @@ class GatewayMetrics:
         for kind, count in runtime_errors:
             lbl = _format_labels((("kind", kind),))
             lines.append(f"ztax_gateway_runtime_errors_total{lbl} {count}")
+
+        lines.append(
+            "# HELP ztax_gateway_explanation_outcomes_total Explanation outcomes by status "
+            "and the fixed reason code the Gateway's guard set."
+        )
+        lines.append("# TYPE ztax_gateway_explanation_outcomes_total counter")
+        for (status, reason), count in explanations:
+            lbl = _format_labels((("status", status), ("reason", reason)))
+            lines.append(f"ztax_gateway_explanation_outcomes_total{lbl} {count}")
 
         lines.append("# HELP ztax_gateway_tokens_total Total tokens processed by direction.")
         lines.append("# TYPE ztax_gateway_tokens_total counter")

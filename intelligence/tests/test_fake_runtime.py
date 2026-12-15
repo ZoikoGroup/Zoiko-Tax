@@ -655,3 +655,131 @@ class TestBaseStackCannedExplainers:
         assert guard_result.code == GUARD_FOREIGN_CITATION, (
             f"{use_case_id}: expected GUARD_FOREIGN_CITATION, got {guard_result.code!r}"
         )
+
+
+# ---------------------------------------------------------------------------
+# The fake cites the row it was given
+# ---------------------------------------------------------------------------
+
+
+def _call_with_input(use_case: str, payload: bytes) -> Call:
+    from ztax_gateway.provenance import AuthorityOutcome, RiskTier
+    from ztax_gateway.wire import Governance
+
+    return Call(
+        kind=Kind.EXTRACTION,
+        governance=Governance(
+            tenant_id="00000000-0000-0000-0000-000000000001",
+            use_case=use_case,
+            authority_outcome=AuthorityOutcome.A1,
+            risk_tier=RiskTier.T1,
+            region="euc1-dev-01",
+            data_classes=("P0",),
+        ),
+        subject_ref=f"report-explain:{use_case}",
+        input=payload,
+    )
+
+
+_SENT_ROW = {
+    "id": "0190f3a2-1b2c-7d3e-8f40-5a6b7c8d9e0f",
+    "status": "OPEN",
+    "dueDate": "2026-12-20",
+}
+
+
+class TestFakeCitesTheRowSent:
+    """When the request carries readable rows, the base-stack fake cites the first row.
+
+    The fixed id (OBL-001 and the others) still stands when no row can be read, so the
+    recorded guard outcome for an empty request does not change.
+    """
+
+    @pytest.mark.parametrize("use_case_id", _EXPLAIN_USE_CASES)
+    def test_cites_the_first_row_of_a_bare_array(self, use_case_id: str) -> None:
+        import json
+
+        payload = json.dumps([_SENT_ROW, {"id": "second-row"}]).encode()
+        result = FakeRuntime(canned=BASE_STACK_CANNED).run(
+            _make_route(), _call_with_input(use_case_id, payload)
+        )
+        assert result.fields is not None
+        assert json.loads(result.fields["cited_ids"]) == [_SENT_ROW["id"]]
+
+    def test_cites_the_first_row_of_the_core_shape(self) -> None:
+        import json
+
+        payload = json.dumps({"kind": "obligation-row", "rows": [_SENT_ROW]}).encode()
+        result = FakeRuntime(canned=BASE_STACK_CANNED).run(
+            _make_route(), _call_with_input("explain-obligation-row", payload)
+        )
+        assert result.fields is not None
+        assert json.loads(result.fields["cited_ids"]) == [_SENT_ROW["id"]]
+
+    @pytest.mark.parametrize("use_case_id", _EXPLAIN_USE_CASES)
+    def test_the_answer_passes_check_guard_against_the_rows_sent(self, use_case_id: str) -> None:
+        import json
+
+        from ztax_gateway.explanation_guard import check_guard
+
+        rows = [_SENT_ROW]
+        result = FakeRuntime(canned=BASE_STACK_CANNED).run(
+            _make_route(), _call_with_input(use_case_id, json.dumps(rows).encode())
+        )
+        assert result.fields is not None
+        verdict = check_guard(
+            rows, json.loads(result.fields["cited_ids"]), result.fields["explanation"]
+        )
+        assert verdict.ok, verdict
+
+    def test_the_answer_still_says_no_model_was_called(self) -> None:
+        import json
+
+        payload = json.dumps([_SENT_ROW]).encode()
+        result = FakeRuntime(canned=BASE_STACK_CANNED).run(
+            _make_route(), _call_with_input("explain-obligation-row", payload)
+        )
+        assert result.fields is not None
+        assert "No model was called" in result.fields["explanation"]
+        assert "OBL-001" not in result.fields["explanation"]
+
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            b"",
+            b"not json",
+            b"[]",
+            b"{}",
+            b'{"rows": []}',
+            b'[{"status": "OPEN"}]',
+            b'[{"id": ""}]',
+            b'[{"id": 7}]',
+            b'["x"]',
+        ],
+    )
+    def test_unreadable_rows_keep_the_fixed_citation(self, payload: bytes) -> None:
+        result = FakeRuntime(canned=BASE_STACK_CANNED).run(
+            _make_route(), _call_with_input("explain-obligation-row", payload)
+        )
+        assert result is BASE_STACK_CANNED[("explain-obligation-row", Kind.EXTRACTION)]
+
+    def test_a_canned_answer_a_test_supplied_is_never_changed(self) -> None:
+        import json
+
+        mine = Result(fields={"explanation": "mine", "cited_ids": '["X-1"]', "abstain": "false"})
+        runtime = FakeRuntime(canned={("explain-obligation-row", Kind.EXTRACTION): mine})
+        payload = json.dumps([_SENT_ROW]).encode()
+        out = runtime.run(_make_route(), _call_with_input("explain-obligation-row", payload))
+        assert out is mine
+
+    def test_the_shared_base_stack_table_is_not_changed_by_a_call(self) -> None:
+        import json
+
+        before = BASE_STACK_CANNED[("explain-obligation-row", Kind.EXTRACTION)]
+        snapshot = dict(before.fields or {})
+        payload = json.dumps([_SENT_ROW]).encode()
+        FakeRuntime(canned=BASE_STACK_CANNED).run(
+            _make_route(), _call_with_input("explain-obligation-row", payload)
+        )
+        assert BASE_STACK_CANNED[("explain-obligation-row", Kind.EXTRACTION)] is before
+        assert dict(before.fields or {}) == snapshot

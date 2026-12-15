@@ -109,7 +109,7 @@ def test_the_gateway_gets_the_kill_path_the_profiles_and_the_logging_check_sink(
     gateway = _build()
     assert gateway._kill_state_path == _REGISTRY
     assert gateway._prompt_registry is not None
-    assert gateway._prompt_registry.count == 4
+    assert gateway._prompt_registry.count == 5
     assert isinstance(gateway._check_event_sink, LoggingCheckEventSink)
 
 
@@ -141,7 +141,7 @@ def test_a_runtime_that_verifies_prompts_is_asked_to(monkeypatch: pytest.MonkeyP
             calls.append(len(use_cases.ids()))
 
     _build(rf=lambda _: _Verifying())
-    assert calls == [4]
+    assert calls == [5]
 
 
 def test_a_profile_text_that_differs_from_the_runtime_stops_startup_naming_the_label(

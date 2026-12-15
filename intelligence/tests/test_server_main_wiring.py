@@ -32,6 +32,7 @@ _CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
 _DEV_REGISTRY = _CONFIG_DIR / "registry.dev.json"
 _DEMO_REGISTRY = _CONFIG_DIR / "registry.live-demo.json"
 _DEMO_PROFILES = _CONFIG_DIR / "prompt_profiles.live-demo.json"
+_DEMO_APPROVED_LIST = _CONFIG_DIR / "approved_ontology.live-demo.json"
 _NO_PROFILES_WARNING = "ZTAX_GATEWAY_PROMPT_PROFILES is not set"
 
 
@@ -73,6 +74,8 @@ def capture(monkeypatch: pytest.MonkeyPatch) -> _Capture:
 def _with_prompt_profiles(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ZTAX_GATEWAY_CONFIG", str(_DEMO_REGISTRY))
     monkeypatch.setenv("ZTAX_GATEWAY_PROMPT_PROFILES", str(_DEMO_PROFILES))
+    # The classification prompt takes its codes from the approved list the core also reads.
+    monkeypatch.setenv("ZTAX_ONTOLOGY_APPROVED_LIST", str(_DEMO_APPROVED_LIST))
 
 
 def _no_warning(caplog: pytest.LogCaptureFixture) -> bool:

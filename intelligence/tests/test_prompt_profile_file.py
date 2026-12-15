@@ -57,7 +57,7 @@ def test_a_hash_in_the_file_is_ignored(tmp_path: Path) -> None:
 
 def test_the_shipped_live_demo_file_loads() -> None:
     path = Path(__file__).resolve().parent.parent / "config" / "prompt_profiles.live-demo.json"
-    assert len(load_prompt_profiles(path).profile_ids()) == 4
+    assert len(load_prompt_profiles(path).profile_ids()) == 5
 
 
 def _rejections() -> list[tuple[str, Any]]:

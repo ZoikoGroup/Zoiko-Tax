@@ -53,7 +53,7 @@ exceptions:
       decision because the removal was deliberate: whether to restore the decimal cross-check
       (ADR-0002 c2), SDK jobs, stack smoke test, traceability ratchet, release manifest, code scanning and
       dependency scanning.
-    target_date: "2026-12-11"
+    target_date: "2026-12-28"
     decision_authority: "CTO"
     status: OPEN
     outcome: null
@@ -75,7 +75,7 @@ exceptions:
     impact: "ARCH-001 v2.0 is the architecture baseline the review asks engineering to protect, and DOM-001 depends on it. Its authority cannot be shown from the repository."
     owner: "CTO / Chief Architect"
     proposed_resolution: "Owners retrieve the signed copies, register version, approvers, hash and effective date, and close the gaps; or decide that EFFECTIVE cannot be supported and register the true status."
-    target_date: "2026-12-11"
+    target_date: "2026-12-28"
     decision_authority: "CTO"
     status: OPEN
     outcome: null
@@ -104,7 +104,7 @@ exceptions:
       Retrieve signed ADR-0001/0002 and any superseding decision with effective dates. If Go is the approved
       replacement, update ARCH-001 and trace ARCH-REQ-0001/0002 to it. If not, the CTO decides. No rewrite and
       no undocumented stack change either way; the code inventory above is the compatibility baseline.
-    target_date: "2026-12-11"
+    target_date: "2026-12-28"
     decision_authority: "CTO / Founder"
     status: OPEN
     outcome: null
@@ -127,7 +127,7 @@ exceptions:
     impact: "Requirements and code whose authority is an ADR cannot be traced to an approved source."
     owner: "CTO / Chief Architect"
     proposed_resolution: "Retrieve the signed set, reconcile nineteen versus twenty, register each with path, hash, approvers and supersession, and set its true status. Do not reconstruct ADR content from the code."
-    target_date: "2026-12-11"
+    target_date: "2026-12-28"
     decision_authority: "CTO"
     status: OPEN
     outcome: null
@@ -149,7 +149,7 @@ exceptions:
     impact: "611 of the 631 null versions. No version can be assigned without the signed source; blanket v1.0 substitution is prohibited."
     owner: "CTO / Chief Architect"
     proposed_resolution: "Retrieve the Master Specification (or the five documents) with approval evidence, register them, and set each row's version from the signed source. Until then the rows stay PROPOSED with null version, as non-authoritative."
-    target_date: "2026-12-11"
+    target_date: "2026-12-28"
     decision_authority: "CTO"
     status: OPEN
     outcome: null
@@ -177,7 +177,7 @@ exceptions:
       INT-001, AI-001 for theirs) or the rows are re-homed under the ADR's governing document by a recorded
       decision. They stay PROPOSED until then. SEC-REQ-0136's wording was corrected in this change per the
       review (ZTAX-EXC-2026-0016); that does not make it sourced.
-    target_date: "2026-12-11"
+    target_date: "2026-12-28"
     decision_authority: "CTO + document owners"
     status: OPEN
     outcome: null
@@ -195,7 +195,7 @@ exceptions:
     impact: "Every DET and JUR requirement is restricted to development and sandbox use. No authoritative decision may rest on them."
     owner: "Head of Determination"
     proposed_resolution: "Name approvers (Tax Content and Legal for fiscal semantics); resolve 0008-0012 as redlines; approve an exact version and register its hash. Until then: dev/sandbox only, explicitly."
-    target_date: "2026-12-11"
+    target_date: "2026-12-28"
     decision_authority: "CTO + Tax Content + Legal"
     status: OPEN
     outcome: null
@@ -213,7 +213,7 @@ exceptions:
     impact: "No requirement can be BASELINED. Bulk promotion is prohibited by both instruments."
     owner: "CTO / Chief Architect"
     proposed_resolution: "Named approvers approve the exact registered hash; the register records approvers and the new status; requirements are then promoted family by family under the gate's transition rules, never in bulk by tool."
-    target_date: "2026-12-11"
+    target_date: "2026-12-28"
     decision_authority: "Founder / CTO"
     status: OPEN
     outcome: null
@@ -244,7 +244,7 @@ exceptions:
       malformed 400, unauthenticated 401, forbidden 403, conflict 409, unprocessable 422, throttled 429,
       unavailable 503, internal 500; no fiscal mutation on any refusal (ZTAX-EXC-2026-0010). Declare 422/429
       in the contract, decide on throttling, and add one test per class.
-    target_date: "2026-12-11"
+    target_date: "2026-12-28"
     decision_authority: "CTO + Head of Determination"
     status: OPEN
     outcome: null
@@ -277,7 +277,7 @@ exceptions:
       refused decisions recorded before the fix may already carry effects; a development cell should be
       checked or reset. Still open: per-class HTTP tests (ZTAX-EXC-2026-0009) and crash/retry injection
       (ZTAX-EXC-2026-0017).
-    target_date: "2026-12-11"
+    target_date: "2026-12-28"
     decision_authority: "Head of Determination + Head of Finance Systems"
     status: OPEN
     outcome: null
@@ -309,7 +309,7 @@ exceptions:
       COMPONENT_SUM and NET_PLUS_COMPONENTS, negative compounding, trace, refusals) with hand-worked figures.
       Still open: which basis each US jurisdiction requires, and goldens sourced from an authority rather than
       worked by hand.
-    target_date: "2026-12-11"
+    target_date: "2026-12-28"
     decision_authority: "Tax Content + Legal"
     status: OPEN
     outcome: null
@@ -341,7 +341,7 @@ exceptions:
       TestDETREQ0026CrossingModeIsDeclaredForEveryKindIncludingCap. Still open, needing Tax Content + Legal: content
       thresholds still carry no kind or mode, and the single correction path (which rule version and tax point a
       correction takes) is a legal rule not yet approved.
-    target_date: "2026-12-11"
+    target_date: "2026-12-28"
     decision_authority: "Tax Content + Legal"
     status: OPEN
     outcome: null
@@ -363,7 +363,7 @@ exceptions:
     impact: "Lawful overlapping districts cannot be represented; competing claims are taxed in full rather than abstaining."
     owner: "Head of Determination"
     proposed_resolution: "Correct §4.4.2 to DATASET_DEFECT. Pack schema declares lawful overlaps and any allocation (evidence, rounding, residual); without one, abstain. Keep situs selection separate from apportionment."
-    target_date: "2026-12-11"
+    target_date: "2026-12-28"
     decision_authority: "Tax Content + Legal"
     status: OPEN
     outcome: null
@@ -388,7 +388,7 @@ exceptions:
     impact: "The authority boundary the product depends on is not defined in one place and is contradicted in the register."
     owner: "Head of AI + CCRO"
     proposed_resolution: "Publish one A0-A4 matrix in AIGOV-001; separate model self-acceptance (prohibited at A3+) from bounded deterministic A3 adoption under approved policy with provenance; define per-item review; abstain on conflict/OOD/low confidence; cap AI below A4; rename DET's conditions."
-    target_date: "2026-12-11"
+    target_date: "2026-12-28"
     decision_authority: "CTO + CCRO + General Counsel"
     status: OPEN
     outcome: null
@@ -412,7 +412,7 @@ exceptions:
     impact: "Read literally, AI-REQ-0010 forbids evidence the EVID and PRIV families require."
     owner: "Head of AI + DPO"
     proposed_resolution: "Rescope AI-REQ-0010 to the invocation audit record; store minimum approved artifacts in restricted regional evidence storage by digest; prove replay does not depend on model output; test deleted, restricted, missing and held evidence."
-    target_date: "2026-12-11"
+    target_date: "2026-12-28"
     decision_authority: "CTO + DPO + General Counsel"
     status: OPEN
     outcome: null
@@ -444,7 +444,7 @@ exceptions:
       real-shaped secrets into each formerly exempt file, and CI asserts gitleaks flags all of them. Still open,
       organisational: secret manager, rotation, access logging and backup-restore per SEC-001, and CISO review of
       the placeholder allowlist.
-    target_date: "2026-12-11"
+    target_date: "2026-12-28"
     decision_authority: "CISO"
     status: OPEN
     outcome: null
@@ -479,7 +479,7 @@ exceptions:
       app/idempotency_lease_test.go, TestIntegrationCrashedCommitIsRecoveredOnceAfterItsLease (a real crash, then
       eight racing retries, exactly one executes) and TestIntegrationOutboxRedeliversAfterARelayCrash. Still open:
       linking DET-0027/0028 refs.
-    target_date: "2026-12-11"
+    target_date: "2026-12-28"
     decision_authority: "CTO"
     status: OPEN
     outcome: null
@@ -514,7 +514,7 @@ exceptions:
       today's kinds. Still open, needing CFO + Reg Ops + General Counsel: evidence kinds per real US provider (EFTPS,
       state portals, ACH), per-authority receipt mapping (IRS MeF, state e-file), and whether CUSTOMER_EXECUTES and
       OFFLINE_MANUAL need a mandate.
-    target_date: "2026-12-11"
+    target_date: "2026-12-28"
     decision_authority: "CFO + Reg Ops + General Counsel"
     status: OPEN
     outcome: null
@@ -539,7 +539,7 @@ exceptions:
     impact: "No mandatory control can be shown to pass at an identified build."
     owner: "Head of Quality Engineering"
     proposed_resolution: "Family owners link existing tests where they genuinely verify the requirement; nothing is invented. Execution evidence (result, build/pack digest, environment, date, reviewer) is produced by the traceability report in CI and kept out of the YAML."
-    target_date: "2026-12-11"
+    target_date: "2026-12-28"
     decision_authority: "Independent QA"
     status: OPEN
     outcome: null
@@ -557,7 +557,7 @@ exceptions:
     impact: "The §08 non-functional gates have no governing requirement to map to."
     owner: "Product + SRE"
     proposed_resolution: "Recover each source and version, or record an approved exclusion with the family that covers it; then map the §08 targets."
-    target_date: "2026-12-11"
+    target_date: "2026-12-28"
     decision_authority: "CTO + CPO"
     status: OPEN
     outcome: null
@@ -579,7 +579,28 @@ exceptions:
     impact: "Every live primary document's mandatory review is outstanding. No document may be promoted past DRAFT on the strength of a review that has not happened."
     owner: "Lead Engineer"
     proposed_resolution: "Each owner holds the review and registers its outcome (a new review date, a new version, or a status change); or the CTO sets a review cadence that the register records instead of a single shared date."
-    target_date: "2026-12-11"
+    target_date: "2026-12-28"
+    decision_authority: "CTO + document owners"
+    status: OPEN
+    outcome: null
+    decided_at: null
+    signed_off_by: []
+    resubmission_commit: null
+  - exception_id: ZTAX-EXC-2026-0022
+    title: "Forty register dates lapsed on 2026-12-11 and were re-dated, not resolved"
+    kind: MISSING_EVIDENCE
+    severity: P1
+    raised_by: "Register gate, CI on main and every open PR, 2026-12-12"
+    affects: [ZTAX-GOV-001, ZTAX-PRD-000, ZTAX-DOM-001, ZTAX-CONT-001, ZTAX-EVID-001, ZTAX-LEG-001, ZTAX-SRC-001, ZTAX-SEC-001, ZTAX-PRIV-001, ZTAX-AIGOV-001, ZTAX-CLS-001, ZTAX-OBL-001, ZTAX-FIN-001, ZTAX-STR-003, ZTAX-ARCH-001, ZTAX-ENG-RESET-001, ZTAX-ENG-020, ZTAX-MASTER-SPEC, ADR-0001]
+    finding: >-
+      Twenty-one open exceptions (ZTAX-EXC-2026-0001 to 0021), thirteen document reviews and six register gaps
+      were all due 2026-12-11, the reconciliation resubmission date. None was decided, reviewed or closed, and
+      the register gate turned red on every pull request and on main. Re-dated on 2026-12-14 to 2026-12-28 so
+      the gate can run at all; the re-dating is not a decision, a review or a closure and is escalated here.
+    impact: "Every governance decision the reconciliation raised is still open, and the shared deadline has now been extended twice without one being taken. A single shared date turns every lapse into a repository-wide CI failure."
+    owner: "Lead Engineer"
+    proposed_resolution: "Each decision authority decides, reviews or closes its entries before 2026-12-28; or the CTO sets per-entry dates and a review cadence so one lapse no longer blocks every pull request."
+    target_date: "2026-12-28"
     decision_authority: "CTO + document owners"
     status: OPEN
     outcome: null

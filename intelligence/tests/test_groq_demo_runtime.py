@@ -194,12 +194,12 @@ def test_build_request_sets_reasoning_effort_temperature_and_max_tokens() -> Non
     assert body["max_tokens"] >= 16
 
 
-def test_classification_prompt_states_the_real_ontology_grammar_not_a_fabricated_list() -> None:
-    """The system prompt tells the model the one real, checkable constraint
-    the Go backend enforces (OntologyID.Validate: an "ontology:" prefix with
-    a non-empty path) -- it must not claim to hand over a closed list of
-    real node ids, because no such list is reachable from either half of
-    the Gateway (see the module-level comment by _ONTOLOGY_GRAMMAR_HINT)."""
+def test_classification_prompt_states_the_grammar_and_the_approved_codes() -> None:
+    """The system prompt states the grammar the Go backend enforces
+    (OntologyID.Validate: an "ontology:" prefix with a non-empty path) and
+    offers the codes of the approved list the core's check also reads. The
+    codes are filled in from that list's file, never typed into the prompt
+    (see test_prompt_approved_codes.py)."""
     system_prompt = _classification_prompt()
     call = _make_call()
     request = build_request(_FAKE_MODEL, _FAKE_KEY, call)
@@ -240,7 +240,7 @@ def test_every_report_use_case_is_sent_the_report_explanation_prompt(use_case: s
     body = json.loads(build_request(_FAKE_MODEL, _FAKE_KEY, _report_call(use_case)).data)
     assert body["messages"][0]["content"] == _explain_prompt()
     assert body["messages"][1]["content"] == '[{"id": "FIG-001", "value": "1.00"}]'
-    assert body["max_tokens"] == 384
+    assert body["max_tokens"] == 1024
 
 
 def test_report_prompt_restates_only_the_given_values_and_labels() -> None:
@@ -826,6 +826,32 @@ def test_single_source_proof_no_prompt_string_in_runtime_module_source() -> None
     source = _MODULE_PATH.read_text(encoding="utf-8")
     assert "ontology:<path>" not in source
     assert "report-explanation assistant" not in source
+
+
+def test_profile_that_needs_the_approved_list_names_the_missing_setting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A profile asking for {{approved_codes}} while the setting is unset names the setting.
+
+    The message is fixed text: it names only ZTAX_ONTOLOGY_APPROVED_LIST, never the path
+    or anything read from the file.
+    """
+    profile = tmp_path / "profiles.json"
+    profile.write_text('{"note": "{{approved_codes}}"}', encoding="utf-8")
+    monkeypatch.setenv("ZTAX_GATEWAY_PROMPT_PROFILES", str(profile))
+    monkeypatch.delenv("ZTAX_ONTOLOGY_APPROVED_LIST", raising=False)
+    monkeypatch.setattr(groq_demo_runtime, "_LOADED_PROFILES", None)
+
+    with pytest.raises(groq_demo_runtime.GroqDemoConfigError) as exc_info:
+        groq_demo_runtime._shipped_profiles()
+
+    err = str(exc_info.value)
+    assert "ZTAX_ONTOLOGY_APPROVED_LIST" in err
+    assert "is not set" in err
+    assert str(profile) not in err
+    assert "profiles.json" not in err
+    assert exc_info.value.__cause__ is None
+    assert exc_info.value.__context__ is None
 
 
 def test_bare_path_failure_missing_file_gives_fixed_message_no_path(

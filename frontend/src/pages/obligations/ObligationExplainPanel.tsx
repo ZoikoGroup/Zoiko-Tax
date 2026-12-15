@@ -24,10 +24,26 @@ import {
 type Phase = { readonly kind: 'asking' } | { readonly kind: 'done'; readonly view: ExplanationView }
 
 /**
- * What the panel shows once it has something to show: the status region, the
- * answer (with its labels, in this order: the AI label, the note about where it
- * came from, the text, then two plain lines about its source and what to do), and the buttons. A function of the view alone, so a
- * test can render any ending.
+ * The row's own values, taken from the register row and never from the AI's text,
+ * so the reader can compare the answer with them at a glance.
+ */
+export interface ExplainRowFacts {
+  readonly type: string
+  readonly duty: string
+  readonly period: string
+  readonly due: string
+  readonly state: string
+}
+
+const factsOf = (row: ExplainRowFacts): ReadonlyArray<readonly [string, string]> => [
+  ['Type', row.type], ['Duty', row.duty], ['Period', row.period], ['Due', row.due], ['Status', row.state],
+]
+
+/**
+ * The words around the answer that differ by screen: the two plain lines about
+ * its source and what to do if it looks wrong, the label over the cited id, and,
+ * for an answer whose figures are not the AI's, a heading over the sentence and
+ * a block of exact figures under it. The obligation screen uses the defaults.
  */
 export interface ExplanationCopy {
   readonly sourceLine: string
@@ -42,10 +58,22 @@ const OBLIGATION_COPY: ExplanationCopy = {
   sourceLine: AI_EXPLAIN_SOURCE_LINE, escalationLine: AI_EXPLAIN_ESCALATION_LINE, citedLabel: 'Cited row',
 }
 
-export const ExplanationBody = ({ view, slow, shownElapsed, onRetry, onClose, copy = OBLIGATION_COPY }: {
+/**
+ * What the panel shows once it has something to show: the status region and the
+ * buttons. An answer is one block, in this order: the headline with the time, the
+ * note about where it came from (a test runtime is flagged before the text is read),
+ * the heading over the wording when the screen has one, the text, the row's own
+ * values as chips, the AI label, the screen's exact block when it has one, the
+ * sentence on what to do, and two plain lines about its source and what to do if it
+ * looks wrong. Under it come the call record id and the cited id (folded away).
+ * Every other ending keeps the plain headline and sentence. A function of the view
+ * alone, so a test can render any ending.
+ */
+export const ExplanationBody = ({ view, slow, shownElapsed, row, onRetry, onClose, copy = OBLIGATION_COPY }: {
   view: ExplanationView | null
   slow: ExplanationView | null
   shownElapsed: string | null
+  row?: ExplainRowFacts | undefined
   onRetry: () => void
   onClose: () => void
   copy?: ExplanationCopy
@@ -58,34 +86,57 @@ export const ExplanationBody = ({ view, slow, shownElapsed, onRetry, onClose, co
           <p className="ztax-empty-note">Asking the AI…</p>
           {slow === null ? null : <EndingText view={slow} />}
         </>
-      ) : <EndingText view={view} />}
+      ) : view.explanation === null ? <EndingText view={view} /> : (
+        <div className="ztax-intel-result-block">
+          <div className="ztax-intel-result-headline">
+            <span className="ztax-intel-result-label">{view.headline}</span>
+            {shownElapsed === null ? null : <span className="ztax-intel-timing">{shownElapsed}</span>}
+          </div>
+          {view.sourceNote === null ? null : view.sourceNote.tone === 'badge' ? (
+            <p className="ztax-error-note" role="note"><strong>{view.sourceNote.text}</strong></p>
+          ) : (
+            <p className="ztax-intel-disclosure" role="note">{view.sourceNote.text}</p>
+          )}
+          {copy.wordingHeading === undefined ? null : <p className="ztax-note ztax-intel-strong" style={{ marginBottom: 0 }}>{copy.wordingHeading}</p>}
+          <p className="ztax-intel-answer">{view.explanation}</p>
+          {row === undefined ? null : (
+            <div className="ztax-intel-facts">
+              <span className="ztax-intel-facts-label">From the register</span>
+              {factsOf(row).map(([name, value]) => (
+                <span key={name} className="ztax-intel-badge ztax-intel-badge--neutral">
+                  <span className="ztax-intel-fact-name">{name}</span>{value}
+                </span>
+              ))}
+            </div>
+          )}
+          <p className="ztax-intel-disclosure" role="note">{AI_LABEL}</p>
+          {copy.exact ?? null}
+          <p className="ztax-intel-disclosure">{view.sentence}</p>
+          <p className="ztax-intel-disclosure">{copy.sourceLine}</p>
+          <p className="ztax-intel-disclosure">{copy.escalationLine}</p>
+        </div>
+      )}
     </div>
-    {/* The seconds count sits outside the live region, so it is not read out every second. */}
-    {shownElapsed === null ? null : <p className="ztax-note muted ztax-intel-flush">{shownElapsed}</p>}
+    {/* While there is no answer the seconds count sits outside the live region, so it is not read out every second. */}
+    {shownElapsed === null || (view !== null && view.explanation !== null) ? null : (
+      <p className="ztax-note muted ztax-intel-flush">{shownElapsed}</p>
+    )}
 
     {view === null || view.explanation === null ? null : (
       <>
-        <p className="ztax-note ztax-intel-strong" role="note">{AI_LABEL}</p>
-        {view.sourceNote === null ? null : view.sourceNote.tone === 'badge' ? (
-          <p className="ztax-error-note" role="note" style={{ marginTop: 8, marginBottom: 0 }}><strong>{view.sourceNote.text}</strong></p>
-        ) : (
-          <p className="ztax-note muted" style={{ marginTop: 8, marginBottom: 0 }}>{view.sourceNote.text}</p>
+        {view.evidenceId === null ? null : (
+          <dl className="ztax-intel-evidence-row">
+            <dt className="ztax-intel-evidence-label">Call record id</dt>
+            <dd className="mono"><EvidenceIdValue id={view.evidenceId} /></dd>
+          </dl>
         )}
-        {copy.wordingHeading === undefined ? null : <p className="ztax-note ztax-intel-strong" style={{ marginBottom: 0 }}>{copy.wordingHeading}</p>}
-        <p style={{ margin: '8px 0' }}>{view.explanation}</p>
-        {copy.exact ?? null}
-        <p className="ztax-note muted" style={{ marginTop: 0, marginBottom: 4 }}>{copy.sourceLine}</p>
-        <p className="ztax-note muted ztax-intel-flush">{copy.escalationLine}</p>
-        <dl className="ztax-kv">
-          <dt>{copy.citedLabel}</dt>
-          <dd>{view.citedIds.map((id) => <span key={id}><Id value={id} />{' '}</span>)}</dd>
-          {view.evidenceId === null ? null : (
-            <>
-              <dt>Call record id</dt>
-              <dd className="mono"><EvidenceIdValue id={view.evidenceId} /></dd>
-            </>
-          )}
-        </dl>
+        <details className="ztax-intel-details">
+          <summary>Technical details</summary>
+          <dl className="ztax-kv">
+            <dt>{copy.citedLabel}</dt>
+            <dd>{view.citedIds.map((id) => <span key={id}><Id value={id} />{' '}</span>)}</dd>
+          </dl>
+        </details>
       </>
     )}
 
@@ -98,7 +149,11 @@ export const ExplanationBody = ({ view, slow, shownElapsed, onRetry, onClose, co
   </>
 )
 
-export const ObligationExplainPanel = ({ obligationId, onClose }: { obligationId: string; onClose: () => void }) => {
+export const ObligationExplainPanel = ({ obligationId, row, onClose }: {
+  obligationId: string
+  row?: ExplainRowFacts | undefined
+  onClose: () => void
+}) => {
   const [phase, setPhase] = useState<Phase>({ kind: 'asking' })
   const [attempt, setAttempt] = useState(0)
   const [waitedMs, setWaitedMs] = useState(0)
@@ -158,8 +213,8 @@ export const ObligationExplainPanel = ({ obligationId, onClose }: { obligationId
   const shownElapsed = view === null ? (slow?.elapsed ?? null) : view.elapsed
 
   return (
-    <section ref={panelRef} tabIndex={-1} className="ztax-stepper" aria-label="AI explanation of this obligation">
-      <ExplanationBody view={view} slow={slow} shownElapsed={shownElapsed} onRetry={retry} onClose={onClose} />
+    <section ref={panelRef} tabIndex={-1} className="ztax-stepper ztax-intel-explain" aria-label="AI explanation of this obligation">
+      <ExplanationBody view={view} slow={slow} shownElapsed={shownElapsed} row={row} onRetry={retry} onClose={onClose} />
     </section>
   )
 }
