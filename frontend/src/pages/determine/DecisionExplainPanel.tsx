@@ -21,6 +21,7 @@ import { ExplanationBody, type ExplanationCopy } from '../obligations/Obligation
 import {
   viewOfExplanationWaiting, type ExplanationEnding, type ExplanationView,
 } from '../obligations/viewOfExplanation'
+import { StructuredWording } from './StructuredWording'
 import { exactNoteFor, viewOfDecisionExplanation } from './viewOfDecisionExplanation'
 
 type Phase = { readonly kind: 'asking' } | { readonly kind: 'done'; readonly view: ExplanationView }
@@ -55,6 +56,7 @@ export const copyFor = (document: S<'DocumentDetermination'>, view: ExplanationV
   citedLabel: 'Cited decision',
   wordingHeading: DECISION_WORDING_HEADING,
   exact: <ExactFigures document={document} sentence={view?.explanation ?? ''} />,
+  wording: (text) => <StructuredWording text={text} />,
 })
 
 const Panel = ({ decisionId, document, onClose }: {

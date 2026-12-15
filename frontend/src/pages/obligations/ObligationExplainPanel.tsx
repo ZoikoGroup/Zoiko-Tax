@@ -52,6 +52,8 @@ export interface ExplanationCopy {
   /** Headed blocks around the sentence, for an answer whose figures are not the AI's. */
   readonly wordingHeading?: string
   readonly exact?: ReactNode
+  /** How the answered sentence is drawn. The screens that set none draw it as one paragraph. */
+  readonly wording?: (text: string) => ReactNode
 }
 
 const OBLIGATION_COPY: ExplanationCopy = {
@@ -98,7 +100,7 @@ export const ExplanationBody = ({ view, slow, shownElapsed, row, onRetry, onClos
             <p className="ztax-intel-disclosure" role="note">{view.sourceNote.text}</p>
           )}
           {copy.wordingHeading === undefined ? null : <p className="ztax-note ztax-intel-strong" style={{ marginBottom: 0 }}>{copy.wordingHeading}</p>}
-          <p className="ztax-intel-answer">{view.explanation}</p>
+          {copy.wording === undefined ? <p className="ztax-intel-answer">{view.explanation}</p> : copy.wording(view.explanation)}
           {row === undefined ? null : (
             <div className="ztax-intel-facts">
               <span className="ztax-intel-facts-label">From the register</span>
