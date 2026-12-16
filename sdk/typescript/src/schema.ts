@@ -1071,8 +1071,9 @@ export interface paths {
          *     data class P0. The model writes its sentence with named placeholders
          *     such as `{net}` or `{c1_amount}`, which are a closed list this service
          *     offered. After the answer has passed its checks, the service refuses
-         *     any digit outside a placeholder and any placeholder it did not offer,
-         *     and then fills each placeholder with the decision's own stored decimal
+         *     a digit, a number written in words, a percent sign, a control
+         *     character other than the line break, and any placeholder it did not
+         *     offer, and then fills each placeholder with the decision's own stored decimal
          *     string. The figures in `explanation` are therefore exact, and the
          *     wording around them is the model's.
          *
@@ -7318,8 +7319,9 @@ export interface components {
             /**
              * @description Present unless `status` is `ANSWERED`. With `REVIEW_REQUIRED`: `AI_GATEWAY_UNAVAILABLE`,
              *     `AI_GATEWAY_NOT_CONFIGURED`, `AI_GATEWAY_REPLY_UNEVIDENCED`, `AI_EXPLANATION_REPLY_UNUSABLE` (a reply with
-             *     no usable status, no citation, a citation to a decision that was not sent, or text that holds a digit
-             *     outside a placeholder or a placeholder that was not offered) or `AI_EXPLANATION_NOT_SUPPORTED` (a
+             *     no usable status, no citation, a citation to a decision that was not sent, or text that holds a digit,
+             *     a number written in words, a percent sign, a control character other than the line break, or a
+             *     placeholder that was not offered) or `AI_EXPLANATION_NOT_SUPPORTED` (a
              *     decision with no location-aware document, or too many components to send). With `ABSTAINED`:
              *     `AI_EXPLANATION_ABSTAINED` or `AI_EXPLANATION_REFUSED`.
              */
