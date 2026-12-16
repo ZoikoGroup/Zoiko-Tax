@@ -1110,7 +1110,7 @@ def _trigger_busy_slots() -> None:
             return
         _require(runtime.calls == RUNTIME_MAX_IN_FLIGHT, "a busy call reached the runtime")
         _require(elapsed < 0.5, f"the busy call queued for {elapsed:.2f}s")
-        _require(err.code is grpc.StatusCode.UNAVAILABLE, f"status {err.code}")
+        _require(err.code is grpc.StatusCode.RESOURCE_EXHAUSTED, f"status {err.code}")
         _require(err.detail == DETAIL_RUNTIME_UNAVAILABLE, "the detail is not the fixed text")
         _one_block_record(rig, _RT_UC)  # the fillers are still running: only this call is done
     finally:
