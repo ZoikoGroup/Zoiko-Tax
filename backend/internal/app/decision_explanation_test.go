@@ -122,7 +122,7 @@ func decisionReply(decisionID, text string) gateway.Reply {
 	r := goodRouting()
 	r.PromptProfile = "prompt:explain-decision-rules-v1"
 	r.Fields = map[string]string{
-		"status": "ANSWERED", "cited_ids": `["` + decisionID + `"]`, "validator_version": "explanation_guard@1", "explanation": text,
+		"status": "ANSWERED", "cited_ids": `["` + decisionID + `"]`, "validator_version": "decision_rules_guard@1", "explanation": text,
 	}
 	return r
 }
@@ -201,16 +201,16 @@ func TestATextWithAnUnknownPlaceholderOrAStrayBraceIsRefused(t *testing.T) {
 
 func TestADigitOutsideAPlaceholderIsRefused(t *testing.T) {
 	for name, text := range map[string]string{
-		"a figure":            "The tax is 3.20 in all.",
-		"a figure by itself":  "3",
-		"a digit in a word":   "Rule2 applied.",
-		"after a placeholder": "Tax {customer_tax}0 in all.",
-		"a percent":           "The rate is 8% of {net}.",
-		"arabic-indic digit":  "The tax is ٣ in all.",
-		"a superscript":       "The base is {net}².",
-		"a vulgar fraction":   "About ½ of {net}.",
-		"a roman numeral":     "Rule Ⅳ applied.",
-		"a fullwidth digit":   "The tax is ３ in all.",
+		"a figure":                      "The tax is 3.20 in all.",
+		"a figure by itself":            "3",
+		"a digit in a word":             "Rule2 applied.",
+		"after a placeholder":           "Tax {customer_tax}0 in all.",
+		"a digit beside a percent sign": "The rate is 8% of {net}.", // refused for the 8; the sign alone is tested below
+		"arabic-indic digit":            "The tax is ٣ in all.",
+		"a superscript":                 "The base is {net}².",
+		"a vulgar fraction":             "About ½ of {net}.",
+		"a roman numeral":               "Rule Ⅳ applied.",
+		"a fullwidth digit":             "The tax is ３ in all.",
 	} {
 		t.Run(name, func(t *testing.T) {
 			rig := newDecisionRig(t, text)
@@ -256,6 +256,119 @@ func TestANumberWordOutsideAPlaceholderIsRefused(t *testing.T) {
 				t.Fatalf("outcome = %+v, want the number word refused", o)
 			}
 		})
+	}
+}
+
+// A percent sign states a rate as the word "percent" does, and it holds no digit
+// for the digit check to find, so it is refused on its own account.
+func TestAPercentSignAloneIsRefused(t *testing.T) {
+	for name, text := range map[string]string{
+		"after a placeholder":    "A rate of {c1_amount}% applies.",
+		"with a space":           "A rate of {c1_amount} % applies.",
+		"on its own":             "voice tax % {c1_amount}",
+		"fullwidth percent sign": "voice tax {c1_amount}％ applies.",
+		"per mille":              "voice tax {c1_amount}‰ applies.",
+		"per ten thousand":       "voice tax {c1_amount}‱ applies.",
+		"arabic percent sign":    "voice tax {c1_amount}٪ applies.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newDecisionRig(t, text)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationReviewRequired || o.ReviewReason != ai.ReasonExplanationReplyUnusable || o.Explanation != "" {
+				t.Fatalf("outcome = %+v, want the percent sign refused", o)
+			}
+		})
+	}
+}
+
+// A control character is refused wherever it stands; only the line break is
+// kept, because the screen draws one line per service family.
+func TestAControlCharacterIsRefusedButALineBreakIsKept(t *testing.T) {
+	for name, text := range map[string]string{
+		"tab":             "voice\ttax {c1_amount}",
+		"carriage return": "voice\rtax {c1_amount}",
+		"crlf":            "voice\r\ntax {c1_amount}",
+		"nul":             "voice\x00tax {c1_amount}",
+		"start of header": "voice\x01tax {c1_amount}",
+		"backspace":       "voice\x08tax {c1_amount}",
+		"vertical tab":    "voice\x0btax {c1_amount}",
+		"form feed":       "voice\x0ctax {c1_amount}",
+		"shift out":       "voice\x0etax {c1_amount}",
+		"unit separator":  "voice\x1ftax {c1_amount}",
+		"escape":          "voice\x1btax {c1_amount}",
+		"delete":          "voice\x7ftax {c1_amount}",
+		"first c1":        "voice\u0080tax {c1_amount}",
+		"next line":       "voice\u0085tax {c1_amount}",
+		"last c1":         "voice\u009ftax {c1_amount}",
+		"inside a name":   "{c1_id}\x01 applied",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newDecisionRig(t, text)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationReviewRequired || o.ReviewReason != ai.ReasonExplanationReplyUnusable || o.Explanation != "" {
+				t.Fatalf("outcome = %+v, want the control character refused", o)
+			}
+		})
+	}
+	t.Run("line breaks pass and come back unchanged", func(t *testing.T) {
+		text := "Summary: net {net}\nvoice: the rule {c1_id}, {c1_amount}\n\ndata: the rule {c1_id}"
+		rig := newDecisionRig(t, text)
+		o, err := rig.explain(as(security.RoleAnalyst))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if o.Status != app.ExplanationAnswered || strings.Count(o.Explanation, "\n") != 3 {
+			t.Fatalf("outcome = %+v, want the text answered with its 3 line breaks", o)
+		}
+	})
+}
+
+// A character with no width, such as a zero-width space, is dropped before the
+// words are read, so it cannot split a number word into harmless pieces. The
+// text that is returned is not changed by this.
+func TestAnInvisibleCharacterInsideANumberWordIsRefused(t *testing.T) {
+	for name, text := range map[string]string{
+		"zero-width space":      "A rate of t\u200Bwo on {net}.",
+		"zero-width joiner":     "A rate of tw\u200Do on {net}.",
+		"zero-width non-joiner": "A rate of th\u200Cree on {net}.",
+		"soft hyphen":           "A rate of f\u00ADive on {net}.",
+		"byte order mark":       "A rate of \uFEFFeight on {net}.",
+		"word joiner":           "A rate of fo\u2060ur on {net}.",
+		"combining mark":        "A rate of t\u0301wo on {net}.",
+		"enclosing mark":        "A rate of o\u20DD" + "ne on {net}.",
+		"inside percent":        "A per\u200Bcent on {net}.",
+		"inside a percent word": "The perc\u200Bent applies to {net}.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newDecisionRig(t, text)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationReviewRequired || o.ReviewReason != ai.ReasonExplanationReplyUnusable || o.Explanation != "" {
+				t.Fatalf("outcome = %+v, want the hidden number word refused", o)
+			}
+		})
+	}
+}
+
+// Dropping invisible characters is only for reading the words: ordinary wording
+// that carries one is answered, and comes back exactly as written.
+func TestAnInvisibleCharacterInOrdinaryWordingIsReturnedAsWritten(t *testing.T) {
+	text := "The tenant\u200B rule {c1_id} and the cafe\u0301 charge."
+	rig := newDecisionRig(t, text)
+	o, err := rig.explain(as(security.RoleAnalyst))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.Status != app.ExplanationAnswered || !strings.Contains(o.Explanation, "tenant\u200B rule") || !strings.Contains(o.Explanation, "cafe\u0301 charge") {
+		t.Fatalf("outcome = %+v, want the text answered with its invisible characters kept", o)
 	}
 }
 
