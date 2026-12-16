@@ -27,6 +27,10 @@ run: ## Run ztax-core with a local development environment
 test: ## Tier 1 — unit and property tests (ADR-0018)
 	$(GO) test -race -count=1 $(PKG)
 
+.PHONY: test-eval
+test-eval: ## Engine-based checks of the explanation claim checks (build tag eval). Needs only files in this repository
+	$(GO) test -race -count=1 -tags eval ./internal/app/...
+
 .PHONY: test-integration
 test-integration: ## Tier 3 — against a real PostgreSQL/PostGIS. Needs ZTAX_TEST_DATABASE_URL
 	@test -n "$$ZTAX_TEST_DATABASE_URL" || 		(echo "ZTAX_TEST_DATABASE_URL is not set; run 'make up' and see backend/README.md" && exit 1)

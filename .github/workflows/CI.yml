@@ -67,6 +67,11 @@ jobs:
       - name: unit, property and golden tests
         run: make test
 
+      # The explanation claim checks against the real taxation engine and the
+      # training content pack (build tag eval). Reads only files in the checkout.
+      - name: explanation claim checks against the engine
+        run: make test-eval
+
   backend-integration:
     name: backend · migrations and integration tests
     runs-on: ubuntu-latest
