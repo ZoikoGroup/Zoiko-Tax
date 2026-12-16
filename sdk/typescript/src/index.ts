@@ -486,6 +486,11 @@ export class ZoikoTaxClient {
     return this.#send<S<"ObligationExplanation">>("POST", `/v1/obligations/${encodeURIComponent(obligationId)}/explanation`, undefined, signal);
   }
 
+  /** Ask the AI plane to explain one committed decision. The wording is the model's; Go fills every figure. `POST /v1/decisions/{decisionId}/explanation`. */
+  explainDecision(decisionId: string, signal?: AbortSignal): Promise<Result<S<"DecisionExplanation">>> {
+    return this.#send<S<"DecisionExplanation">>("POST", `/v1/decisions/${encodeURIComponent(decisionId)}/explanation`, undefined, signal);
+  }
+
   /** Transition obligation. `POST /v1/obligations/{obligationId}/transitions`. */
   transitionObligation(obligationId: string, body: S<"ObligationTransitionRequest">, signal?: AbortSignal): Promise<Result<S<"Obligation">>> {
     return this.#send<S<"Obligation">>("POST", `/v1/obligations/${encodeURIComponent(obligationId)}/transitions`, body, signal);

@@ -20,6 +20,36 @@ describe('provenanceKind', () => {
     assert.equal(provenanceKind({ modelProfile: 'model:groq-live-demo:some-model-1', providerProfile: 'provider:groq-demo' }), 'model')
   })
 
+  test('the hosted gateway stamps model:hosted:<model> on the live demo provider, and that is "model"', () => {
+    assert.equal(provenanceKind({ modelProfile: 'model:hosted:openai/gpt-oss-20b', providerProfile: 'provider:groq-demo' }), 'model')
+    assert.equal(provenanceKind({ modelProfile: 'model:hosted', providerProfile: 'provider:groq-demo' }), 'model')
+    assert.equal(provenanceNote(provenanceKind({ modelProfile: 'model:hosted:openai/gpt-oss-20b', providerProfile: 'provider:groq-demo' })), null)
+  })
+
+  test('a hosted id is not trusted on its own: another provider, a look-alike prefix or a fake id stay as they were', () => {
+    assert.equal(provenanceKind({ modelProfile: 'model:hosted:openai/gpt-oss-20b', providerProfile: 'provider:other' }), 'unknown')
+    assert.equal(provenanceKind({ modelProfile: 'model:hosted:openai/gpt-oss-20b' }), 'unknown')
+    assert.equal(provenanceKind({ modelProfile: 'model:hostedx', providerProfile: 'provider:groq-demo' }), 'unknown')
+    assert.equal(provenanceKind({ modelProfile: 'model:hosted-x:y', providerProfile: 'provider:groq-demo' }), 'unknown')
+    assert.equal(provenanceKind({ modelProfile: 'model:hosted:openai/gpt-oss-20b', providerProfile: 'provider:fake' }), 'test')
+    assert.equal(provenanceKind({ modelProfile: 'model:fake-v1', providerProfile: 'provider:groq-demo' }), 'test')
+  })
+
+  test('hosted edge cases, as the code treats them today', () => {
+    const kind = (modelProfile, providerProfile = 'provider:groq-demo') => provenanceKind({ modelProfile, providerProfile })
+    // Refused: the case is exact, and a space ends the match before the colon or inside the provider id.
+    assert.equal(kind('Model:Hosted:openai/gpt-oss-20b'), 'unknown')
+    assert.equal(kind('model:HOSTED:openai/gpt-oss-20b'), 'unknown')
+    assert.equal(kind('model:hosted '), 'unknown')
+    assert.equal(kind(' model:hosted:openai/gpt-oss-20b'), 'unknown')
+    assert.equal(kind('model:hosted:openai/gpt-oss-20b', 'provider:groq-demo '), 'unknown')
+    assert.equal(kind('model:hosted:openai/gpt-oss-20b', 'Provider:Groq-Demo'), 'unknown')
+    // Accepted today, pinned so a change is noticed: the model name after "model:hosted:" is free text, so an
+    // empty name, or one with a trailing space, still reads as "model". The ids are labels, not proof of a call.
+    assert.equal(kind('model:hosted:'), 'model')
+    assert.equal(kind('model:hosted:openai/gpt-oss-20b '), 'model')
+  })
+
   test('other ids are "unknown", and so is no id at all', () => {
     assert.equal(provenanceKind({ modelProfile: 'model:classifier-v2', providerProfile: 'provider:eu-hosted' }), 'unknown')
     assert.equal(provenanceKind({ modelProfile: 'model:self-hosted-draft', providerProfile: 'provider:self-hosted-draft' }), 'unknown')

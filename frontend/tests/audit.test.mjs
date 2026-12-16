@@ -15,6 +15,7 @@ import {
 } from '../src/components/ai/aiLabel.ts'
 import { ProposalCard, SavedDecision } from '../src/components/ai/ProposalCard.tsx'
 import { provenanceKind } from '../src/components/ai/provenanceKind.ts'
+import { UNKNOWN_SOURCE_TEXT } from '../src/components/ai/provenanceNote.ts'
 import { viewOfDecision } from '../src/components/ai/viewOfDecision.ts'
 import { ProposalStatus } from '../src/pages/intelligence/ProposalStatus.tsx'
 import {
@@ -100,8 +101,16 @@ describe('A2: the test-model badge follows the provenance', () => {
     assert.ok(out.includes('Advisory — never authoritative'), 'the advisory badge stays')
   })
 
-  test('what provenanceKind returns for the hosted ids, reported by this test', () => {
-    assert.equal(provenanceKind({ modelProfile: 'model:hosted:openai/gpt-oss-20b', providerProfile: 'provider:groq-demo' }), 'unknown')
+  test('the "could not be confirmed" note is gone for a hosted model on the live demo provider, and stays for the same id on another provider', () => {
+    const shown = (modelProfile, providerProfile) => html(ProposalCard, { proposal: { ...base, provenance: prov(modelProfile, providerProfile) } })
+    assert.ok(!shown('model:hosted:openai/gpt-oss-20b', 'provider:groq-demo').includes(UNKNOWN_SOURCE_TEXT))
+    assert.ok(!shown('model:hosted', 'provider:groq-demo').includes(UNKNOWN_SOURCE_TEXT))
+    assert.ok(shown('model:hosted:openai/gpt-oss-20b', 'provider:other').includes(UNKNOWN_SOURCE_TEXT))
+    assert.ok(shown('model:hostedx', 'provider:groq-demo').includes(UNKNOWN_SOURCE_TEXT))
+  })
+
+  test('what provenanceKind returns for the hosted ids: the live demo provider confirms them, any other provider does not', () => {
+    assert.equal(provenanceKind({ modelProfile: 'model:hosted:openai/gpt-oss-20b', providerProfile: 'provider:groq-demo' }), 'model')
     assert.equal(provenanceKind({ modelProfile: 'model:hosted:openai/gpt-oss-20b', providerProfile: 'provider:other' }), 'unknown')
     assert.equal(provenanceKind({ modelProfile: 'model:fake-v1', providerProfile: 'provider:fake' }), 'test')
   })

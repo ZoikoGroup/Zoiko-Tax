@@ -68,4 +68,12 @@ var (
 	ReasonExplanationReplyUnusable = errs.Register("AI_EXPLANATION_REPLY_UNUSABLE", errs.CategoryInternal,
 		"lane-l",
 		"The AI Gateway's answer could not be used. The explanation was discarded.")
+
+	// ReasonExplanationNotSupported is a decision this explainer does not
+	// explain: one with no location-aware document, or one with too many
+	// components to send. Nothing is sent to the AI plane for it; the person
+	// reads the engine's own figures.
+	ReasonExplanationNotSupported = errs.Register("AI_EXPLANATION_NOT_SUPPORTED", errs.CategoryInternal,
+		"lane-l",
+		"This decision cannot be explained by the AI. A person should read the engine's result.")
 )

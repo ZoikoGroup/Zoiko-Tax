@@ -87,6 +87,13 @@ type Router struct {
 	// through Models. Nil answers 503, as when there is no Determination to
 	// read the obligation from.
 	ObligationExplanation *app.ObligationExplanationService
+
+	// DecisionExplanation asks the AI plane to explain the rules one committed
+	// decision applied, through Models. A service of its own: Determination
+	// holds no gateway. Nil answers 503, as when there is no Determination to
+	// read the decision from.
+	DecisionExplanation *app.DecisionExplanationService
+
 	// Refunds serves POST /v1/transactions:refund and the refund reads and
 	// provider reports. Nil in a cell deployed without the determination
 	// surface, which answers 503.
@@ -584,6 +591,9 @@ func (rt *Router) routes() []struct {
 		// Gateway only: the roles that may propose may ask, and an auditor
 		// reads the obligation itself.
 		{Route{"POST", "/v1/obligations/{obligationId}/explanation", false, []security.Role{operator, analyst}}, rt.handleExplainObligation},
+		// The same for the rules one committed decision applied: the model sees
+		// labels only and the service fills in the figures.
+		{Route{"POST", "/v1/decisions/{decisionId}/explanation", false, []security.Role{operator, analyst}}, rt.handleExplainDecision},
 	}
 }
 

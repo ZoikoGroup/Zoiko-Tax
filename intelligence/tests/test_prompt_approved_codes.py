@@ -173,4 +173,8 @@ def test_the_classification_prompt_version_moved_and_the_others_did_not() -> Non
     doc = json.loads(_PROFILES.read_text(encoding="utf-8"))
     versions = {p["profile_id"]: p["version"] for p in doc["profiles"]}
     assert versions[_CLASSIFICATION] == "1.1.0"
-    assert {v for k, v in versions.items() if k != _CLASSIFICATION} == {"1.0.0"}
+    # The decision-rules prompt moved to 1.1.0 with its plainer-wording rewrite; the rest stayed.
+    moved = (_CLASSIFICATION, "prompt:explain-decision-rules-v1")
+    assert versions["prompt:explain-decision-rules-v1"] == "1.1.0"
+    others = {k: v for k, v in versions.items() if k not in moved}
+    assert others and set(others.values()) == {"1.0.0"}

@@ -9,7 +9,7 @@
  * anywhere else on the page leaves it open. The page gives focus back to the
  * row's button.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { AI_EXPLAIN_ESCALATION_LINE, AI_EXPLAIN_SOURCE_LINE, AI_LABEL } from '../../components/ai/aiLabel'
 import { EndingText } from '../../components/ai/EndingText'
@@ -40,21 +40,45 @@ const factsOf = (row: ExplainRowFacts): ReadonlyArray<readonly [string, string]>
 ]
 
 /**
+ * The words around the answer that differ by screen: the two plain lines about
+ * its source and what to do if it looks wrong, the label over the cited id, and,
+ * for an answer whose figures are not the AI's, a heading over the sentence and
+ * a block of exact figures under it. The obligation screen uses the defaults.
+ */
+export interface ExplanationCopy {
+  readonly sourceLine: string
+  readonly escalationLine: string
+  readonly citedLabel: string
+  /** Headed blocks around the sentence, for an answer whose figures are not the AI's. */
+  readonly wordingHeading?: string
+  readonly exact?: ReactNode
+  /** How the answered sentence is drawn. The screens that set none draw it as one paragraph. */
+  readonly wording?: (text: string) => ReactNode
+}
+
+const OBLIGATION_COPY: ExplanationCopy = {
+  sourceLine: AI_EXPLAIN_SOURCE_LINE, escalationLine: AI_EXPLAIN_ESCALATION_LINE, citedLabel: 'Cited row',
+}
+
+/**
  * What the panel shows once it has something to show: the status region and the
  * buttons. An answer is one block, in this order: the headline with the time, the
  * note about where it came from (a test runtime is flagged before the text is read),
- * the text, the row's own values as chips, the AI label, the sentence on what to do,
- * and two plain lines about its source and what to do if it looks wrong. Under it come the call record id and
- * the cited row (folded away). Every other ending keeps the plain headline and
- * sentence. A function of the view alone, so a test can render any ending.
+ * the heading over the wording when the screen has one, the text, the row's own
+ * values as chips, the AI label, the screen's exact block when it has one, the
+ * sentence on what to do, and two plain lines about its source and what to do if it
+ * looks wrong. Under it come the call record id and the cited id (folded away).
+ * Every other ending keeps the plain headline and sentence. A function of the view
+ * alone, so a test can render any ending.
  */
-export const ExplanationBody = ({ view, slow, shownElapsed, row, onRetry, onClose }: {
+export const ExplanationBody = ({ view, slow, shownElapsed, row, onRetry, onClose, copy = OBLIGATION_COPY }: {
   view: ExplanationView | null
   slow: ExplanationView | null
   shownElapsed: string | null
   row?: ExplainRowFacts | undefined
   onRetry: () => void
   onClose: () => void
+  copy?: ExplanationCopy
 }) => (
   <>
     {/* One status region that is always on the panel, so a change in it is announced once. */}
@@ -75,7 +99,8 @@ export const ExplanationBody = ({ view, slow, shownElapsed, row, onRetry, onClos
           ) : (
             <p className="ztax-intel-disclosure" role="note">{view.sourceNote.text}</p>
           )}
-          <p className="ztax-intel-answer">{view.explanation}</p>
+          {copy.wordingHeading === undefined ? null : <p className="ztax-note ztax-intel-strong" style={{ marginBottom: 0 }}>{copy.wordingHeading}</p>}
+          {copy.wording === undefined ? <p className="ztax-intel-answer">{view.explanation}</p> : copy.wording(view.explanation)}
           {row === undefined ? null : (
             <div className="ztax-intel-facts">
               <span className="ztax-intel-facts-label">From the register</span>
@@ -87,9 +112,10 @@ export const ExplanationBody = ({ view, slow, shownElapsed, row, onRetry, onClos
             </div>
           )}
           <p className="ztax-intel-disclosure" role="note">{AI_LABEL}</p>
+          {copy.exact ?? null}
           <p className="ztax-intel-disclosure">{view.sentence}</p>
-          <p className="ztax-intel-disclosure">{AI_EXPLAIN_SOURCE_LINE}</p>
-          <p className="ztax-intel-disclosure">{AI_EXPLAIN_ESCALATION_LINE}</p>
+          <p className="ztax-intel-disclosure">{copy.sourceLine}</p>
+          <p className="ztax-intel-disclosure">{copy.escalationLine}</p>
         </div>
       )}
     </div>
@@ -109,7 +135,7 @@ export const ExplanationBody = ({ view, slow, shownElapsed, row, onRetry, onClos
         <details className="ztax-intel-details">
           <summary>Technical details</summary>
           <dl className="ztax-kv">
-            <dt>Cited row</dt>
+            <dt>{copy.citedLabel}</dt>
             <dd>{view.citedIds.map((id) => <span key={id}><Id value={id} />{' '}</span>)}</dd>
           </dl>
         </details>

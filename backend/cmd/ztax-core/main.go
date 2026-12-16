@@ -242,6 +242,10 @@ func run() error {
 	// cell without one leaves the service unwired and the route answers 503.
 	if router.Determination != nil {
 		router.ObligationExplanation = app.NewObligationExplanationService(models, router.Determination)
+		// Likewise a committed decision: a service of its own that reads it
+		// through the determination surface. The determination service itself
+		// holds no gateway.
+		router.DecisionExplanation = app.NewDecisionExplanationService(models, router.Determination)
 	}
 	// Reviewers' decisions on those proposals are stored wherever the store is.
 	router.ClassificationDecisions = app.NewClassificationDecisionService(store.ClassificationDecisions(), store.Audit(), store, clk, ids)

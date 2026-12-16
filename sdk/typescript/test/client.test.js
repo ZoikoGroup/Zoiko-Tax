@@ -200,7 +200,7 @@ test("the fiscal surface is reachable: paths, query strings and idempotency keys
     "listRetentionPolicies", "recordRetentionPolicy", "listLegalHolds", "placeLegalHold", "getLegalHold",
     "changeLegalHoldScope", "releaseLegalHold", "getDecisionRetention", "getLegalMatrix", "listAuthorizations",
     "grantAuthorization", "getAuthorization", "revokeAuthorization", "checkAuthorization", "proposeClassification",
-    "recordClassificationDecision", "getClassificationDecision", "explainObligation",
+    "recordClassificationDecision", "getClassificationDecision", "explainObligation", "explainDecision",
     "listCompliancePackages", "createCompliancePackage", "getCompliancePackage", "prepareCompliancePackage",
     "reviewCompliancePackage", "approveCompliancePackage", "submitCompliancePackage", "acknowledgeCompliancePackage",
     "resolveCompliancePackage", "cancelCompliancePackage",
@@ -418,6 +418,22 @@ test("explaining an obligation posts to its path with no body and no Idempotency
   assert.equal(result.ok, true);
   assert.equal(result.data.status, "REVIEW_REQUIRED");
   assert.equal(calls[0].url, `https://eu-west-1.zoikotax.com/v1/obligations/${obligationId}/explanation`);
+  assert.equal(calls[0].init.method, "POST");
+  assert.equal(calls[0].init.body ?? null, null);
+  assert.equal("Idempotency-Key" in calls[0].init.headers, false);
+});
+
+test("explaining a decision posts to its path with no body and no Idempotency-Key", async () => {
+  const decisionId = "01920a4d-1b2c-7d3e-8f40-5a6b7c8d9e02";
+  const reply = { decisionId, status: "REVIEW_REQUIRED", reviewReason: "AI_EXPLANATION_REPLY_UNUSABLE", citedIds: [], authoritative: false };
+  const { fetch, calls } = stub(json(200, reply));
+  const client = new ZoikoTaxClient({ baseUrl: "https://eu-west-1.zoikotax.com", fetch });
+
+  const result = await client.explainDecision(decisionId);
+
+  assert.equal(result.ok, true);
+  assert.equal(result.data.authoritative, false);
+  assert.equal(calls[0].url, `https://eu-west-1.zoikotax.com/v1/decisions/${decisionId}/explanation`);
   assert.equal(calls[0].init.method, "POST");
   assert.equal(calls[0].init.body ?? null, null);
   assert.equal("Idempotency-Key" in calls[0].init.headers, false);
