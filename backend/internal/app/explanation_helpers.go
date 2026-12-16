@@ -93,10 +93,17 @@ func dropInvisible(s string) string {
 
 // hasNumberWord reports whether text, with its placeholders already removed,
 // contains a number word. Words are runs of letters, so a hyphen or an
-// apostrophe ends one. Invisible characters are dropped first, so "t<zero-width
-// space>wo" is read as "two".
+// apostrophe ends one. The words are read twice: as written, where an invisible
+// character ends a word, and with the invisible characters dropped, where "t<zero-width
+// space>wo" becomes "two". Reading both ways means an invisible character can
+// neither hide a number word by splitting it nor join one to its neighbour.
 func hasNumberWord(text string) bool {
-	for _, w := range strings.FieldsFunc(dropInvisible(text), func(r rune) bool { return !unicode.IsLetter(r) }) {
+	return hasNumberWordIn(text) || hasNumberWordIn(dropInvisible(text))
+}
+
+// hasNumberWordIn reports whether the letter-only words of text include a number word.
+func hasNumberWordIn(text string) bool {
+	for _, w := range strings.FieldsFunc(text, func(r rune) bool { return !unicode.IsLetter(r) }) {
 		if numberWords[strings.ToLower(w)] {
 			return true
 		}

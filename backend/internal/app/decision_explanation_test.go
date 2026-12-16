@@ -266,10 +266,10 @@ func TestAPercentSignAloneIsRefused(t *testing.T) {
 		"after a placeholder":    "A rate of {c1_amount}% applies.",
 		"with a space":           "A rate of {c1_amount} % applies.",
 		"on its own":             "voice tax % {c1_amount}",
-		"fullwidth percent sign": "voice tax {c1_amount}％ applies.",
-		"per mille":              "voice tax {c1_amount}‰ applies.",
-		"per ten thousand":       "voice tax {c1_amount}‱ applies.",
-		"arabic percent sign":    "voice tax {c1_amount}٪ applies.",
+		"fullwidth percent sign": "voice tax {c1_amount}\uFF05 applies.",
+		"per mille":              "voice tax {c1_amount}\u2030 applies.",
+		"per ten thousand":       "voice tax {c1_amount}\u2031 applies.",
+		"arabic percent sign":    "voice tax {c1_amount}\u066A applies.",
 	} {
 		t.Run(name, func(t *testing.T) {
 			rig := newDecisionRig(t, text)
@@ -360,6 +360,31 @@ func TestAnInvisibleCharacterInsideANumberWordIsRefused(t *testing.T) {
 
 // Dropping invisible characters is only for reading the words: ordinary wording
 // that carries one is answered, and comes back exactly as written.
+// An invisible character between two words must not join them into something
+// that is no longer a number word: the words are read both as written and with
+// the invisible characters dropped.
+func TestAnInvisibleCharacterBesideANumberWordDoesNotHideIt(t *testing.T) {
+	for name, text := range map[string]string{
+		"zero-width space between two number words": "The rule two\u200Bthree applies to {net}.",
+		"zero-width space inside a scale phrase":    "The rule one\u200Bhundred applies to {net}.",
+		"zero-width space after an ordinary word":   "The rule the\u200Btwo applies to {net}.",
+		"soft hyphen inside zero-rated":             "The data is zero\u00ADrated on {net}.",
+		"combining mark after an ordinary word":     "The rule the\u0301two applies to {net}.",
+		"combining mark inside a scale phrase":      "The rule one\u0301hundred applies to {net}.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newDecisionRig(t, text)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationReviewRequired || o.ReviewReason != ai.ReasonExplanationReplyUnusable || o.Explanation != "" {
+				t.Fatalf("outcome = %+v, want the number word refused", o)
+			}
+		})
+	}
+}
+
 func TestAnInvisibleCharacterInOrdinaryWordingIsReturnedAsWritten(t *testing.T) {
 	text := "The tenant\u200B rule {c1_id} and the cafe\u0301 charge."
 	rig := newDecisionRig(t, text)
