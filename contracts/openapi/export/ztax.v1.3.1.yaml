@@ -2583,7 +2583,7 @@ paths:
                     explanation: The XT voice tax applied at a rate of 0.08 to a base of 40.00, giving 3.20 of tax, and the customer total is 43.20 USD.
                     citedIds:
                       - 01920a4b-7c3e-7d21-9f40-3c1a2b4d5e6f
-                    validatorVersion: explanation_guard@1
+                    validatorVersion: decision_rules_guard@1
                     authoritative: false
                     provenance:
                       useCase: explain-decision-rules
