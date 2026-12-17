@@ -111,6 +111,23 @@ export const ROLE_REFUSED_HEADLINE = 'You are not allowed to ask'
 export const ROLE_REFUSED_SENTENCE = 'Your role cannot ask for a suggestion. This needs the Operator or Analyst role.'
 export const NOT_SET_UP_SENTENCE = 'AI assistance is not set up in this environment. Ask your administrator.'
 export const TOO_MANY_SENTENCE = 'Too many requests. Wait a moment, then try again.'
+export const TOO_MANY_HEADLINE = 'Too many requests'
+
+/** The longest wait worth naming. A longer one, or one that is not a number of seconds, gets the plain sentence. */
+const MAX_NAMED_WAIT_SECONDS = 120
+
+/**
+ * The sentence for a 429, on every screen that shows one. `retryAfter` is the number of
+ * seconds the SDK read from the Retry-After header, or anything else when it did not;
+ * only a plain number of seconds from 1 up to the limit above is named, and every other
+ * value gives TOO_MANY_SENTENCE.
+ */
+export function tooManySentence(retryAfter?: unknown): string {
+  if (typeof retryAfter === 'number' && Number.isFinite(retryAfter) && retryAfter >= 1 && retryAfter <= MAX_NAMED_WAIT_SECONDS) {
+    return `Too many requests. Wait about ${secondsText(Math.ceil(retryAfter))}, then try again.`
+  }
+  return TOO_MANY_SENTENCE
+}
 export const NOT_FOUND_SENTENCE = 'That request was not found. Refresh the page. If it keeps happening, tell your administrator.'
 
 function wholeSeconds(ms: number): number {
@@ -267,7 +284,7 @@ export function viewOfProposal(ending: Ending, elapsedMs: number): ProposalView 
     }
     if (status === 429) {
       return {
-        state: 'unavailable', headline: 'Too many requests', sentence: TOO_MANY_SENTENCE,
+        state: 'unavailable', headline: TOO_MANY_HEADLINE, sentence: TOO_MANY_SENTENCE,
         elapsed: tookText(elapsedMs), code: null,
       }
     }

@@ -11,7 +11,7 @@
 import { evidenceIdText } from '../../components/ai/evidenceId'
 import { provenanceKind } from '../../components/ai/provenanceKind'
 import { provenanceNote, type ProvenanceNote } from '../../components/ai/provenanceNote'
-import { SLOW_AFTER_MS, tookText } from '../intelligence/viewOfProposal'
+import { SLOW_AFTER_MS, TOO_MANY_HEADLINE, tookText, tooManySentence } from '../intelligence/viewOfProposal'
 
 export type ExplanationState = 'answered' | 'abstained' | 'review' | 'refused' | 'failed' | 'slow'
 
@@ -173,6 +173,11 @@ function statusOf(error: unknown): number | null {
   return null
 }
 
+/** The seconds the service asked the person to wait, as the SDK read them from Retry-After, if it did. */
+function retryAfterOf(error: unknown): unknown {
+  return isRecord(error) ? error.retryAfter : undefined
+}
+
 function reasonOf(error: unknown): string | null {
   return isRecord(error) && typeof error.reasonCode === 'string' ? error.reasonCode : null
 }
@@ -205,6 +210,9 @@ function viewOfFailure(error: unknown, elapsedMs: number): ExplanationView {
   if (status === 404) return ending('failed', 'This obligation was not found', SENTENCES.notFound, elapsedMs)
   if (status === 400 || status === 422) return ending('failed', 'The request was not accepted', SENTENCES.badRequest, elapsedMs)
   if (status === 401) return ending('failed', 'Your session has ended', SENTENCES.signedOut, elapsedMs)
+  // The service answered and asked for a wait: it is not unreachable and not a fault. Asking again
+  // is allowed; a refused request does not use up any of the allowance.
+  if (status === 429) return ending('failed', TOO_MANY_HEADLINE, tooManySentence(retryAfterOf(error)), elapsedMs, true)
   if (status === 503) return ending('failed', 'Explanations are not available here', SENTENCES.notHere, elapsedMs)
   // A status with no registered reason code is something between this page and
   // the cell, or a body that is not JSON: a reply that cannot be read.
