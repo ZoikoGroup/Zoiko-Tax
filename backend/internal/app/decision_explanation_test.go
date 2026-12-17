@@ -385,6 +385,86 @@ func TestAnInvisibleCharacterBesideANumberWordDoesNotHideIt(t *testing.T) {
 	}
 }
 
+// "zero-rated" is a tax treatment, not a figure the model wrote, so exactly that
+// phrase (hyphen or one space, any case, a whole word on both sides) is let
+// through, as the gateway does. Every other number word is still refused. Each
+// text carries a placeholder so the "names no rule" check is not what decides.
+func TestZeroRatedIsAllowedAndEveryOtherNumberWordIsStillRefused(t *testing.T) {
+	for name, text := range map[string]string{
+		"hyphen":        "The data service is zero-rated on {net}.",
+		"space":         "Zero rated for data on {net}.",
+		"capitals":      "ZERO-RATED on {net}.",
+		"mixed case":    "The rule is Zero-Rated on {net}.",
+		"at the end":    "{net} is zero-rated",
+		"twice":         "Zero-rated data, and zero rated voice, on {net}.",
+		"with a figure": "{c1_id} is zero-rated on {net}, charged {c1_amount}.",
+		// "nonzero" is one word and not a number word, so this never was refused;
+		// the gateway lets it through too. It is pinned here so a change is seen.
+		"nonzero-rated is not a number word": "The data is nonzero-rated on {net}.",
+	} {
+		t.Run("answered/"+name, func(t *testing.T) {
+			rig := newDecisionRig(t, text)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationAnswered || o.Explanation == "" {
+				t.Fatalf("outcome = %+v, want zero-rated answered", o)
+			}
+		})
+	}
+	for name, text := range map[string]string{
+		"zero alone":                "A charge of zero on {net}.",
+		"zero then another word":    "Zero charge on {net}.",
+		"zero-rated then a number":  "The data is zero-rated two on {net}.",
+		"zero-rated hyphen number":  "The data is zero-rated-two on {net}.",
+		"number then zero-rated":    "The data is two zero-rated on {net}.",
+		"zero-rated and zero":       "The data is zero-rated and zero on {net}.",
+		"not the full word":         "The data is zero-rate on {net}.",
+		"followed by a letter":      "The data is zero-ratedtwo on {net}.",
+		"followed by a letter, end": "The data is zero-rated" + "s on {net}.",
+		"two spaces":                "The data is zero  rated on {net}.",
+		"underscore":                "The data is zero_rated on {net}.",
+		"soft hyphen":               "The data is zero\u00ADrated on {net}.",
+		"zero-width space":          "The data is zero\u200Brated on {net}.",
+		"zero-width space after":    "The data is zero-rated\u200Btwo on {net}.",
+		"percent beside it":         "The data is zero-rated percent on {net}.",
+		"placeholder inside":        "The data is zero-{net}rated here.",
+		"placeholder before hyphen": "The data is zero{net}-rated here.",
+		"placeholder inside two":    "A rate of t{net}wo on {net}.",
+	} {
+		t.Run("refused/"+name, func(t *testing.T) {
+			rig := newDecisionRig(t, text)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationReviewRequired || o.ReviewReason != ai.ReasonExplanationReplyUnusable || o.Explanation != "" {
+				t.Fatalf("outcome = %+v, want the number word refused", o)
+			}
+		})
+	}
+}
+
+// A digit is refused wherever it is, "zero-rated" or not.
+func TestZeroRatedDoesNotLetADigitThrough(t *testing.T) {
+	for name, text := range map[string]string{
+		"digit beside it": "The data is zero-rated 0 on {net}.",
+		"percent sign":    "The data is zero-rated at 0% on {net}.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newDecisionRig(t, text)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationReviewRequired || o.Explanation != "" {
+				t.Fatalf("outcome = %+v, want it refused", o)
+			}
+		})
+	}
+}
+
 func TestAnInvisibleCharacterInOrdinaryWordingIsReturnedAsWritten(t *testing.T) {
 	text := "The tenant\u200B rule {c1_id} and the cafe\u0301 charge."
 	rig := newDecisionRig(t, text)

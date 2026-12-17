@@ -15,12 +15,16 @@ import (
 
 var placeholderRE = regexp.MustCompile(`\{([^{}]*)\}`)
 
+// placeholderMark stands in for a placeholder while the number words are read.
+const placeholderMark = "\x00"
+
 // fillPlaceholders returns the model's text with each {name} replaced by its
 // stored value, and false when the text cannot be used: a placeholder that was
 // not offered, a stray brace, a control character other than the line break, a
 // percent sign, or any digit outside a placeholder. The check is on the text as
 // the model wrote it; the values go in afterwards and are never scanned again.
-// Numbers written in English words are refused too (see hasNumberWord); a
+// Numbers written in English words are refused too (see hasNumberWord), except
+// the phrase "zero-rated", which names a treatment and not a figure; a
 // number in another language is not caught, which is why the text is advisory
 // and sits beneath the exact figures.
 func fillPlaceholders(text string, values map[string]string) (string, bool) {
@@ -45,7 +49,10 @@ func fillPlaceholders(text string, values map[string]string) (string, bool) {
 			return "", false
 		}
 	}
-	if hasNumberWord(outside) {
+	// The number-word check sees each placeholder as a marker, so a placeholder
+	// cannot sit inside "zero-rated" and leave the phrase looking whole. A control
+	// character was refused above, so the marker cannot be in the model's text.
+	if hasNumberWord(placeholderRE.ReplaceAllString(text, placeholderMark)) {
 		return "", false
 	}
 	filled := placeholderRE.ReplaceAllStringFunc(text, func(m string) string { return values[m[1:len(m)-1]] })
@@ -91,13 +98,69 @@ func dropInvisible(s string) string {
 	}, s)
 }
 
+// zeroRated is the one phrase that contains a number word and is allowed:
+// "zero-rated" is a tax treatment, not a figure the model wrote. Exactly this
+// phrase passes, as in the gateway: "zero" and a hyphen or one ordinary space
+// and "rated", in any case, as a whole word on both sides. Nothing else about
+// the phrase is forgiven: an invisible character inside it, a second space, an
+// underscore or a letter next to it leaves "zero" in the text, and it is refused.
+var zeroRated = []rune("zero-rated")
+
+// withoutZeroRated returns text with each whole-word "zero-rated" or "zero rated"
+// (any case) replaced by one space. A whole word is one that is neither
+// preceded nor followed by a letter. The space keeps its neighbours apart.
+func withoutZeroRated(text string) string {
+	rs := []rune(text)
+	var b strings.Builder
+	for i := 0; i < len(rs); {
+		if matchesZeroRated(rs, i) {
+			b.WriteByte(' ')
+			i += len(zeroRated)
+			continue
+		}
+		b.WriteRune(rs[i])
+		i++
+	}
+	return b.String()
+}
+
+// matchesZeroRated reports whether rs holds "zero-rated" or "zero rated" at i as
+// a whole word. Only ASCII letters are compared, so no other character can pass
+// for one by case folding.
+func matchesZeroRated(rs []rune, i int) bool {
+	if i+len(zeroRated) > len(rs) {
+		return false
+	}
+	if i > 0 && unicode.IsLetter(rs[i-1]) {
+		return false
+	}
+	for j, want := range zeroRated {
+		got := rs[i+j]
+		if want == '-' {
+			if got != '-' && got != ' ' {
+				return false
+			}
+			continue
+		}
+		if got != want && got != want-'a'+'A' {
+			return false
+		}
+	}
+	end := i + len(zeroRated)
+	return end == len(rs) || !unicode.IsLetter(rs[end])
+}
+
 // hasNumberWord reports whether text, with its placeholders already removed,
-// contains a number word. Words are runs of letters, so a hyphen or an
-// apostrophe ends one. The words are read twice: as written, where an invisible
-// character ends a word, and with the invisible characters dropped, where "t<zero-width
+// contains a number word, once each whole-word "zero-rated" is set aside (see
+// zeroRated). Words are runs of letters, so a hyphen or an apostrophe ends one.
+// The words are read twice: as written, where an invisible character ends a
+// word, and with the invisible characters dropped, where "t<zero-width
 // space>wo" becomes "two". Reading both ways means an invisible character can
 // neither hide a number word by splitting it nor join one to its neighbour.
 func hasNumberWord(text string) bool {
+	// A placeholder is dropped after "zero-rated" is set aside, not before, so
+	// the words on either side of one still join as they always have.
+	text = strings.ReplaceAll(withoutZeroRated(text), placeholderMark, "")
 	return hasNumberWordIn(text) || hasNumberWordIn(dropInvisible(text))
 }
 
