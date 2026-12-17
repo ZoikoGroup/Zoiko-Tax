@@ -78,6 +78,9 @@ func newDecisionCall(t *testing.T) *decisionCall {
 	row := explainDecisionRow(t, explainSessionTenant())
 	fake := &explainFake{fields: answeredFields(row.Record.DecisionID.String())}
 	fake.fields["explanation"] = "The rule {c1_id} charged {c1_amount} {currency}, a total of {customer_total}."
+	// The decision path is checked by decision_rules_guard@1; answeredFields is
+	// the obligation path's reply, which carries explanation_guard@1.
+	fake.fields["validator_version"] = "decision_rules_guard@1"
 	logbuf := &bytes.Buffer{}
 	rt := NewRouter(nil, nil, nil, nil, slog.New(slog.NewTextHandler(logbuf, &slog.HandlerOptions{Level: slog.LevelDebug})), idgen.V7{})
 	rt.Cell = testCell
@@ -106,7 +109,7 @@ func TestExplainDecisionAnsweredReplyHasTheFiguresFilledIn(t *testing.T) {
 	out := explainBody(t, rec)
 	want := "The rule " + decisionMarker + " charged 3.20 USD, a total of 43.20."
 	if out["status"] != "ANSWERED" || out["explanation"] != want || out["authoritative"] != false ||
-		out["decisionId"] != c.row.Record.DecisionID.String() || out["validatorVersion"] != "explanation_guard@1" {
+		out["decisionId"] != c.row.Record.DecisionID.String() || out["validatorVersion"] != "decision_rules_guard@1" {
 		t.Fatalf("reply = %v", out)
 	}
 	if ids, _ := out["citedIds"].([]any); len(ids) != 1 || ids[0] != c.row.Record.DecisionID.String() {

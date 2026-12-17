@@ -17,12 +17,20 @@ var placeholderRE = regexp.MustCompile(`\{([^{}]*)\}`)
 
 // fillPlaceholders returns the model's text with each {name} replaced by its
 // stored value, and false when the text cannot be used: a placeholder that was
-// not offered, a stray brace, or any digit outside a placeholder. The check is
-// on the text as the model wrote it; the values go in afterwards and are never
-// scanned again. Numbers written in English words are refused too (see
-// hasNumberWord); a number in another language is not caught, which is why the
-// text is advisory and sits beneath the exact figures.
+// not offered, a stray brace, a control character other than the line break, a
+// percent sign, or any digit outside a placeholder. The check is on the text as
+// the model wrote it; the values go in afterwards and are never scanned again.
+// Numbers written in English words are refused too (see hasNumberWord); a
+// number in another language is not caught, which is why the text is advisory
+// and sits beneath the exact figures.
 func fillPlaceholders(text string, values map[string]string) (string, bool) {
+	// A control character other than the line break has no place in a sentence;
+	// the line break is kept because the screen draws one line per service.
+	for _, r := range text {
+		if unicode.IsControl(r) && r != '\n' {
+			return "", false
+		}
+	}
 	for _, m := range placeholderRE.FindAllStringSubmatch(text, -1) {
 		if _, ok := values[m[1]]; !ok {
 			return "", false
@@ -33,7 +41,7 @@ func fillPlaceholders(text string, values map[string]string) (string, bool) {
 		return "", false
 	}
 	for _, r := range outside {
-		if unicode.IsNumber(r) {
+		if unicode.IsNumber(r) || percentSigns[r] {
 			return "", false
 		}
 	}
@@ -62,10 +70,39 @@ var numberWords = func() map[string]bool {
 	return m
 }()
 
+// percentSigns are the characters that state a share without a digit: the
+// percent sign, its fullwidth and Arabic forms, and the per-mille and
+// per-ten-thousand signs. They are refused as the word "percent" is.
+var percentSigns = map[rune]bool{
+	'%': true, '％': true, '٪': true, '‰': true, '‱': true,
+}
+
+// dropInvisible returns s without its format characters (Cf: zero-width space
+// and joiners, soft hyphen, byte order mark), nonspacing marks (Mn) and
+// enclosing marks (Me). They have no width of their own, so a model can put one
+// inside a word to split it for a check that reads words. It is used to read
+// the words only; the text that is returned is never changed by it.
+func dropInvisible(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.In(r, unicode.Cf, unicode.Mn, unicode.Me) {
+			return -1
+		}
+		return r
+	}, s)
+}
+
 // hasNumberWord reports whether text, with its placeholders already removed,
 // contains a number word. Words are runs of letters, so a hyphen or an
-// apostrophe ends one.
+// apostrophe ends one. The words are read twice: as written, where an invisible
+// character ends a word, and with the invisible characters dropped, where "t<zero-width
+// space>wo" becomes "two". Reading both ways means an invisible character can
+// neither hide a number word by splitting it nor join one to its neighbour.
 func hasNumberWord(text string) bool {
+	return hasNumberWordIn(text) || hasNumberWordIn(dropInvisible(text))
+}
+
+// hasNumberWordIn reports whether the letter-only words of text include a number word.
+func hasNumberWordIn(text string) bool {
 	for _, w := range strings.FieldsFunc(text, func(r rune) bool { return !unicode.IsLetter(r) }) {
 		if numberWords[strings.ToLower(w)] {
 			return true
