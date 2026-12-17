@@ -412,3 +412,69 @@ def test_placeholders_with_digits_in_the_name_are_answered() -> None:
     text = "The amount for {c1_id} is {c1_amount} at {c1_rate} under {c1_version}."
     out = _shape(explanation=text)
     assert (out["status"], out["reason_code"]) == (STATUS_ANSWERED, "")
+
+
+# --- rule names nested under items and components -------------------------------------------
+# The core sends one row with ``items``, each with ``components``. A number word may appear in a
+# name string the core sent in one of five fields; anywhere else it is still refused, and a digit
+# is refused everywhere.
+
+
+def _nested_input(component: dict[str, str], item: dict[str, str] | None = None) -> bytes:
+    row = {
+        "id": "decision-1",
+        "items": [{**(item or {}), "components": [{"ref": "c1", **component}]}],
+    }
+    return json.dumps({"kind": "decision-rules", "rows": [row]}).encode()
+
+
+def _shape_nested(text: str, raw: bytes) -> dict[str, str]:
+    return shape_explanation_fields(_fields(explanation=text), raw, _USE_CASE)
+
+
+@pytest.mark.parametrize("field", ["name", "id", "regime", "authority"])
+def test_a_number_word_in_a_component_name_field_is_allowed_when_quoted_exactly(
+    field: str,
+) -> None:
+    raw = _nested_input({field: "Hundred Acre Levy"})
+    out = _shape_nested("The Hundred Acre Levy applied, so the tax is {c1_amount}.", raw)
+    assert (out["status"], out["reason_code"]) == (STATUS_ANSWERED, "")
+
+
+def test_a_number_word_in_an_item_name_field_is_allowed_when_quoted_exactly() -> None:
+    raw = _nested_input({"name": "Plain"}, item={"situsRule": "Fifty Mile Rule"})
+    out = _shape_nested("The Fifty Mile Rule decided where the supply is taxed.", raw)
+    assert (out["status"], out["reason_code"]) == (STATUS_ANSWERED, "")
+
+
+def test_the_same_words_outside_a_quoted_name_are_still_refused() -> None:
+    raw = _nested_input({"name": "Hundred Acre Levy"})
+    out = _shape_nested("The Hundred Acre Levy applied, and the tax is a hundred.", raw)
+    assert (out["status"], out["reason_code"]) == (STATUS_REFUSED, "DECISION_TEXT_HAS_NUMBER_WORD")
+
+
+def test_a_field_that_is_not_a_name_field_is_not_exempt() -> None:
+    raw = _nested_input({"name": "Plain", "treatment": "Hundred Acre Levy"})
+    out = _shape_nested("The Hundred Acre Levy applied.", raw)
+    assert (out["status"], out["reason_code"]) == (STATUS_REFUSED, "DECISION_TEXT_HAS_NUMBER_WORD")
+
+
+def test_a_digit_is_refused_even_inside_a_nested_name() -> None:
+    raw = _nested_input({"name": "Gross receipts tax, additional 0.15%"})
+    out = _shape_nested("The Gross receipts tax, additional 0.15% applied.", raw)
+    assert (out["status"], out["reason_code"]) == (STATUS_REFUSED, "DECISION_TEXT_HAS_DIGIT")
+
+
+def test_a_name_that_was_not_sent_is_not_exempt() -> None:
+    raw = _nested_input({"name": "Hundred Acre Levy"})
+    out = _shape_nested("The Thousand Acre Levy applied.", raw)
+    assert (out["status"], out["reason_code"]) == (STATUS_REFUSED, "DECISION_TEXT_HAS_NUMBER_WORD")
+
+
+def test_nesting_deeper_than_items_and_components_is_ignored_without_failing() -> None:
+    deep: dict[str, Any] = {"name": "Hundred Acre Levy"}
+    for _ in range(50):
+        deep = {"items": [deep]}
+    raw = json.dumps({"kind": "decision-rules", "rows": [deep]}).encode()
+    out = _shape_nested("The Hundred Acre Levy applied.", raw)
+    assert (out["status"], out["reason_code"]) == (STATUS_REFUSED, "DECISION_TEXT_HAS_NUMBER_WORD")

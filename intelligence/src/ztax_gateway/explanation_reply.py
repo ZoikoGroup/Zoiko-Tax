@@ -160,12 +160,41 @@ def _fold(text: str) -> str:
 _ZERO_RATED_RE: Final = re.compile(r"\bzero[- ]rated\b")
 
 
+# The fields of a decision-rules input that hold a rule name written in plain words, wherever
+# they sit under ``items`` and ``components``. ``treatment`` is not one: it is a fixed label.
+_NAME_FIELDS: Final = frozenset({"name", "id", "regime", "authority", "situsRule"})
+_NESTED_LISTS: Final = ("items", "components")
+_MAX_NESTING: Final = 4
+
+
+def _nested_names(node: dict[str, Any], found: set[str], depth: int = 0) -> None:
+    """Add the name strings under ``items`` and ``components`` of *node* to *found*."""
+    if depth >= _MAX_NESTING:
+        return
+    for list_key in _NESTED_LISTS:
+        children = node.get(list_key)
+        if not isinstance(children, list):
+            continue
+        for child in children:
+            if not isinstance(child, dict):
+                continue
+            for field in _NAME_FIELDS:
+                value = child.get(field)
+                if isinstance(value, str) and len(value) >= 2:
+                    found.add(value)
+            _nested_names(child, found, depth + 1)
+
+
 def _label_strings(raw: bytes) -> tuple[str, ...]:
     """The text values of the labels the core sent, longest first; empty if unreadable.
 
     A label such as ``RULE-GST-ZERO`` or ``ZERO_RATED`` may contain a number word. The model
     quoting a label it was given is not writing a number of its own, so the word check skips
     these exact strings. The digit check does not: a digit is refused even inside a label.
+
+    Two places are read: every text value on a row itself, and the name fields
+    (:data:`_NAME_FIELDS`) of each item and component under that row. Nothing else nested is
+    skipped, so the same words anywhere else in the input are still refused.
     """
     try:
         doc = json.loads(raw)
@@ -181,6 +210,9 @@ def _label_strings(raw: bytes) -> tuple[str, ...]:
         for value in row.values()
         if isinstance(value, str) and len(value) >= 2
     }
+    for row in rows:
+        if isinstance(row, dict):
+            _nested_names(row, found)
     return tuple(sorted(found, key=len, reverse=True))
 
 
