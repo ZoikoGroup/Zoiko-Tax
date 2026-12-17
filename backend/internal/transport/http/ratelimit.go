@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/errs"
+	"github.com/zoikogroup/zoikotax/backend/internal/domain/security"
 )
 
 // limiter is a fixed-window counter per key, held in memory.
@@ -63,12 +64,39 @@ func (l *limiter) allow(key string) (bool, time.Duration) {
 	return true, 0
 }
 
-// limits are the windows on the public mail and credential routes.
+// The limits on the three AI endpoints. Each call is a call to the model
+// gateway, so one tenant must not be able to flood it. NEEDS A PRODUCT DECISION:
+// these are conservative defaults, not agreed figures.
+//
+// How they were chosen: the window is one minute, not the fifteen of the
+// credential limits, because a person who reaches the limit must not wait a
+// quarter of an hour; the longest Retry-After is a minute. A person asks for an
+// explanation, reads it and moves on, so even a busy analyst makes a few calls a
+// minute; 20 a minute is a call every three seconds, shared by everyone in the
+// tenant, and is far below what a script does. Classification is reviewed in
+// runs, so it gets half as much again. Each endpoint has its own budget, so
+// reading decisions does not use up the classification allowance.
+//
+// Like every limit here this is per process (see limiter), so a cell with
+// several replicas allows each its own window.
+const (
+	aiWindow                       = time.Minute
+	explainDecisionPerWindow       = 20
+	explainObligationPerWindow     = 20
+	proposeClassificationPerWindow = 30
+)
+
+// limits are the windows on the public mail and credential routes, and on the
+// AI endpoints (per tenant).
 type limits struct {
 	resetByClient   *limiter
 	resetByAccount  *limiter
 	linkByClient    *limiter
 	contactByClient *limiter
+
+	explainDecisionByTenant   *limiter
+	explainObligationByTenant *limiter
+	proposeByTenant           *limiter
 }
 
 func newLimits() limits {
@@ -77,6 +105,10 @@ func newLimits() limits {
 		resetByAccount:  newLimiter(3, 15*time.Minute),
 		linkByClient:    newLimiter(20, 15*time.Minute),
 		contactByClient: newLimiter(5, time.Hour),
+
+		explainDecisionByTenant:   newLimiter(explainDecisionPerWindow, aiWindow),
+		explainObligationByTenant: newLimiter(explainObligationPerWindow, aiWindow),
+		proposeByTenant:           newLimiter(proposeClassificationPerWindow, aiWindow),
 	}
 }
 
@@ -95,4 +127,21 @@ func (rt *Router) refuseIfLimited(w http.ResponseWriter, r *http.Request, l *lim
 	writeProblem(w, r, rt.log, errs.New(errs.CategoryPolicy, errs.ReasonRateLimited,
 		"Too many requests. Retry after the interval given in Retry-After."))
 	return true
+}
+
+// refuseIfOverTenantLimit counts the request against l under the caller's tenant
+// and, past the limit, answers 429 as refuseIfLimited does. It is for the AI
+// endpoints and must be called after the route has authenticated the caller and
+// checked the role (the router wraps every handler in both), so a caller who is
+// refused there never uses the tenant's allowance; and before the service is
+// asked, so a refused request never reaches the model gateway. A request counts
+// once it has passed the handler's own cheap checks (a malformed id or body is
+// refused before this), whether or not the gateway then answers.
+func (rt *Router) refuseIfOverTenantLimit(w http.ResponseWriter, r *http.Request, l *limiter) bool {
+	sc, ok := security.From(r.Context())
+	if !ok {
+		// Unreachable behind requireRole; the route's own check refuses it.
+		return false
+	}
+	return rt.refuseIfLimited(w, r, l, sc.Tenant().String())
 }
