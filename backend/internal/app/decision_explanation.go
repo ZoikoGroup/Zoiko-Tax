@@ -195,7 +195,7 @@ func (s *DecisionExplanationService) Explain(ctx context.Context, decisionID id.
 		// at all. Only then are the figures put in.
 		labels := decisionLabels(rd)
 		outside := placeholderRE.ReplaceAllString(a.explanation, " ")
-		if hasFabricatedClaim(outside, labels) || hasAdviceWording(outside) || hasRawCode(outside, labels) {
+		if hasFabricatedClaim(outside, labels) || hasAdviceWording(outside) || hasRawCode(outside, labels) || hasForeignID(outside, labels) {
 			a = unusableAnswer()
 		} else {
 			filled, ok := fillPlaceholders(a.explanation, built.values)

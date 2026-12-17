@@ -2,6 +2,7 @@ package app
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -271,17 +272,156 @@ var advicePhrases = [][]string{
 	{"because", "of"}, {"due", "to"}, {"in", "your", "opinion"},
 }
 
+// plainClaim is wording in plain English that states one value of a closed
+// vocabulary: the customer role, the supply, the legal reason, the treatment, the
+// kind of rate and the situs outcome. The prompt tells the model to write these
+// as plain words, so the label check alone would miss "a business customer" in a
+// decision whose customer is B2C. The phrase is a fabricated claim unless the
+// decision has one of the labels in anyOf (lowercase, as decisionLabels holds
+// them). Words that only sound alike are left out on purpose ("business",
+// "exemption", "charged to the customer"): they are ordinary English, or they
+// are true of every decision.
+type plainClaim struct {
+	words []string
+	anyOf []string
+}
+
+// plainClaims is the closed list of plain wording. The vocabularies are in the
+// domain code: CustomerRole (B2B, B2C, UNDETERMINED), supply (DOMESTIC,
+// CROSS_BORDER), the legal reasons (ZERO_RATED, EXEMPT, OUT_OF_SCOPE), the
+// treatments, the rate kinds (AD_VALOREM, SPECIFIC, FLAT) and the situs outcomes.
+// Regime, authority, tax type, situs rule and unit are open: the content pack
+// defines them, so they have no list here (see hasForeignID).
+var plainClaims = func() []plainClaim {
+	var out []plainClaim
+	add := func(anyOf []string, phrases ...string) {
+		for _, p := range phrases {
+			out = append(out, plainClaim{words: strings.Fields(p), anyOf: anyOf})
+		}
+	}
+	// Customer role.
+	add([]string{"b2b"}, "business customer", "business customers", "business buyer", "business buyers",
+		"business to business")
+	add([]string{"b2c"}, "consumer", "consumers", "retail customer", "retail customers",
+		"private customer", "private customers", "private individual", "individual customer")
+	// Supply.
+	add([]string{"domestic"}, "domestic", "domestically")
+	add([]string{"cross_border"}, "cross border", "international", "internationally", "foreign", "overseas",
+		"abroad", "outside the country")
+	// Legal reason.
+	add([]string{"zero_rated"}, "zero rated")
+	add([]string{"out_of_scope"}, "out of scope")
+	add([]string{"exempt"}, "exempted", "tax free")
+	// Treatment.
+	add([]string{"provider_cost"}, "cost to the provider", "borne by the provider")
+	add([]string{"reverse_charge"}, "self assessed", "self assess")
+	// Kind of rate. A fixed amount is how both SPECIFIC and FLAT read in plain words.
+	add([]string{"ad_valorem"}, "ad valorem", "calculated from the base")
+	add([]string{"specific", "flat"}, "fixed charge", "flat rate", "flat fee", "flat amount", "flat charge")
+	// Situs outcome.
+	add([]string{"insufficient_evidence"}, "insufficient evidence")
+	add([]string{"dataset_defect"}, "dataset defect")
+	return out
+}()
+
+// negations are the words that turn a claim round: "is not a cost to the
+// provider" says the opposite of the claim and is not made by the model as one.
+var negations = map[string]bool{"not": true, "never": true, "no": true, "nor": true}
+
 // hasFabricatedClaim reports whether outside (the model's text with
 // placeholders already removed) names a known label that is not in this
-// decision's labels.
+// decision's labels, or says one in plain words (see plainClaims). The words are
+// read as written and with invisible characters dropped, so a hidden character
+// cannot split a phrase.
 func hasFabricatedClaim(outside string, labels map[string]bool) bool {
-	textWords := textToWords(outside)
+	return hasFabricatedClaimIn(textToWords(outside), labels) ||
+		hasFabricatedClaimIn(textToWords(dropInvisible(outside)), labels)
+}
+
+func hasFabricatedClaimIn(textWords []string, labels map[string]bool) bool {
 	for _, entry := range claimVocab {
 		if labels[entry.lower] {
 			continue
 		}
 		if containsWordSequence(textWords, entry.words) {
 			return true
+		}
+	}
+	for _, pc := range plainClaims {
+		if slices.ContainsFunc(pc.anyOf, func(l string) bool { return labels[l] }) {
+			continue
+		}
+		if containsUnnegated(textWords, pc.words) {
+			return true
+		}
+	}
+	return false
+}
+
+// containsUnnegated reports whether textWords holds phrase at a place where
+// neither of the two words before it is a negation ("not a cost to the provider").
+func containsUnnegated(textWords, phrase []string) bool {
+	for i := 0; i+len(phrase) <= len(textWords); i++ {
+		if !containsWordSequence(textWords[i:i+len(phrase)], phrase) {
+			continue
+		}
+		if (i > 0 && negations[textWords[i-1]]) || (i > 1 && negations[textWords[i-2]]) {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+// hasForeignID reports whether outside (the model's text with placeholders
+// removed) holds a token written as an id that is not one of this decision's own.
+// Regime, authority and situs rule ids are open: the content pack defines them,
+// so no list of them exists. What can be said is that a model told to write plain
+// words has no reason to write one, and that a wrong one is an invention. A token
+// is id-shaped if it has a colon between two letters or digits
+// (regime:xt-training), or a dot with at least two letters or digits on each side
+// that does not start a new sentence (xt.voice-tax). "U.S.", "e.g.", "etc." and a
+// full stop are not. An id-shaped token must be one of the decision's labels,
+// whatever its case. A hyphenated name without a colon or a dot
+// (training-consumer) cannot be told from an ordinary hyphenated word and is not
+// checked. The tokens are read as written and with invisible characters dropped.
+func hasForeignID(outside string, labels map[string]bool) bool {
+	return hasForeignIDIn(outside, labels) || hasForeignIDIn(dropInvisible(outside), labels)
+}
+
+func hasForeignIDIn(text string, labels map[string]bool) bool {
+	for _, tok := range strings.FieldsFunc(text, func(r rune) bool {
+		return unicode.IsSpace(r) || strings.ContainsRune(",;()[]{}\"'“”‘’!?/\\|<>", r)
+	}) {
+		tok = strings.TrimFunc(tok, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+		if tok != "" && looksLikeID(tok) && !labels[strings.ToLower(tok)] {
+			return true
+		}
+	}
+	return false
+}
+
+// looksLikeID reports whether tok is written as an id: see hasForeignID.
+func looksLikeID(tok string) bool {
+	rs := []rune(tok)
+	alnum := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+	run := func(from, step int) int {
+		n := 0
+		for i := from; i >= 0 && i < len(rs) && alnum(rs[i]); i += step {
+			n++
+		}
+		return n
+	}
+	for i, r := range rs {
+		switch r {
+		case ':':
+			if i > 0 && i < len(rs)-1 && alnum(rs[i-1]) && alnum(rs[i+1]) {
+				return true
+			}
+		case '.':
+			if i > 0 && i < len(rs)-1 && run(i-1, -1) >= 2 && run(i+1, 1) >= 2 && !unicode.IsUpper(rs[i+1]) {
+				return true
+			}
 		}
 	}
 	return false
