@@ -446,6 +446,71 @@ func TestZeroRatedIsAllowedAndEveryOtherNumberWordIsStillRefused(t *testing.T) {
 	}
 }
 
+// The prompt asks for plain words. A raw code such as CUSTOMER_CHARGE in the
+// sentence looks like a leak on the screen, so it is refused: a word with an
+// underscore between its letters, in any case, and the decision's own one-word
+// enum values written in capitals. Plain words and the ids written through a
+// placeholder are not touched. The rig's decision is a voice line with a
+// CUSTOMER_CHARGE component and the state RESOLVED.
+func TestARawCodeInTheSentenceIsRefused(t *testing.T) {
+	for name, text := range map[string]string{
+		"treatment code":        "The rule is CUSTOMER_CHARGE on {net}.",
+		"code not in decision":  "PROVIDER_COST for {c1_id}",
+		"two service codes":     "MOBILE_VOICE and MOBILE_DATA on {net}",
+		"rate kind code":        "AD_VALOREM on {net}",
+		"zero rated code":       "ZERO_RATED on {net}",
+		"reverse charge code":   "REVERSE_CHARGE on {net}",
+		"tax type code":         "{c1_id} is a TELECOM_TAX on {net}.",
+		"mixed case code":       "Customer_Charge on {net}",
+		"lower case code":       "customer_charge on {net}",
+		"code in a bracket":     "The rule {c1_id} (treatment: CUSTOMER_CHARGE) applied on {net}.",
+		"one-word enum value":   "The state is RESOLVED on {net}.",
+		"enum value, one word":  "The decision is RESOLVED for {c1_id}.",
+		"zero-width after":      "The rule is CUSTOMER\u200B_CHARGE on {net}.",
+		"zero-width before":     "The rule is CUSTOMER_\u200BCHARGE on {net}.",
+		"soft hyphen":           "The rule is CUSTOMER_CH\u00ADARGE on {net}.",
+		"combining mark":        "The rule is CUSTOMER_C\u0301HARGE on {net}.",
+		"inside a one-word one": "The state is RESOLV\u200BED on {net}.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newDecisionRig(t, text)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationReviewRequired || o.ReviewReason != ai.ReasonExplanationReplyUnusable || o.Explanation != "" {
+				t.Fatalf("outcome = %+v, want the raw code refused", o)
+			}
+		})
+	}
+}
+
+func TestPlainWordsAreNotRefusedAsRawCodes(t *testing.T) {
+	for name, text := range map[string]string{
+		"voice tax in plain words":  "The voice tax {c1_id} was charged to the customer on {net}.",
+		"zero-rated":                "The data service is zero-rated on {net}.",
+		"cost to the provider":      "The sector contribution is a cost to the provider {c1_id}.",
+		"customer charge in words":  "The {c1_id} customer charge applied to the mobile voice line on {net}.",
+		"label words in lower case": "The decision is resolved and domestic, the customer is a consumer and the supply a service, with the seller recorded.",
+		"capitals that are a name":  "The XT voice tax {c1_id} applied on {net}.",
+		"capitalised sentence":      "Voice tax {c1_id} was charged to the Customer on {net}.",
+		"an enum value, mixed case": "The state is Resolved on {net}.",
+		"underscores at the edges":  "The rule {c1_id} was _charged_ on {net}.",
+		"a lone underscore":         "The rule {c1_id} applied _ on {net}.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newDecisionRig(t, text)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationAnswered || o.Explanation == "" {
+				t.Fatalf("outcome = %+v, want the plain wording answered", o)
+			}
+		})
+	}
+}
+
 // A digit is refused wherever it is, "zero-rated" or not.
 func TestZeroRatedDoesNotLetADigitThrough(t *testing.T) {
 	for name, text := range map[string]string{

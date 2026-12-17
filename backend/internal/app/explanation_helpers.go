@@ -304,6 +304,63 @@ func hasAdviceWording(outside string) bool {
 	return false
 }
 
+// closedEnumWords are the one-word values of the contract's closed vocabularies
+// (RESOLVED, EXEMPT, MESSAGING and the like). The words with an underscore
+// need no list: any word with an underscore is caught by shape (see hasRawCode).
+var closedEnumWords = func() map[string]bool {
+	m := map[string]bool{}
+	for _, e := range claimVocab {
+		if len(e.words) == 1 {
+			m[e.lower] = true
+		}
+	}
+	return m
+}()
+
+// hasRawCode reports whether outside (the model's text with placeholders
+// removed) shows a raw code: the prompt asks for plain words, and a code such as
+// CUSTOMER_CHARGE on the screen looks like a leak. A code is
+//   - a word with an underscore between its characters, in any case
+//     (CUSTOMER_CHARGE, Customer_Charge, customer_charge); an underscore only at
+//     either end, as in _emphasis_, is not one; or
+//   - one of this decision's own one-word enum values written in capitals
+//     (RESOLVED, EXEMPT). The same word in lower or mixed case is plain wording.
+//
+// The words are read as written and with invisible characters dropped, so a
+// hidden character cannot split a code. Ids and names reach the sentence through
+// placeholders, which are gone by now, so they are never mistaken for codes.
+func hasRawCode(outside string, labels map[string]bool) bool {
+	return hasRawCodeIn(outside, labels) || hasRawCodeIn(dropInvisible(outside), labels)
+}
+
+func hasRawCodeIn(text string, labels map[string]bool) bool {
+	for _, w := range strings.FieldsFunc(text, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '_'
+	}) {
+		if strings.Contains(strings.Trim(w, "_"), "_") {
+			return true
+		}
+		if lower := strings.ToLower(w); closedEnumWords[lower] && labels[lower] && isAllCapitals(w) {
+			return true
+		}
+	}
+	return false
+}
+
+// isAllCapitals reports whether w has at least two letters and none of them is lower case.
+func isAllCapitals(w string) bool {
+	letters := 0
+	for _, r := range w {
+		if unicode.IsLetter(r) {
+			if !unicode.IsUpper(r) {
+				return false
+			}
+			letters++
+		}
+	}
+	return letters >= 2
+}
+
 // hasEmptyClaim reports whether the model's text references no rule at all:
 // no placeholder and no known decision label from the closed vocabulary.
 func hasEmptyClaim(text string, labels map[string]bool) bool {

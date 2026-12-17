@@ -190,12 +190,12 @@ func (s *DecisionExplanationService) Explain(ctx context.Context, decisionID id.
 	if a.status == ExplanationAnswered {
 		// The answer passed the status, citation and length checks. Now the
 		// text itself: no fabricated label, no advice wording, no digit
-		// outside a placeholder, no placeholder we did not offer, and no
-		// text that references no rule at all. Only then are the figures
-		// put in.
+		// outside a placeholder, no placeholder we did not offer, no raw
+		// code such as CUSTOMER_CHARGE, and no text that references no rule
+		// at all. Only then are the figures put in.
 		labels := decisionLabels(rd)
 		outside := placeholderRE.ReplaceAllString(a.explanation, " ")
-		if hasFabricatedClaim(outside, labels) || hasAdviceWording(outside) {
+		if hasFabricatedClaim(outside, labels) || hasAdviceWording(outside) || hasRawCode(outside, labels) {
 			a = unusableAnswer()
 		} else {
 			filled, ok := fillPlaceholders(a.explanation, built.values)
