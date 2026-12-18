@@ -9555,8 +9555,11 @@ type DecisionExplanation struct {
 	// ReviewReason Present unless `status` is `ANSWERED`. With `REVIEW_REQUIRED`: `AI_GATEWAY_UNAVAILABLE`,
 	// `AI_GATEWAY_NOT_CONFIGURED`, `AI_GATEWAY_REPLY_UNEVIDENCED`, `AI_EXPLANATION_REPLY_UNUSABLE` (a reply with
 	// no usable status, no citation, a citation to a decision that was not sent, or text that holds a digit,
-	// a number written in words, a percent sign, a control character other than the line break, or a
-	// placeholder that was not offered) or `AI_EXPLANATION_NOT_SUPPORTED` (a
+	// a number written in words other than "zero-rated", a percent sign, a control character other than the
+	// line break, a raw code, a plain-word claim about the customer role, supply, legal reason, treatment,
+	// kind of rate or situs outcome that is not the decision's own, an id-shaped token that is not the
+	// decision's own, advice or causal wording, no rule named, or a placeholder that was not offered) or
+	// `AI_EXPLANATION_NOT_SUPPORTED` (a
 	// decision with no location-aware document, or too many components to send). With `ABSTAINED`:
 	// `AI_EXPLANATION_ABSTAINED` or `AI_EXPLANATION_REFUSED`.
 	ReviewReason *string                   `json:"reviewReason,omitempty"`

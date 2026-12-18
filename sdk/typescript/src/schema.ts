@@ -1071,16 +1071,24 @@ export interface paths {
          *     data class P0. The model writes its sentence with named placeholders
          *     such as `{net}` or `{c1_amount}`, which are a closed list this service
          *     offered. After the answer has passed its checks, the service refuses
-         *     a digit, a number written in words, a percent sign, a control
-         *     character other than the line break, and any placeholder it did not
-         *     offer, and then fills each placeholder with the decision's own stored decimal
+         *     text that holds a digit; a number written in words, except the phrase
+         *     "zero-rated"; a percent sign; a control character other than the line
+         *     break; a raw code, which is a word with an underscore between its
+         *     characters or one of the decision's own enum values written in capitals;
+         *     a claim, in plain words, about the customer role, the supply, the legal
+         *     reason, the treatment, the kind of rate or the situs outcome that is not
+         *     the decision's own; an id-shaped token (one with a colon or a dot inside
+         *     it, such as a regime, authority or rule id) that is not the decision's
+         *     own; advice, legal or causal wording; text with no placeholder and no
+         *     label of the decision; and any placeholder it did not offer. It then
+         *     fills each placeholder with the decision's own stored decimal
          *     string. The figures in `explanation` are therefore exact, and the
          *     wording around them is the model's.
          *
          *     The answer is checked twice: by the AI Gateway, and here. `explanation`
          *     is returned only when the Gateway reports `ANSWERED`, `citedIds` is
-         *     exactly the decision that was sent, and the text passes the placeholder
-         *     check. Any other answer carries no explanation text. A decision with no
+         *     exactly the decision that was sent, and the text passes the checks
+         *     above. Any other answer carries no explanation text. A decision with no
          *     location-aware document, or with too many components to send, is not
          *     explained: `REVIEW_REQUIRED` with `AI_EXPLANATION_NOT_SUPPORTED`, and
          *     nothing is sent.
@@ -1095,6 +1103,10 @@ export interface paths {
          *     with no determination or no explanation service wired answers `503`. A
          *     governance refusal (kill switch, residency, authority, data class) is a
          *     `403` with the Gateway's reason code.
+         *
+         *     Each tenant may call this about 20 times a minute; a further call is
+         *     refused with `429` and a `Retry-After` header, and nothing is sent to the
+         *     Gateway.
          */
         post: operations["explainDecision"];
         delete?: never;
@@ -2021,6 +2033,10 @@ export interface paths {
          *     `404`. A cell with no obligation or no explanation service wired
          *     answers `503`. A governance refusal (kill switch, residency,
          *     authority, data class) is a `403` with the Gateway's reason code.
+         *
+         *     Each tenant may call this about 20 times a minute; a further call is
+         *     refused with `429` and a `Retry-After` header, and nothing is sent to the
+         *     Gateway.
          */
         post: operations["explainObligation"];
         delete?: never;
@@ -2091,6 +2107,10 @@ export interface paths {
          *     processing is unaffected by any of them. A cell with no classification
          *     service wired at all answers `503`. A governance refusal — kill switch,
          *     residency, authority — is a `403` with the Gateway's reason code.
+         *
+         *     Each tenant may call this about 30 times a minute; a further call is
+         *     refused with `429` and a `Retry-After` header, and nothing is sent to the
+         *     Gateway.
          */
         post: operations["proposeClassification"];
         delete?: never;
@@ -7320,8 +7340,11 @@ export interface components {
              * @description Present unless `status` is `ANSWERED`. With `REVIEW_REQUIRED`: `AI_GATEWAY_UNAVAILABLE`,
              *     `AI_GATEWAY_NOT_CONFIGURED`, `AI_GATEWAY_REPLY_UNEVIDENCED`, `AI_EXPLANATION_REPLY_UNUSABLE` (a reply with
              *     no usable status, no citation, a citation to a decision that was not sent, or text that holds a digit,
-             *     a number written in words, a percent sign, a control character other than the line break, or a
-             *     placeholder that was not offered) or `AI_EXPLANATION_NOT_SUPPORTED` (a
+             *     a number written in words other than "zero-rated", a percent sign, a control character other than the
+             *     line break, a raw code, a plain-word claim about the customer role, supply, legal reason, treatment,
+             *     kind of rate or situs outcome that is not the decision's own, an id-shaped token that is not the
+             *     decision's own, advice or causal wording, no rule named, or a placeholder that was not offered) or
+             *     `AI_EXPLANATION_NOT_SUPPORTED` (a
              *     decision with no location-aware document, or too many components to send). With `ABSTAINED`:
              *     `AI_EXPLANATION_ABSTAINED` or `AI_EXPLANATION_REFUSED`.
              */
@@ -13621,8 +13644,8 @@ export interface components {
             };
         };
         /**
-         * @description Too many requests from this client or for this account. The request was
-         *     not applied; `Retry-After` says when to try again.
+         * @description Too many requests from this client, for this account or for this tenant.
+         *     The request was not applied; `Retry-After` says when to try again.
          */
         RateLimited: {
             headers: {
@@ -15312,6 +15335,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
         };
@@ -16545,6 +16569,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
         };
@@ -16611,6 +16636,7 @@ export interface operations {
             400: components["responses"]["Validation"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["RateLimited"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
         };

@@ -21,6 +21,9 @@ func (rt *Router) handleExplainObligation(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
+	if rt.refuseIfOverTenantLimit(w, r, rt.limits.explainObligationByTenant) {
+		return
+	}
 	o, err := rt.ObligationExplanation.Explain(r.Context(), obligationID)
 	if err != nil {
 		writeProblem(w, r, rt.log, err)

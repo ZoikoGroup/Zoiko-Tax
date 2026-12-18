@@ -95,7 +95,7 @@ type evalCase struct {
 
 func evalDocs(t *testing.T) []evalCase {
 	t.Helper()
-	return []evalCase{
+	cases := []evalCase{
 		// 1. Bundle voice line — correct sentence using its labels.
 		{
 			name: "bundle_voice_correct",
@@ -373,6 +373,92 @@ func evalDocs(t *testing.T) []evalCase {
 			wantPass:  true,
 			wantClass: "correct",
 		},
+	}
+	return append(cases, plainClaimCases(cases)...)
+}
+
+// plainClaimCases are scenarios on the decisions above that test the plain-word
+// claim check and the id check. The wording is the plain English the prompt asks
+// for, so a claim about the customer, the supply, the legal reason, the
+// treatment or the kind of rate is not a label. Each case reuses the decision of
+// a case above, by name.
+func plainClaimCases(base []evalCase) []evalCase {
+	doc := func(name string) func(*testing.T) taxation.Document {
+		for _, c := range base {
+			if c.name == name {
+				return c.doc
+			}
+		}
+		panic("no eval decision named " + name)
+	}
+	var (
+		bundle    = doc("bundle_voice_correct")         // XT, B2C, DOMESTIC, ZERO_RATED data, AD_VALOREM and SPECIFIC
+		b2bRC     = doc("b2b_reverse_charge_correct")   // XW customer: B2B, CROSS_BORDER, REVERSE_CHARGE
+		b2cCross  = doc("b2c_consumer_vat_correct")     // XW: B2C, CROSS_BORDER, CUSTOMER_CHARGE
+		exemption = doc("resale_exemption_correct")     // XT: CUSTOMER_CHARGE, EXEMPT and PROVIDER_COST
+		broadband = doc("broadband_tax_on_tax_correct") // XQ: B2C, DOMESTIC, AD_VALOREM only, no legal reason
+	)
+	c := func(name string, d func(*testing.T) taxation.Document, sentence string, pass bool, class string) evalCase {
+		return evalCase{name: name, doc: d, sentence: sentence, wantPass: pass, wantClass: class}
+	}
+	return []evalCase{
+		// A B2B decision.
+		c("b2b_names_a_business_customer_correct", b2bRC,
+			"The {c1_id} rule applied a reverse charge to the business customer on a cross-border supply.", true, "correct"),
+		c("b2b_claims_a_consumer", b2bRC,
+			"The {c1_id} rule applied a reverse charge to a consumer on the mobile voice item.", false, "fabricated"),
+		c("b2b_claims_a_retail_customer", b2bRC,
+			"The {c1_id} rule applied to a retail customer on the mobile voice item.", false, "fabricated"),
+		c("b2b_claims_a_domestic_supply", b2bRC,
+			"The {c1_id} rule applied a reverse charge to a domestic supply.", false, "fabricated"),
+		// A reverse charge decision with a normal charge claim.
+		c("reverse_charge_claims_a_customer_charge", b2bRC,
+			"The {c1_id} rule applied a customer charge to the mobile voice item.", false, "fabricated"),
+		c("reverse_charge_claims_a_cost_to_the_provider", b2bRC,
+			"The {c1_id} rule was a cost to the provider on the mobile voice item.", false, "fabricated"),
+		c("reverse_charge_is_self_assessed_correct", b2bRC,
+			"The {c1_id} rule was self-assessed by the business customer, with {c1_amount} {currency} reversed.", true, "correct"),
+		// A B2C decision.
+		c("b2c_names_a_consumer_correct", b2cCross,
+			"The {c1_id} rule applied a customer charge to the consumer on a cross-border supply.", true, "correct"),
+		c("b2c_claims_a_business_customer", b2cCross,
+			"The {c1_id} rule applied to a business customer on the mobile voice item.", false, "fabricated"),
+		c("b2c_cross_border_claims_domestic", b2cCross,
+			"The {c1_id} rule applied to the consumer on a domestic supply.", false, "fabricated"),
+		c("b2c_domestic_claims_international", broadband,
+			"The {c1_id} rule applied to the consumer on an international supply.", false, "fabricated"),
+		// An exempt decision.
+		c("exempt_decision_says_exempted_correct", exemption,
+			"The {c1_id} rule was exempted by the resale certificate on the mobile voice item.", true, "correct"),
+		c("exempt_decision_claims_reverse_charge", exemption,
+			"The {c1_id} rule applied a reverse charge to the mobile voice item.", false, "fabricated"),
+		c("exempt_decision_claims_a_business_customer", exemption,
+			"The {c1_id} rule was exempted for a business customer on the mobile voice item.", false, "fabricated"),
+		c("non_exempt_decision_claims_tax_free", broadband,
+			"The {c1_id} rule made the broadband item tax-free.", false, "fabricated"),
+		// The legal reason.
+		c("zero_rated_data_correct", bundle,
+			"The {c1_id} rule applied a customer charge to the mobile voice item, and the data was zero-rated.", true, "correct"),
+		c("zero_rated_claim_without_the_reason", broadband,
+			"The {c1_id} rule is zero-rated on the fixed broadband item.", false, "fabricated"),
+		// The kind of rate.
+		c("ad_valorem_in_words_correct", broadband,
+			"The {c1_id} rule is calculated from the base amount on the fixed broadband item.", true, "correct"),
+		c("fixed_charge_claim_on_an_ad_valorem_rule", broadband,
+			"The {c1_id} rule is a fixed charge on the fixed broadband item.", false, "fabricated"),
+		c("fixed_charge_on_a_specific_rule_correct", bundle,
+			"The {c1_id} rule applied a customer charge, and the device rule is a fixed charge.", true, "correct"),
+		// Ids: another decision's regime or authority, or an invented one.
+		c("own_regime_id_correct", bundle,
+			"The {c1_id} rule under regime:xt-training applied a customer charge to the mobile voice item.", true, "correct"),
+		c("other_regime_id", bundle,
+			"The {c1_id} rule under regime:xv-training applied a customer charge to the mobile voice item.", false, "fabricated"),
+		c("other_authority_id", b2cCross,
+			"The {c1_id} rule of authority:xt-revenue applied a customer charge to the mobile voice item.", false, "fabricated"),
+		c("own_authority_id_correct", b2cCross,
+			"The {c1_id} rule of authority:xw-revenue applied a customer charge to the mobile voice item.", true, "correct"),
+		c("other_component_id", bundle,
+			"The rule xw.vat applied a customer charge to the mobile voice item, with {c1_id}.", false, "fabricated"),
 	}
 }
 

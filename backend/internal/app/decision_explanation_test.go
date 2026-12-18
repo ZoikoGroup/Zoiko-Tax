@@ -112,7 +112,16 @@ type decisionRig struct {
 
 func newDecisionRig(t *testing.T, text string) *decisionRig {
 	t.Helper()
+	return newDecisionRigFor(t, text, nil)
+}
+
+// newDecisionRigFor is newDecisionRig with the decision changed first.
+func newDecisionRigFor(t *testing.T, text string, change func(*app.RecordedDecision)) *decisionRig {
+	t.Helper()
 	rd := syntheticDecision(t, tenantID)
+	if change != nil {
+		change(&rd)
+	}
 	transport := &gatewaytest.Fake{Reply: decisionReply(rd.Record.DecisionID.String(), text)}
 	client := explainClient(t, transport, decisionPolicy(t), explainCell, nil)
 	return &decisionRig{svc: app.NewDecisionExplanationService(client, decisionReaderStub{rd: rd, scoped: true}), transport: transport, rd: rd}
@@ -380,6 +389,279 @@ func TestAnInvisibleCharacterBesideANumberWordDoesNotHideIt(t *testing.T) {
 			}
 			if o.Status != app.ExplanationReviewRequired || o.ReviewReason != ai.ReasonExplanationReplyUnusable || o.Explanation != "" {
 				t.Fatalf("outcome = %+v, want the number word refused", o)
+			}
+		})
+	}
+}
+
+// "zero-rated" is a tax treatment, not a figure the model wrote, so exactly that
+// phrase (hyphen or one space, any case, a whole word on both sides) is let
+// through, as the gateway does. Every other number word is still refused. Each
+// text carries a placeholder so the "names no rule" check is not what decides.
+func TestZeroRatedIsAllowedAndEveryOtherNumberWordIsStillRefused(t *testing.T) {
+	for name, text := range map[string]string{
+		"hyphen":        "The data service is zero-rated on {net}.",
+		"space":         "Zero rated for data on {net}.",
+		"capitals":      "ZERO-RATED on {net}.",
+		"mixed case":    "The rule is Zero-Rated on {net}.",
+		"at the end":    "{net} is zero-rated",
+		"twice":         "Zero-rated data, and zero rated voice, on {net}.",
+		"with a figure": "{c1_id} is zero-rated on {net}, charged {c1_amount}.",
+		// "nonzero" is one word and not a number word, so this never was refused;
+		// the gateway lets it through too. It is pinned here so a change is seen.
+		"nonzero-rated is not a number word": "The data is nonzero-rated on {net}.",
+	} {
+		t.Run("answered/"+name, func(t *testing.T) {
+			rig := newDecisionRigFor(t, text, zeroRatedDecision)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationAnswered || o.Explanation == "" {
+				t.Fatalf("outcome = %+v, want zero-rated answered", o)
+			}
+		})
+	}
+	for name, text := range map[string]string{
+		"zero alone":                "A charge of zero on {net}.",
+		"zero then another word":    "Zero charge on {net}.",
+		"zero-rated then a number":  "The data is zero-rated two on {net}.",
+		"zero-rated hyphen number":  "The data is zero-rated-two on {net}.",
+		"number then zero-rated":    "The data is two zero-rated on {net}.",
+		"zero-rated and zero":       "The data is zero-rated and zero on {net}.",
+		"not the full word":         "The data is zero-rate on {net}.",
+		"followed by a letter":      "The data is zero-ratedtwo on {net}.",
+		"followed by a letter, end": "The data is zero-rated" + "s on {net}.",
+		"two spaces":                "The data is zero  rated on {net}.",
+		"underscore":                "The data is zero_rated on {net}.",
+		"soft hyphen":               "The data is zero\u00ADrated on {net}.",
+		"zero-width space":          "The data is zero\u200Brated on {net}.",
+		"zero-width space after":    "The data is zero-rated\u200Btwo on {net}.",
+		"percent beside it":         "The data is zero-rated percent on {net}.",
+		"placeholder inside":        "The data is zero-{net}rated here.",
+		"placeholder before hyphen": "The data is zero{net}-rated here.",
+		"placeholder inside two":    "A rate of t{net}wo on {net}.",
+	} {
+		t.Run("refused/"+name, func(t *testing.T) {
+			rig := newDecisionRigFor(t, text, zeroRatedDecision)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationReviewRequired || o.ReviewReason != ai.ReasonExplanationReplyUnusable || o.Explanation != "" {
+				t.Fatalf("outcome = %+v, want the number word refused", o)
+			}
+		})
+	}
+}
+
+// The prompt asks for plain words. A raw code such as CUSTOMER_CHARGE in the
+// sentence looks like a leak on the screen, so it is refused: a word with an
+// underscore between its letters, in any case, and the decision's own one-word
+// enum values written in capitals. Plain words and the ids written through a
+// placeholder are not touched. The rig's decision is a voice line with a
+// CUSTOMER_CHARGE component and the state RESOLVED.
+func TestARawCodeInTheSentenceIsRefused(t *testing.T) {
+	for name, text := range map[string]string{
+		"treatment code":        "The rule is CUSTOMER_CHARGE on {net}.",
+		"code not in decision":  "PROVIDER_COST for {c1_id}",
+		"two service codes":     "MOBILE_VOICE and MOBILE_DATA on {net}",
+		"rate kind code":        "AD_VALOREM on {net}",
+		"zero rated code":       "ZERO_RATED on {net}",
+		"reverse charge code":   "REVERSE_CHARGE on {net}",
+		"tax type code":         "{c1_id} is a TELECOM_TAX on {net}.",
+		"mixed case code":       "Customer_Charge on {net}",
+		"lower case code":       "customer_charge on {net}",
+		"code in a bracket":     "The rule {c1_id} (treatment: CUSTOMER_CHARGE) applied on {net}.",
+		"one-word enum value":   "The state is RESOLVED on {net}.",
+		"enum value, one word":  "The decision is RESOLVED for {c1_id}.",
+		"zero-width after":      "The rule is CUSTOMER\u200B_CHARGE on {net}.",
+		"zero-width before":     "The rule is CUSTOMER_\u200BCHARGE on {net}.",
+		"soft hyphen":           "The rule is CUSTOMER_CH\u00ADARGE on {net}.",
+		"combining mark":        "The rule is CUSTOMER_C\u0301HARGE on {net}.",
+		"inside a one-word one": "The state is RESOLV\u200BED on {net}.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newDecisionRig(t, text)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationReviewRequired || o.ReviewReason != ai.ReasonExplanationReplyUnusable || o.Explanation != "" {
+				t.Fatalf("outcome = %+v, want the raw code refused", o)
+			}
+		})
+	}
+}
+
+// zeroRatedDecision gives the rig's rule the legal reason ZERO_RATED and adds a
+// second rule that is a PROVIDER_COST, as a real voice line has, so that saying
+// "zero-rated" or "a cost to the provider" is a claim the decision supports.
+func zeroRatedDecision(rd *app.RecordedDecision) {
+	it := &rd.Result.Document.Items[0]
+	it.Components[0].LegalReason = "ZERO_RATED"
+	second := it.Components[0]
+	second.ID, second.Name, second.Treatment, second.LegalReason = "xt.sector-contribution", "XT sector contribution", "PROVIDER_COST", ""
+	it.Components = append(it.Components, second)
+}
+
+func TestPlainWordsAreNotRefusedAsRawCodes(t *testing.T) {
+	for name, text := range map[string]string{
+		"voice tax in plain words":  "The voice tax {c1_id} was charged to the customer on {net}.",
+		"zero-rated":                "The data service is zero-rated on {net}.",
+		"cost to the provider":      "The sector contribution is a cost to the provider {c1_id}.",
+		"customer charge in words":  "The {c1_id} customer charge applied to the mobile voice line on {net}.",
+		"label words in lower case": "The decision is resolved and domestic, the customer is a consumer and the supply a service, with the seller recorded.",
+		"capitals that are a name":  "The XT voice tax {c1_id} applied on {net}.",
+		"capitalised sentence":      "Voice tax {c1_id} was charged to the Customer on {net}.",
+		"an enum value, mixed case": "The state is Resolved on {net}.",
+		"underscores at the edges":  "The rule {c1_id} was _charged_ on {net}.",
+		"a lone underscore":         "The rule {c1_id} applied _ on {net}.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newDecisionRigFor(t, text, zeroRatedDecision)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationAnswered || o.Explanation == "" {
+				t.Fatalf("outcome = %+v, want the plain wording answered", o)
+			}
+		})
+	}
+}
+
+// The model is told to write plain words, so a claim about the customer, the
+// supply, the legal reason, the treatment or the kind of rate can come as plain
+// English and not as a label. A plain word for a value this decision does not
+// have is as fabricated as the label would be. The rig's decision is a B2C
+// customer, an AD_VALOREM CUSTOMER_CHARGE rule, no legal reason, with the
+// situs outcome DOMESTIC and the ids regime:xt-training, authority:xt-revenue,
+// training-consumer and xt.voice-tax.
+func TestAPlainWordForAValueTheDecisionLacksIsRefused(t *testing.T) {
+	for name, text := range map[string]string{
+		"business customer":           "The {c1_id} rule applied to a business customer on {net}.",
+		"business customers":          "The {c1_id} rule applied to business customers on {net}.",
+		"business buyer":              "The {c1_id} rule applied to the business buyer on {net}.",
+		"business to business":        "This is a business-to-business sale, {c1_id}, on {net}.",
+		"cross-border":                "A cross-border supply, {c1_id}, on {net}.",
+		"cross border":                "A cross border supply, {c1_id}, on {net}.",
+		"international":               "An international sale, {c1_id}, on {net}.",
+		"foreign":                     "The foreign buyer paid the {c1_id} rule on {net}.",
+		"overseas":                    "An overseas sale, {c1_id}, on {net}.",
+		"zero-rated":                  "The {c1_id} rule is zero-rated on {net}.",
+		"out of scope":                "The sale is out of scope for {c1_id} on {net}.",
+		"tax-free":                    "The sale is tax-free under {c1_id} on {net}.",
+		"exempted":                    "The sale was exempted by {c1_id} on {net}.",
+		"cost to the provider":        "The {c1_id} rule is a cost to the provider on {net}.",
+		"self-assessed":               "The {c1_id} rule was self-assessed on {net}.",
+		"flat fee":                    "The {c1_id} rule is a flat fee on {net}.",
+		"fixed charge":                "The {c1_id} rule is a fixed charge on {net}.",
+		"insufficient evidence":       "There was insufficient evidence for {c1_id} on {net}.",
+		"dataset defect":              "A dataset defect affected {c1_id} on {net}.",
+		"zero-width inside a phrase":  "The {c1_id} rule applied to an inter\u200Bnational sale on {net}.",
+		"zero-width inside business":  "The {c1_id} rule applied to a busi\u200Bness customer on {net}.",
+		"soft hyphen inside consumer": "The {c1_id} rule applied to a cross-bor\u00ADder sale on {net}.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newDecisionRig(t, text)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationReviewRequired || o.ReviewReason != ai.ReasonExplanationReplyUnusable || o.Explanation != "" {
+				t.Fatalf("outcome = %+v, want the fabricated plain-word claim refused", o)
+			}
+		})
+	}
+}
+
+// Plain words that do state something the decision has, and neutral English,
+// still pass.
+func TestPlainWordsForValuesTheDecisionHasStillPass(t *testing.T) {
+	for name, text := range map[string]string{
+		"the customer is a consumer":   "The {c1_id} rule applied to the consumer on {net}.",
+		"a retail customer is B2C":     "The {c1_id} rule applied to a retail customer on {net}.",
+		"domestic":                     "A domestic supply, {c1_id}, on {net}.",
+		"calculated from the base":     "The {c1_id} rule is calculated from the base amount on {net}.",
+		"ad valorem in words":          "The {c1_id} rule is an ad valorem charge on {net}.",
+		"charged to the customer":      "The {c1_id} rule was charged to the customer on {net}.",
+		"business as a plain word":     "The business rules say the {c1_id} voice charge applies on {net}.",
+		"private as a plain word":      "A private note: the {c1_id} rule applied on {net}.",
+		"international as part":        "The {c1_id} rule applied to a voice service on {net}, with the Internationale label unchanged.",
+		"negated claim":                "The {c1_id} rule is not a cost to the provider and it is not cross-border on {net}.",
+		"negated flat":                 "The {c1_id} rule is not a flat fee on {net}.",
+		"own regime id":                "The {c1_id} rule under regime:xt-training applied on {net}.",
+		"own authority id":             "The {c1_id} rule of authority:xt-revenue applied on {net}.",
+		"own component id":             "The rule xt.voice-tax applied on {net}.",
+		"own situs rule in brackets":   "The {c1_id} rule (training-consumer) applied on {net}.",
+		"a regime id in other case":    "The {c1_id} rule under Regime:XT-Training applied on {net}.",
+		"a label then a colon":         "Summary: net {net}, voice: the rule {c1_id}.",
+		"initials with dots":           "The {c1_id} rule applied to U.S. customers, e.g. voice, i.e. mobile, on {net}.",
+		"a full stop at the end":       "The {c1_id} rule applied on {net}.",
+		"a full stop and no space":     "The {c1_id} rule applied on {net}.The next line follows.",
+		"etc. in a list":               "The {c1_id} rule, the voice tax, etc. applied on {net}.",
+		"ellipsis":                     "The {c1_id} rule applied... on {net}.",
+		"a colon before a placeholder": "Tax: {c1_amount}, rule: {c1_id}.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newDecisionRig(t, text)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationAnswered || o.Explanation == "" {
+				t.Fatalf("outcome = %+v, want the wording to pass", o)
+			}
+		})
+	}
+}
+
+// An id written out as an id must be one of this decision's own. A regime, an
+// authority or a component of another decision, or one that does not exist, is
+// refused. Ordinary punctuation is not an id.
+func TestAnIdThatIsNotTheDecisionsOwnIsRefused(t *testing.T) {
+	for name, text := range map[string]string{
+		"other regime":              "The {c1_id} rule under regime:xq-training applied on {net}.",
+		"invented regime":           "The {c1_id} rule under regime:made-up applied on {net}.",
+		"other authority":           "The {c1_id} rule of authority:other-board applied on {net}.",
+		"other component":           "The rule xt.data-tax applied on {net}.",
+		"other component in a list": "The rules xt.voice-tax, xt.data-tax and {c1_id} applied on {net}.",
+		"in brackets":               "The {c1_id} rule (regime:xq-training) applied on {net}.",
+		"after a comma":             "The {c1_id} rule applied,regime:xq-training, on {net}.",
+		"with a capital":            "The {c1_id} rule under Regime:XQ-Training applied on {net}.",
+		"a url":                     "See www.example.com for {c1_id} on {net}.",
+		"zero-width after colon":    "The {c1_id} rule under regime:\u200Bxq-training applied on {net}.",
+		"zero-width inside id":      "The {c1_id} rule under regime:xq\u200B-training applied on {net}.",
+		"soft hyphen in a dot id":   "The rule xt.da\u00ADta-tax applied on {net}.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newDecisionRig(t, text)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationReviewRequired || o.ReviewReason != ai.ReasonExplanationReplyUnusable || o.Explanation != "" {
+				t.Fatalf("outcome = %+v, want the foreign id refused", o)
+			}
+		})
+	}
+}
+
+// A digit is refused wherever it is, "zero-rated" or not.
+func TestZeroRatedDoesNotLetADigitThrough(t *testing.T) {
+	for name, text := range map[string]string{
+		"digit beside it": "The data is zero-rated 0 on {net}.",
+		"percent sign":    "The data is zero-rated at 0% on {net}.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newDecisionRig(t, text)
+			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationReviewRequired || o.Explanation != "" {
+				t.Fatalf("outcome = %+v, want it refused", o)
 			}
 		})
 	}
