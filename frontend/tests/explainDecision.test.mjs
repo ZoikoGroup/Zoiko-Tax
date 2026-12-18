@@ -14,7 +14,7 @@ import { copyFor, DecisionExplainCard, ExactFigures } from '../src/pages/determi
 import { exactNoteFor, sentenceHasFigure, viewOfDecisionExplanation } from '../src/pages/determine/viewOfDecisionExplanation.ts'
 import { ExplanationBody } from '../src/pages/obligations/ObligationExplainPanel.tsx'
 import { viewOfExplanationWaiting } from '../src/pages/obligations/viewOfExplanation.ts'
-import { SLOW_AFTER_MS } from '../src/pages/intelligence/viewOfProposal.ts'
+import { SLOW_AFTER_MS, TOO_MANY_SENTENCE } from '../src/pages/intelligence/viewOfProposal.ts'
 
 const ID = '01920a4d-1b2c-7d3e-8f40-5a6b7c8d9e02'
 const TEXT = 'The rule xt.voice-tax charged 3.20 USD.'
@@ -205,5 +205,57 @@ describe('the panel source', () => {
   })
   test('the panel reads no figure from the service reply: the figures it shows come from the document', () => {
     assert.ok(!/reply\./.test(read('DecisionExplainPanel.tsx')))
+  })
+})
+
+// A 429 means the service answered and asked the person to wait. The decision screen reuses the
+// obligation view's words, so it must say the same thing, without the words "obligation" or "row".
+describe('too many requests (429) on a decision', () => {
+  const limited = (extra = {}, reasonCode = 'RATE_LIMITED') =>
+    ({ kind: 'failure', error: Object.assign(new Error(`POST failed ${MARKER}`), { status: 429, reasonCode, ...extra }) })
+
+  test('with a retryAfter of 30 seconds it says how long to wait', () => {
+    const v = view(limited({ retryAfter: 30 }))
+    assert.equal(v.state, 'failed')
+    assert.equal(v.headline, 'Too many requests')
+    assert.equal(v.sentence, 'Too many requests. Wait about 30 seconds, then try again.')
+    assert.equal(v.explanation, null)
+    assert.deepEqual(v.citedIds, [])
+  })
+  test('with no retryAfter it uses the classification screen\'s sentence', () => {
+    assert.equal(view(limited()).sentence, TOO_MANY_SENTENCE)
+    assert.equal(view(limited()).headline, 'Too many requests')
+  })
+  test('a retryAfter that is zero, negative, not finite, too long or not a number gives the same sentence', () => {
+    for (const retryAfter of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, 100000, '30', null, undefined, {}]) {
+      assert.equal(view(limited({ retryAfter })).sentence, TOO_MANY_SENTENCE, String(retryAfter))
+    }
+  })
+  test('a person may try again, and the panel offers the button', () => {
+    const v = view(limited({ retryAfter: 30 }))
+    assert.equal(v.retry, true)
+    const html = body(v)
+    assert.match(html, /Too many requests/)
+    assert.match(html, /Wait about 30 seconds, then try again\./)
+    assert.match(html, /Try again/)
+  })
+  test('it shows no status, no reason code, no error text, no "obligation" or "row", and not the other wordings', () => {
+    for (const e of [limited({ retryAfter: 30 }), limited(), limited({ retryAfter: 0 })]) {
+      const v = view(e)
+      const shown = `${v.headline} ${v.sentence}`
+      assert.ok(!shown.includes(MARKER) && !/429|RATE_LIMITED|[A-Z]{2,}_[A-Z_]+/.test(shown), shown)
+      assert.ok(!/obligation|\brow\b|reach|had a problem|could not be read/i.test(shown), shown)
+    }
+  })
+  test('the other failures are as they were', () => {
+    assert.equal(view(apiError(500, 'INTERNAL_ERROR')).headline, 'The service had a problem')
+    assert.equal(view(apiError(503, 'UNAVAILABLE')).headline, 'Explanations are not available here')
+    assert.equal(view(apiError(404, 'NOT_FOUND')).headline, 'This decision was not found')
+    assert.equal(view({ kind: 'failure', error: Object.assign(new Error('x'), { status: undefined, cause: new TypeError('Failed to fetch') }) }).headline,
+      'The service could not be reached')
+    for (const status of [500, 503, 404]) {
+      const withHeader = view({ kind: 'failure', error: Object.assign(new Error('x'), { status, reasonCode: 'X_CODE', retryAfter: 30 }) })
+      assert.equal(withHeader.sentence, view(apiError(status)).sentence)
+    }
   })
 })

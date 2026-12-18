@@ -6,7 +6,7 @@ import { describe, test } from 'node:test'
 import { AI_LABEL } from '../src/components/ai/aiLabel.ts'
 import { TEST_RUNTIME_TEXT, UNKNOWN_SOURCE_TEXT } from '../src/components/ai/provenanceNote.ts'
 
-import { SLOW_AFTER_MS } from '../src/pages/intelligence/viewOfProposal.ts'
+import { SLOW_AFTER_MS, TOO_MANY_SENTENCE, viewOfProposal } from '../src/pages/intelligence/viewOfProposal.ts'
 import { viewOfExplanation, viewOfExplanationWaiting } from '../src/pages/obligations/viewOfExplanation.ts'
 
 const ROW = '01920a4d-1b2c-7d3e-8f40-5a6b7c8d9e01'
@@ -375,5 +375,72 @@ describe('the panel and the page', () => {
     assert.ok(src.indexOf('view.sourceNote') < src.indexOf('{view.explanation}') && src.indexOf('{view.explanation}') < src.indexOf('{AI_LABEL}'))
     // The panel does not read the ids itself.
     assert.ok(!/provenanceKind|provenanceNote|modelProfile|providerProfile/.test(src))
+  })
+})
+
+// A 429 means the service answered and asked the person to wait, so it is not "could not be
+// reached" and not "the service had a problem". The SDK puts the Retry-After header on the
+// error as a number of seconds, or leaves it undefined.
+describe('too many requests (429)', () => {
+  const limited = (extra = {}, reasonCode = 'RATE_LIMITED') =>
+    ({ kind: 'failure', error: Object.assign(new Error(`POST failed ${MARKER}`), { status: 429, reasonCode, ...extra }) })
+
+  test('with a retryAfter of 30 seconds it says how long to wait', () => {
+    const v = view(limited({ retryAfter: 30 }))
+    assert.equal(v.state, 'failed')
+    assert.equal(v.headline, 'Too many requests')
+    assert.equal(v.sentence, 'Too many requests. Wait about 30 seconds, then try again.')
+    assert.equal(v.explanation, null)
+  })
+  test('one second is singular', () => {
+    assert.equal(view(limited({ retryAfter: 1 })).sentence, 'Too many requests. Wait about 1 second, then try again.')
+  })
+  test('with no retryAfter it uses the classification screen\'s sentence', () => {
+    const v = view(limited())
+    assert.equal(v.sentence, TOO_MANY_SENTENCE)
+    assert.equal(v.sentence, 'Too many requests. Wait a moment, then try again.')
+    const proposal = viewOfProposal({ kind: 'failure', error: { status: 429 } }, 2000)
+    assert.equal(proposal.sentence, v.sentence)
+    assert.equal(proposal.headline, v.headline)
+  })
+  test('a retryAfter that is zero, negative, not finite, too long or not a number gives the same sentence', () => {
+    for (const retryAfter of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, 100000, '30', null, undefined, {}, [30], true]) {
+      assert.equal(view(limited({ retryAfter })).sentence, TOO_MANY_SENTENCE, String(retryAfter))
+    }
+  })
+  test('it is the same whatever the reason code is, or whether there is one (a proxy may answer 429)', () => {
+    for (const reasonCode of [undefined, 'X_CODE', 'AI_SOMETHING']) {
+      const v = view(limited({ retryAfter: 30 }, reasonCode))
+      assert.equal(v.headline, 'Too many requests')
+      assert.equal(v.sentence, 'Too many requests. Wait about 30 seconds, then try again.')
+    }
+  })
+  test('a person may try again: asking costs nothing while the limit holds', () => {
+    assert.equal(view(limited({ retryAfter: 30 })).retry, true)
+    assert.equal(view(limited()).retry, true)
+  })
+  test('it shows no status, no reason code and no error text, and not the other wordings', () => {
+    for (const e of [limited({ retryAfter: 30 }), limited(), limited({ retryAfter: 0 })]) {
+      const v = view(e)
+      const shown = `${v.headline} ${v.sentence} ${v.elapsed}`
+      assert.ok(!shown.includes(MARKER) && !/429|RATE_LIMITED|[A-Z]{2,}_[A-Z_]+/.test(shown), shown)
+      assert.ok(!/reach|had a problem|could not be read/i.test(shown), shown)
+    }
+  })
+  test('a retryAfter on any other status changes nothing', () => {
+    assert.equal(view(apiError(500, 'INTERNAL_ERROR')).sentence, 'The service had a problem. Try again in a moment.')
+    for (const status of [500, 503, 404, 401, 400]) {
+      const withHeader = view({ kind: 'failure', error: Object.assign(new Error('x'), { status, reasonCode: 'X_CODE', retryAfter: 30 }) })
+      const without = view(apiError(status))
+      assert.equal(withHeader.sentence, without.sentence)
+      assert.equal(withHeader.headline, without.headline)
+      assert.equal(withHeader.retry, without.retry)
+    }
+  })
+  test('the other failures are as they were', () => {
+    assert.equal(view(apiError(500, 'INTERNAL_ERROR')).headline, 'The service had a problem')
+    assert.equal(view(apiError(503, 'UNAVAILABLE')).headline, 'Explanations are not available here')
+    assert.equal(view(apiError(404, 'NOT_FOUND')).headline, 'This obligation was not found')
+    assert.equal(view(transport({ cause: new TypeError('Failed to fetch') })).headline, 'The service could not be reached')
   })
 })

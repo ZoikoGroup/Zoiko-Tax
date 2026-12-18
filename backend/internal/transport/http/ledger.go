@@ -100,6 +100,9 @@ func (rt *Router) handleProposeClassification(w http.ResponseWriter, r *http.Req
 		writeProblem(w, r, rt.log, err)
 		return
 	}
+	if rt.refuseIfOverTenantLimit(w, r, rt.limits.proposeByTenant) {
+		return
+	}
 	o, err := rt.Classification.Propose(r.Context(), app.ProposeInput{SubjectRef: req.SubjectRef, Description: req.Description})
 	if err != nil {
 		writeProblem(w, r, rt.log, err)

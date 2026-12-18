@@ -21,6 +21,9 @@ func (rt *Router) handleExplainDecision(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
+	if rt.refuseIfOverTenantLimit(w, r, rt.limits.explainDecisionByTenant) {
+		return
+	}
 	o, err := rt.DecisionExplanation.Explain(r.Context(), decisionID)
 	if err != nil {
 		writeProblem(w, r, rt.log, err)
