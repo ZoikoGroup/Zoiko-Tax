@@ -132,6 +132,18 @@ def test_the_prompt_asks_for_no_digits_and_for_placeholders_and_gives_no_amounts
     assert "Cite the row's \"id\" in \"cited_ids\"" in prompt
 
 
+def test_the_prompt_does_not_fix_the_list_of_service_families_or_leave_out_treatments() -> None:
+    prompt = _profile()["system_prompt"]
+    # The service family is read from the row, so fixed broadband is not left to abstain.
+    assert "MOBILE_VOICE means" not in prompt
+    assert "whatever it is" in prompt
+    assert "fixed broadband" in prompt
+    # Reverse charge and exempt each have plain wording, and capital-letter codes are barred.
+    assert "REVERSE_CHARGE means self assessed" in prompt
+    assert "EXEMPT means exempted" in prompt
+    assert "never write a code in capital letters" in prompt
+
+
 # --- the status ---------------------------------------------------------------------------
 
 
