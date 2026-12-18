@@ -90,11 +90,14 @@ to the Model Gateway and, this time, on to Groq).
   page first shows "Still waiting for the AI" with "The AI is taking longer
   than usual." (the Go call times out at 5 seconds; the screen cuts off at
   10 seconds; source: `frontend/src/pages/intelligence/viewOfProposal.ts`,
-  `tests/test_slow_response_threshold.py`).
+  `frontend/tests/intelligence.test.mjs`).
 - **Time and concurrency limits**: the demo Gateway gives up on a model call
   after 4 seconds (starting point, to be re-checked after real models), and at most 8 model calls run at once. A call that hits
   either limit is refused with "model runtime unavailable" and one evidence
   record, and the screen ends in "The AI could not be reached", as above.
+  When all 8 slots are busy, the gRPC status is `RESOURCE_EXHAUSTED`; a timeout
+  or a provider error stays `UNAVAILABLE`. The reason (`AI_GATEWAY_UNAVAILABLE`)
+  and the detail text are the same for both.
 - **Confidence is a fixed placeholder** (`0.5000`, set in
   `groq_demo_runtime.py`). Groq returns no probability, so the number is not
   the model's score and means nothing. The Intelligence page does not show it:
