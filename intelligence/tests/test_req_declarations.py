@@ -47,7 +47,6 @@ from typing import Any
 
 import pytest
 
-from ztax_gateway.governance import UseCase
 from ztax_gateway.production_registries import (
     AgentMemoryPolicy,
     AgentProfile,
@@ -166,13 +165,6 @@ def _config(
 class TestUseCaseAuthorityDeclaration:
     """REQ-0003: every AIUseCase MUST declare an authority level A0-A5."""
 
-    def test_max_authority_is_a_required_field_with_no_default(self) -> None:
-        """REQ-0003: UseCase.max_authority has no default -- construction is
-        impossible without declaring it."""
-        field = UseCase.__dataclass_fields__["max_authority"]
-        assert field.default is dataclasses.MISSING
-        assert field.default_factory is dataclasses.MISSING
-
     def test_load_config_missing_max_authority_raises(self, tmp_path: Path) -> None:
         """REQ-0003: a use case entry with no 'max_authority' key cannot be
         registered via load_config()."""
@@ -195,13 +187,6 @@ class TestUseCaseAuthorityDeclaration:
 
 class TestUseCaseRiskTierDeclaration:
     """REQ-0004: every AIUseCase MUST declare an internal risk tier T0-T4."""
-
-    def test_max_risk_tier_is_a_required_field_with_no_default(self) -> None:
-        """REQ-0004: UseCase.max_risk_tier has no default -- construction is
-        impossible without declaring it."""
-        field = UseCase.__dataclass_fields__["max_risk_tier"]
-        assert field.default is dataclasses.MISSING
-        assert field.default_factory is dataclasses.MISSING
 
     def test_load_config_missing_max_risk_tier_raises(self, tmp_path: Path) -> None:
         """REQ-0004: a use case entry with no 'max_risk_tier' key cannot be

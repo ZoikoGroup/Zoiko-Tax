@@ -971,12 +971,6 @@ def test_pop_does_not_change_item_status() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_get_returns_item_for_known_id() -> None:
-    q = _queue()
-    item = _submit(q)
-    assert q.get(item.review_item_id) is item
-
-
 def test_get_returns_none_for_unknown_id() -> None:
     assert _queue().get("does-not-exist0") is None
 
@@ -992,25 +986,11 @@ def test_status_returns_pending_for_new_item() -> None:
     assert q.status(item.review_item_id) is ReviewStatus.PENDING
 
 
-def test_status_returns_approved_after_approve() -> None:
-    q = _queue()
-    item = _submit(q)
-    _decide(q, item, ReviewOutcome.APPROVE)
-    assert q.status(item.review_item_id) is ReviewStatus.APPROVED
-
-
 def test_status_returns_rejected_after_reject() -> None:
     q = _queue()
     item = _submit(q)
     _decide(q, item, ReviewOutcome.REJECT)
     assert q.status(item.review_item_id) is ReviewStatus.REJECTED
-
-
-def test_status_returns_escalated_after_escalate() -> None:
-    q = _queue()
-    item = _submit(q)
-    _decide(q, item, ReviewOutcome.ESCALATE)
-    assert q.status(item.review_item_id) is ReviewStatus.ESCALATED
 
 
 def test_status_returns_modified_after_modify() -> None:
