@@ -11,7 +11,9 @@ import {
   DECISION_WORDING_HEADING,
 } from '../src/components/ai/aiLabel.ts'
 import { copyFor, DecisionExplainCard, ExactFigures } from '../src/pages/determine/DecisionExplainPanel.tsx'
-import { exactNoteFor, sentenceHasFigure, viewOfDecisionExplanation } from '../src/pages/determine/viewOfDecisionExplanation.ts'
+import {
+  exactNoteFor, HELD_EXPLANATION_LINE, sentenceHasFigure, viewOfDecisionExplanation, viewOfHeldExplanation,
+} from '../src/pages/determine/viewOfDecisionExplanation.ts'
 import { ExplanationBody } from '../src/pages/obligations/ObligationExplainPanel.tsx'
 import { viewOfExplanationWaiting } from '../src/pages/obligations/viewOfExplanation.ts'
 import { SLOW_AFTER_MS, TOO_MANY_SENTENCE } from '../src/pages/intelligence/viewOfProposal.ts'
@@ -112,10 +114,32 @@ describe('what the panel renders', () => {
     assert.match(body(null), /Asking the AI/)
     assert.match(body(null, viewOfExplanationWaiting(SLOW_AFTER_MS + 1000)), /Still waiting for the AI/)
   })
-  test('the card starts as a button and asks nothing until pressed', () => {
+  test('the card first looks for a held explanation, and asks the AI nothing until pressed', () => {
     const html = renderToStaticMarkup(createElement(DecisionExplainCard, { decisionId: ID, document: DOC }))
     assert.match(html, /Explain the rules/)
+    assert.match(html, /Looking for an explanation already made/)
     assert.ok(!/role="status"/.test(html))
+  })
+  test('the card reads the held explanation with GET, which never calls the AI, and asks with POST only on the button', () => {
+    const src = readFileSync(join(process.cwd(), 'src', 'pages', 'determine', 'DecisionExplainPanel.tsx'), 'utf8')
+    assert.match(src, /ztax\.getDecisionExplanation\(decisionId/)
+    assert.ok(src.indexOf('ztax.explainDecision(') > -1)
+  })
+})
+
+describe('an explanation the cell already held', () => {
+  test('an answered one is shown, marked as made earlier with no new AI call', () => {
+    const v = viewOfHeldExplanation(reply().reply, ID)
+    assert.ok(v !== null)
+    assert.equal(v.state, 'answered')
+    assert.equal(v.explanation, TEXT)
+    assert.equal(v.elapsed, HELD_EXPLANATION_LINE)
+    assert.ok(body(v).includes(HELD_EXPLANATION_LINE))
+  })
+  test('anything else is not shown unasked: the person keeps the button', () => {
+    assert.equal(viewOfHeldExplanation(review('AI_EXPLANATION_REPLY_UNUSABLE').reply, ID), null)
+    assert.equal(viewOfHeldExplanation({ decisionId: ID, status: 'ABSTAINED', reviewReason: 'AI_EXPLANATION_ABSTAINED', citedIds: [], authoritative: false }, ID), null)
+    assert.equal(viewOfHeldExplanation(null, ID), null)
   })
 })
 

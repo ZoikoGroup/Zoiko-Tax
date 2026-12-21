@@ -60,3 +60,18 @@ export const sentenceHasFigure = (sentence: string): boolean => /\p{N}/u.test(se
 /** The note under "Exact (engine)": it speaks of filled-in figures only when the sentence has one. */
 export const exactNoteFor = (sentence: string): string =>
   sentenceHasFigure(sentence) ? DECISION_EXACT_NOTE : DECISION_EXACT_NOTE_NO_FIGURE
+
+/** The line shown where the wait would be, for an explanation the cell already held. */
+export const HELD_EXPLANATION_LINE = 'Explained earlier · no new AI call'
+
+/**
+ * The view of an explanation the cell already holds, read when the decision is opened
+ * (`GET /v1/decisions/{decisionId}/explanation`, which never calls the AI). Only an
+ * answered explanation is shown unasked: anything else gives null, and the person
+ * keeps the button, which asks the AI again.
+ */
+export function viewOfHeldExplanation(reply: unknown, decisionId: string): ExplanationView | null {
+  const v = viewOfDecisionExplanation({ kind: 'reply', reply }, 0, decisionId)
+  if (v.state !== 'answered' || v.explanation === null) return null
+  return { ...v, elapsed: HELD_EXPLANATION_LINE }
+}
