@@ -13,6 +13,7 @@ import (
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/privacy"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/security"
 	"github.com/zoikogroup/zoikotax/backend/internal/platform/canonical"
+	"github.com/zoikogroup/zoikotax/backend/internal/platform/clock"
 	"github.com/zoikogroup/zoikotax/backend/internal/port"
 )
 
@@ -46,6 +47,9 @@ type DecisionExplanationOutcome struct {
 	ValidatorVersion string
 	Provenance       ai.Provenance
 	HasProvenance    bool
+	// Source says whether the model was called for this outcome. It is the
+	// service's own bookkeeping, not part of the API response.
+	Source ai.ExplanationSource
 }
 
 // decisionField is one field of the decision that is sent to the model, named
@@ -117,6 +121,10 @@ func DecisionExplanationDataClasses() []privacy.Class {
 	return out
 }
 
+// unansweredShapeLimit is how many unusable model answers for one request shape
+// the background explainer pays for before it stops asking for that shape.
+const unansweredShapeLimit = 2
+
 // maxExplainedComponents bounds the request: a document with more components
 // than this is not explained, and the person reads the facts card.
 const maxExplainedComponents = 24
@@ -133,11 +141,32 @@ const maxExplainedComponents = 24
 type DecisionExplanationService struct {
 	models    port.ModelGateway
 	decisions DecisionReader
+	// store, when set, records every outcome and holds the templates that
+	// let a decision of an already-explained shape skip the model.
+	store port.ExplanationRepository
+	clock clock.Clock
+	// promptKey names the prompt in force (ExplanationPromptKey). It is part
+	// of every shape, so a template written under another prompt is never
+	// found.
+	promptKey string
 }
 
 // NewDecisionExplanationService wires the service.
 func NewDecisionExplanationService(models port.ModelGateway, decisions DecisionReader) *DecisionExplanationService {
 	return &DecisionExplanationService{models: models, decisions: decisions}
+}
+
+// WithStore returns the service recording its outcomes and reusing checked
+// templates. Without it every call goes to the model and nothing is kept.
+func (s *DecisionExplanationService) WithStore(store port.ExplanationRepository, clk clock.Clock) *DecisionExplanationService {
+	s.store, s.clock = store, clk
+	return s
+}
+
+// WithPromptKey names the prompt in force; see ExplanationPromptKey.
+func (s *DecisionExplanationService) WithPromptKey(key string) *DecisionExplanationService {
+	s.promptKey = key
+	return s
 }
 
 // Explain reads the decision under the caller's tenant and asks the Gateway to
@@ -160,12 +189,55 @@ func (s *DecisionExplanationService) Explain(ctx context.Context, decisionID id.
 		return DecisionExplanationOutcome{}, errs.New(errs.CategoryNotFound, errs.ReasonNotFound,
 			"The referenced resource does not exist, or is outside the caller's tenant.")
 	}
-	out := DecisionExplanationOutcome{DecisionID: rd.Record.DecisionID}
-	built, ok := buildDecisionExplanationInput(rd)
+	out := DecisionExplanationOutcome{DecisionID: rd.Record.DecisionID, Source: ai.ExplanationFromNone}
+	built, ok := buildDecisionExplanationInput(rd, s.promptKey)
 	if !ok {
 		out.Status, out.ReviewReason = ExplanationReviewRequired, ai.ReasonExplanationNotSupported
-		return out, nil
+		return out, s.record(ctx, out, "")
 	}
+
+	// Without a model call when one is not needed: the decision's own answer
+	// if it has one, then a template another decision of the same shape
+	// earned. Either is re-checked against this decision before it is shown.
+	if s.store != nil {
+		if prior, found, err := s.store.Latest(ctx, rd.Record.DecisionID); err != nil {
+			return DecisionExplanationOutcome{}, err
+		} else if found && prior.Status == string(ExplanationAnswered) && prior.Template != nil {
+			// The decision's own answer stands even under a new prompt: it
+			// is checked again against this decision before it is shown.
+			t := *prior.Template
+			t.ShapeDigest = built.shape
+			if o, ok := fromTemplate(rd, built, t, ai.ExplanationFromTemplate); ok {
+				return o, nil
+			}
+		}
+		t, found, err := s.store.Template(ctx, ExplainDecisionUseCase, built.shape)
+		if err != nil {
+			return DecisionExplanationOutcome{}, err
+		}
+		if found {
+			if o, ok := fromTemplate(rd, built, t, ai.ExplanationFromTemplate); ok {
+				return o, s.record(ctx, o, built.shape)
+			}
+			// A template that no longer passes this service's checks (they
+			// were tightened since it was written) is not used, and the
+			// model is asked afresh.
+		}
+		// The background explainer does not pay again for a shape the model
+		// keeps answering unusably under this prompt (ZTAX-AIGOV-REQ-0066).
+		// A person asking still reaches the model.
+		if sc.Subject().IsZero() {
+			n, err := s.store.Unanswered(ctx, ExplainDecisionUseCase, built.shape)
+			if err != nil {
+				return DecisionExplanationOutcome{}, err
+			}
+			if n >= unansweredShapeLimit {
+				out.Status, out.ReviewReason = ExplanationReviewRequired, ai.ReasonExplanationShapeUnanswered
+				return out, s.record(ctx, out, built.shape)
+			}
+		}
+	}
+
 	input, err := canonical.Encode(built.value)
 	if err != nil {
 		return DecisionExplanationOutcome{}, internal(err, "The explanation request could not be encoded.")
@@ -187,31 +259,145 @@ func (s *DecisionExplanationService) Explain(ctx context.Context, decisionID id.
 	}
 
 	a := readExplanationAnswer(ext.Fields(), map[string]bool{rd.Record.DecisionID.String(): true})
+	template := ""
 	if a.status == ExplanationAnswered {
-		// The answer passed the status, citation and length checks. Now the
-		// text itself: no fabricated label, no advice wording, no digit
-		// outside a placeholder, no placeholder we did not offer, no raw
-		// code such as CUSTOMER_CHARGE, and no text that references no rule
-		// at all. Only then are the figures put in.
-		labels := decisionLabels(rd)
-		outside := placeholderRE.ReplaceAllString(a.explanation, " ")
-		if hasFabricatedClaim(outside, labels) || hasAdviceWording(outside) || hasRawCode(outside, labels) || hasForeignID(outside, labels) {
-			a = unusableAnswer()
+		filled, ok := checkAndFill(a.explanation, rd, built)
+		if ok {
+			template, a.explanation = a.explanation, filled
 		} else {
-			filled, ok := fillPlaceholders(a.explanation, built.values)
-			if !ok {
-				a = unusableAnswer()
-			} else if hasEmptyClaim(a.explanation, labels) {
-				a = unusableAnswer()
-			} else {
-				a.explanation = filled
-			}
+			a = unusableAnswer()
 		}
 	}
 	out.Status, out.ReviewReason = a.status, a.reason
 	out.Explanation, out.CitedIDs, out.ValidatorVersion = a.explanation, a.cited, a.validator
 	out.Provenance, out.HasProvenance = ext.Provenance(), true
-	return out, nil
+	out.Source = ai.ExplanationFromModel
+
+	if s.store == nil {
+		return out, nil
+	}
+	if template == "" {
+		// The model answered and nothing usable came of it. Recorded, so
+		// that the background explainer does not pay for the same answer
+		// again; a person asking again still reaches the model.
+		return out, s.record(ctx, out, built.shape)
+	}
+	if err := s.store.AddTemplate(ctx, ai.ExplanationTemplate{
+		UseCase: ExplainDecisionUseCase, ShapeDigest: built.shape, BundleID: rd.Record.BundleID,
+		Text: template, ValidatorVersion: a.validator, Provenance: out.Provenance, PromptKey: s.promptKey,
+		SourceDecision: rd.Record.DecisionID, RecordedAt: s.clock.Now().UTC(),
+	}); err != nil {
+		return DecisionExplanationOutcome{}, err
+	}
+	return out, s.record(ctx, out, built.shape)
+}
+
+// Held returns the explanation the cell holds for a decision, and never calls
+// the AI plane: a screen may ask every time a decision is opened. An answered
+// attempt is filled from this decision's figures and checked again, exactly as
+// Explain does. Nothing held, or a held answer that no longer passes the
+// checks, is not found: Explain asks the model.
+func (s *DecisionExplanationService) Held(ctx context.Context, decisionID id.DecisionID) (DecisionExplanationOutcome, error) {
+	sc, err := requireRoleOrSystem(ctx, security.RoleOperator, security.RoleAnalyst)
+	if err != nil {
+		return DecisionExplanationOutcome{}, err
+	}
+	if s.store == nil {
+		return DecisionExplanationOutcome{}, errs.New(errs.CategoryUnavailable, errs.ReasonUnavailable,
+			"This cell does not hold decision explanations.")
+	}
+	rd, err := s.decisions.Decision(ctx, decisionID)
+	if err != nil {
+		return DecisionExplanationOutcome{}, err
+	}
+	if rd.Record.TenantID != sc.Tenant() {
+		return DecisionExplanationOutcome{}, errs.New(errs.CategoryNotFound, errs.ReasonNotFound,
+			"The referenced resource does not exist, or is outside the caller's tenant.")
+	}
+	none := errs.New(errs.CategoryNotFound, errs.ReasonNotFound,
+		"No explanation is held for this decision yet. Ask for one with POST on this path.")
+	prior, found, err := s.store.Latest(ctx, rd.Record.DecisionID)
+	if err != nil {
+		return DecisionExplanationOutcome{}, err
+	}
+	if !found {
+		return DecisionExplanationOutcome{}, none
+	}
+	if prior.Status != string(ExplanationAnswered) {
+		return DecisionExplanationOutcome{
+			DecisionID: rd.Record.DecisionID, Status: ExplanationStatus(prior.Status),
+			ReviewReason: prior.ReviewReason, Source: ai.ExplanationFromNone,
+		}, nil
+	}
+	built, ok := buildDecisionExplanationInput(rd, s.promptKey)
+	if !ok || prior.Template == nil {
+		return DecisionExplanationOutcome{}, none
+	}
+	// The held answer is served even if the prompt has changed since: it
+	// was checked when written and is checked again now. Only a new answer
+	// is keyed on the prompt in force.
+	t := *prior.Template
+	t.ShapeDigest = built.shape
+	o, ok := fromTemplate(rd, built, t, ai.ExplanationFromTemplate)
+	if !ok {
+		return DecisionExplanationOutcome{}, none
+	}
+	return o, nil
+}
+
+// checkAndFill checks a model's text against the decision it is to explain and
+// fills its placeholders from that decision's stored strings. The text passed
+// the status, citation and length checks already. Now the text itself: no
+// fabricated label, no advice wording, no digit outside a placeholder, no
+// placeholder we did not offer, no raw code such as CUSTOMER_CHARGE, and no
+// text that references no rule at all. Only then are the figures put in.
+func checkAndFill(text string, rd RecordedDecision, built decisionExplanationInput) (string, bool) {
+	labels := decisionLabels(rd)
+	outside := placeholderRE.ReplaceAllString(text, " ")
+	if hasFabricatedClaim(outside, labels) || hasAdviceWording(outside) || hasRawCode(outside, labels) || hasForeignID(outside, labels) {
+		return "", false
+	}
+	filled, ok := fillPlaceholders(text, built.values)
+	if !ok || hasEmptyClaim(text, labels) {
+		return "", false
+	}
+	return filled, true
+}
+
+// fromTemplate explains a decision from a held template, with no model call.
+// The template's shape matched, so the labels and placeholder names it was
+// checked against are this decision's too; it is checked again all the same,
+// and filled from this decision's figures only.
+func fromTemplate(rd RecordedDecision, built decisionExplanationInput, t ai.ExplanationTemplate, source ai.ExplanationSource) (DecisionExplanationOutcome, bool) {
+	if t.ShapeDigest != built.shape {
+		return DecisionExplanationOutcome{}, false
+	}
+	filled, ok := checkAndFill(t.Text, rd, built)
+	if !ok {
+		return DecisionExplanationOutcome{}, false
+	}
+	return DecisionExplanationOutcome{
+		DecisionID: rd.Record.DecisionID, Status: ExplanationAnswered, Explanation: filled,
+		CitedIDs: []string{rd.Record.DecisionID.String()}, ValidatorVersion: t.ValidatorVersion,
+		Provenance: t.Provenance, HasProvenance: true, Source: source,
+	}, true
+}
+
+// record keeps an outcome as the decision's next attempt. An outcome the AI
+// plane could not reach is not kept: it says nothing about the decision, and
+// the next attempt should try again.
+func (s *DecisionExplanationService) record(ctx context.Context, o DecisionExplanationOutcome, shape string) error {
+	if s.store == nil || slices.Contains(reviewWithoutAI, o.ReviewReason) {
+		return nil
+	}
+	e := ai.StoredExplanation{
+		DecisionID: o.DecisionID, UseCase: ExplainDecisionUseCase, Status: string(o.Status), ReviewReason: o.ReviewReason,
+		Source: o.Source, RequestShape: shape, RecordedAt: s.clock.Now().UTC(),
+	}
+	if o.Status == ExplanationAnswered {
+		e.ShapeDigest = shape
+	}
+	return s.store.Append(ctx, e)
 }
 
 // decisionExplanationInput is the model's input and the values that fill the
@@ -219,13 +405,22 @@ func (s *DecisionExplanationService) Explain(ctx context.Context, decisionID id.
 type decisionExplanationInput struct {
 	value  canonical.Value
 	values map[string]string
+	// shape is the digest of value with the decision id left out, and of
+	// the prompt in force: every label and placeholder name the model is
+	// sent, and which prompt it is sent under. Two decisions with one shape
+	// send the model one request under one prompt.
+	shape string
 }
+
+// decisionShapeVersion is part of every shape digest. Change it when what the
+// input carries changes, so no template written for the old input is used.
+const decisionShapeVersion = "decision-rules/1"
 
 // buildDecisionExplanationInput builds the canonical JSON the model is given:
 // the P0 labels of the decision's rules, and the NAMES of the placeholders it
 // may write, never their values. The second result is false for a decision with
 // no document, or one with too many components.
-func buildDecisionExplanationInput(rd RecordedDecision) (decisionExplanationInput, bool) {
+func buildDecisionExplanationInput(rd RecordedDecision, promptKey string) (decisionExplanationInput, bool) {
 	doc := rd.Result.Document
 	if doc == nil {
 		return decisionExplanationInput{}, false
@@ -263,6 +458,10 @@ func buildDecisionExplanationInput(rd RecordedDecision) (decisionExplanationInpu
 			ref++
 			p := fmt.Sprintf("c%d", ref)
 			set(p+"_id", c.ID)
+			// A rule's name is a label the model is sent anyway, but it can
+			// hold a digit ("excise tax (§186-e)"), which the model may never
+			// write. It names the rule by this placeholder instead.
+			set(p+"_name", c.Name)
 			set(p+"_version", c.Version)
 			set(p+"_rate", c.Rate)
 			if c.Base != nil {
@@ -314,7 +513,7 @@ func buildDecisionExplanationInput(rd RecordedDecision) (decisionExplanationInpu
 		ph[i] = canonical.String(name)
 	}
 
-	row := []canonical.Field{canonical.F("id", canonical.String(rd.Record.DecisionID.String()))}
+	var row []canonical.Field
 	row = labelField(row, "outcome", string(rd.Record.Outcome))
 	row = labelField(row, "reasonCode", string(rd.Record.Reason))
 	row = labelField(row, "bundleId", rd.Record.BundleID)
@@ -324,12 +523,22 @@ func buildDecisionExplanationInput(rd RecordedDecision) (decisionExplanationInpu
 		canonical.F("items", canonical.Array(items...)),
 		canonical.F("placeholders", canonical.Array(ph...)),
 	)
+	shape, err := canonical.Sum(canonical.Object(
+		canonical.F("shape", canonical.String(decisionShapeVersion)),
+		canonical.F("prompt", canonical.String(promptKey)),
+		canonical.F("row", canonical.Object(row...)),
+	))
+	if err != nil {
+		return decisionExplanationInput{}, false
+	}
+	withID := append([]canonical.Field{canonical.F("id", canonical.String(rd.Record.DecisionID.String()))}, row...)
 	return decisionExplanationInput{
 		value: canonical.Object(
 			canonical.F("kind", canonical.String("decision-rules")),
-			canonical.F("rows", canonical.Array(canonical.Object(row...))),
+			canonical.F("rows", canonical.Array(canonical.Object(withID...))),
 		),
 		values: values,
+		shape:  shape.String(),
 	}, true
 }
 

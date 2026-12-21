@@ -156,6 +156,13 @@ services:
       ZTAX_AI_GATEWAY_TARGET: dns:///ztax-model-gateway:8443
       ZTAX_AI_GATEWAY_INSECURE: "true"
       ZTAX_AI_POLICY_FILE: /etc/ztax/ai/registry.json
+      ZTAX_AI_PROMPT_PROFILES: /etc/ztax/ai/prompt_profiles.json
+      # Explain committed decisions in the background, off the commit path.
+      # A decision whose rule shape was explained before costs no model call;
+      # at most this many model calls are made per pass.
+      ZTAX_EXPLAIN_AUTO: ${ZTAX_EXPLAIN_AUTO:-true}
+      ZTAX_EXPLAIN_AUTO_INTERVAL: ${ZTAX_EXPLAIN_AUTO_INTERVAL:-15s}
+      ZTAX_EXPLAIN_AUTO_MAX_MODEL_CALLS: ${ZTAX_EXPLAIN_AUTO_MAX_MODEL_CALLS:-5}
 
       # The LegalAuthorization matrix (ZTAX-LEG-001 §4). The development one
       # is a draft, refused outside development; it is a worked posture, not
@@ -180,6 +187,9 @@ services:
       ZTAX_SEAL_KEY_ID: ${ZTAX_SEAL_KEY_ID:-}
     volumes:
       - ./intelligence/config/registry.dev.json:/etc/ztax/ai/registry.json:ro
+      # The prompt-profile file the Gateway mounts; the core fingerprints the
+      # explanation prompt so a held template is not served after it changes.
+      - ./intelligence/config/prompt_profiles.live-demo.json:/etc/ztax/ai/prompt_profiles.json:ro
       - ./content/legal/authorization-matrix.dev.json:/etc/ztax/legal/matrix.json:ro
       - ./content/markets/catalogue.json:/etc/ztax/markets/catalogue.json:ro
       - ./content/build:/etc/ztax/content:ro

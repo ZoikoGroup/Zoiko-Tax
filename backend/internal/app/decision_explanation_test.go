@@ -853,7 +853,7 @@ func TestTheRequestHoldsLabelsAndPlaceholderNamesOnly(t *testing.T) {
 	if sent.Rows[0].ID != rig.rd.Record.DecisionID.String() || call.SubjectRef != sent.Rows[0].ID {
 		t.Fatalf("row id %q, subject %q", sent.Rows[0].ID, call.SubjectRef)
 	}
-	want := []string{"bundle_id", "c1_amount", "c1_base", "c1_charged", "c1_id", "c1_rate", "c1_version", "currency",
+	want := []string{"bundle_id", "c1_amount", "c1_base", "c1_charged", "c1_id", "c1_name", "c1_rate", "c1_version", "currency",
 		"customer_tax", "customer_total", "net", "provider_accrual", "reverse_charge"}
 	if strings.Join(sent.Rows[0].Placeholders, ",") != strings.Join(want, ",") {
 		t.Fatalf("placeholders = %v, want %v", sent.Rows[0].Placeholders, want)

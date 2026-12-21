@@ -157,6 +157,28 @@ type ResponsibilityRepository interface {
 	ForDecision(ctx context.Context, decision id.DecisionID) ([]obligation.LevyResponsibility, error)
 }
 
+// ExplanationRepository holds decision explanations and the templates they are
+// filled from, apart from the decisions themselves. Append-only: a template is
+// written once per tenant, use case and shape, and the first writer wins; an
+// explanation attempt is never edited, a retry is a new attempt.
+type ExplanationRepository interface {
+	// Template reads the caller's tenant's template for a shape.
+	Template(ctx context.Context, useCase ai.AiUseCase, shape string) (ai.ExplanationTemplate, bool, error)
+	// AddTemplate records a template. One already held for the shape is kept.
+	AddTemplate(ctx context.Context, t ai.ExplanationTemplate) error
+	// Latest reads a decision's current attempt, with its template when it
+	// was answered.
+	Latest(ctx context.Context, decision id.DecisionID) (ai.StoredExplanation, bool, error)
+	// Append records an attempt as the decision's next one.
+	Append(ctx context.Context, e ai.StoredExplanation) error
+	// Unanswered counts the caller's tenant's attempts on a request shape that
+	// the model answered with nothing usable.
+	Unanswered(ctx context.Context, useCase ai.AiUseCase, shape string) (int, error)
+	// Unexplained lists, across the cell, committed decisions recorded at or
+	// after since that have no attempt, oldest first.
+	Unexplained(ctx context.Context, since time.Time, limit int) ([]ai.PendingExplanation, error)
+}
+
 // Message is one plain-text email. The sender is the mailer's own
 // configuration, never the caller's: nothing a request carries chooses whose
 // name a message goes out under.

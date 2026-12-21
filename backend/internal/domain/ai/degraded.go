@@ -76,4 +76,12 @@ var (
 	ReasonExplanationNotSupported = errs.Register("AI_EXPLANATION_NOT_SUPPORTED", errs.CategoryInternal,
 		"lane-l",
 		"This decision cannot be explained by the AI. A person should read the engine's result.")
+
+	// ReasonExplanationShapeUnanswered is a decision the background explainer
+	// did not send: the model's answers for decisions with the same rules,
+	// under the same prompt, could not be used, and asking again would only
+	// cost another call. A person may still ask.
+	ReasonExplanationShapeUnanswered = errs.Register("AI_EXPLANATION_SHAPE_UNANSWERED", errs.CategoryInternal,
+		"lane-l",
+		"The AI could not give a usable explanation for decisions with these rules, so it was not asked again. A person can still ask.")
 )
