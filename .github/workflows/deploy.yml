@@ -37,6 +37,20 @@ jobs:
     environment: production
     steps:
       # TEMPORARY: delete this step once the deploy connects. It prints no
+      # secret values: only a length, yes/no checks and the runner's own
+      # public address.
+      - name: Probe host (temporary)
+        env:
+          SSH_HOST: ${{ secrets.GCP_SSH_HOST }}
+        run: |
+          set +e
+          echo "length of GCP_SSH_HOST: ${#SSH_HOST} (should be 15)"
+          [ "$SSH_HOST" = "136.112.234.219" ] && echo "host equals expected IP: yes" || echo "host equals expected IP: NO"
+          echo "runner public IP: $(curl -s --max-time 10 https://api.ipify.org)"
+          timeout 12 bash -c "exec 3<>/dev/tcp/$SSH_HOST/22" && echo "port 22 reachable from runner: yes" || echo "port 22 reachable from runner: NO"
+          exit 0
+
+      # TEMPORARY: delete this step once the deploy connects. It prints no
       # secret values, only the key type, the public fingerprint and yes/no
       # checks. GitHub masks the host address itself as ***.
       - name: Debug known_hosts secret (temporary)
