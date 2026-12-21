@@ -100,7 +100,7 @@ curl -X POST http://127.0.0.1:18090/demo/classify \
 |---|---|
 | "The AI suggested a code", the proposed code, a confidence line "Not calibrated", the provenance table and "took N seconds". On the base stack (fake runtime with `BASE_STACK_CANNED`, returning `ontology:telecom/voice/mobile`) a badge "Test runtime: not a real AI answer" shows too (`viewOfProposal.ts`); with the live Groq overlay it does not. | Model passed format check (`ontology:*`). Disclaimer: "whether that code is a real ontology node is not verified here" (format check only; the Go path's approved-list check is built but off unless `ZTAX_ONTOLOGY_APPROVED_LIST` is configured — no demo stack sets it on this path). |
 | Headline "Set aside for a person to review", a plain sentence ("Classify it by hand"), "took N seconds". No code and no reason code. | Model's reply failed even the format check — governed boundary working as designed. (`AI_PROPOSAL_NOT_AN_ONTOLOGY_NODE` is in the API response only.) |
-| After 3 seconds with no answer: "Still waiting for the AI" and "The AI is taking longer than usual." (Go call times out at 5 s; screen cuts off at 10 s. Source: `frontend/src/pages/intelligence/viewOfProposal.ts`, `tests/test_slow_response_threshold.py`.) | Not a failure. The call may still finish. |
+| After 3 seconds with no answer: "Still waiting for the AI" and "The AI is taking longer than usual." (Go call times out at 5 s; screen cuts off at 10 s. Source: `frontend/src/pages/intelligence/viewOfProposal.ts`, `frontend/tests/intelligence.test.mjs`.) | Not a failure. The call may still finish. |
 
 *HTTP `/demo/classify` — source: `LIVE_DEMO.md §6`, `report_ai_http.py` docstring*
 

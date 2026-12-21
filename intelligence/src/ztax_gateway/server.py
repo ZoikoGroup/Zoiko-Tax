@@ -123,6 +123,7 @@ RECORD_DETAIL_UNEXPECTED_ERROR = "runtime raised an unexpected error"
 RUNTIME_MAX_IN_FLIGHT: Final = 8
 _RUNTIME_TIMED_OUT = "runtime: call timed out"
 _RUNTIME_BUSY = "runtime: no free slot for a call"
+_TOKEN_RUNTIME_BUSY: Final = "runtime_busy"
 _RUNTIME_NO_WORKER = "runtime: a worker could not be started"
 
 # PRIV-001 valid privacy class labels (P0 through P7).
@@ -544,8 +545,16 @@ class Gateway:
                     )
                 except Exception:
                     pass  # best-effort
+            # A busy refusal alone is sent as RESOURCE_EXHAUSTED so the core can tell "all
+            # slots taken, try again" from a provider failure. The reason and the detail
+            # text are the same as for every other runtime failure.
+            status = (
+                grpc.StatusCode.RESOURCE_EXHAUSTED
+                if exc.token == _TOKEN_RUNTIME_BUSY
+                else grpc.StatusCode.UNAVAILABLE
+            )
             raise GatewayError(
-                grpc.StatusCode.UNAVAILABLE,
+                status,
                 REASON_UNAVAILABLE,
                 DETAIL_RUNTIME_UNAVAILABLE,
                 ledger.value,
@@ -702,7 +711,10 @@ class Gateway:
         if timeout is None:
             return self._runtime.run(route, call)
         if not self._runtime_slots.acquire(blocking=False):
-            raise RuntimeUnavailableError(_RUNTIME_BUSY)
+            # Named like the provider failures: one warning line with a fixed token, and the
+            # same token as the runtime-errors metric kind. No input or subject is logged.
+            log.warning("runtime_failure token=%s", _TOKEN_RUNTIME_BUSY)
+            raise RuntimeUnavailableError(_RUNTIME_BUSY, token=_TOKEN_RUNTIME_BUSY)
         # Everything from here until the worker thread has really started is inside
         # the try statement, so ANY failure releases the slot, once. After the
         # thread has started the slot belongs to the worker: its ``finally``

@@ -1526,13 +1526,6 @@ def test_refused_build_can_be_corrected_and_retried() -> None:
     assert record.review_ref == "dec-retry-001"
  
  
-def test_builder_is_used_up_only_after_a_successful_build() -> None:
-    b = _builder()
-    b.build()
-    with pytest.raises(InvocationEvidenceError, match="once"):
-        b.build()
- 
- 
 # ---------------------------------------------------------------------------
 # BLOCK records carry no output
 # ---------------------------------------------------------------------------

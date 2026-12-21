@@ -478,7 +478,7 @@ def test_the_ninth_call_against_eight_slots_fails_at_once_with_its_own_block_id(
         elapsed = time.monotonic() - started
         assert reply is None
         assert elapsed < 2  # no queueing behind the held slots
-        assert ctx.code is grpc.StatusCode.UNAVAILABLE
+        assert ctx.code is grpc.StatusCode.RESOURCE_EXHAUSTED  # busy alone
         record = _only(sink)  # the eight held calls have written nothing yet
         assert record.invocation_outcome is InvocationOutcome.BLOCK
         assert ctx.metadata[INVOCATION_ID_KEY] == record.ai_invocation_id

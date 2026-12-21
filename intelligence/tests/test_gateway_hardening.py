@@ -497,7 +497,7 @@ def test_slot_exhaustion_fails_closed_without_calling_the_runtime(
             gateway.invoke(_call())
         assert time.monotonic() - started < 0.5  # no wait for the timeout, no queue
         err = info.value
-        assert err.code == grpc.StatusCode.UNAVAILABLE
+        assert err.code == grpc.StatusCode.RESOURCE_EXHAUSTED  # busy alone
         assert err.reason == REASON_UNAVAILABLE
         assert err.detail == DETAIL_RUNTIME_UNAVAILABLE
         assert runtime.calls == RUNTIME_MAX_IN_FLIGHT  # the runtime was not called
@@ -853,6 +853,8 @@ def test_a_start_that_fails_after_the_thread_began_keeps_the_slot_until_the_runt
             gateway.invoke(_call())
         assert time.monotonic() - started < 0.5
         assert busy.value.reason == REASON_UNAVAILABLE
+        # Busy alone is RESOURCE_EXHAUSTED; every other runtime failure stays UNAVAILABLE.
+        assert busy.value.code is grpc.StatusCode.RESOURCE_EXHAUSTED
         assert runtime.calls == RUNTIME_MAX_IN_FLIGHT
         assert runtime.peak == RUNTIME_MAX_IN_FLIGHT
     finally:
@@ -866,3 +868,39 @@ def test_a_start_that_fails_after_the_thread_began_keeps_the_slot_until_the_runt
     runtime.barrier_mode = True
     _assert_all_slots_free(gateway)
     assert runtime.peak <= RUNTIME_MAX_IN_FLIGHT
+
+
+def test_a_busy_refusal_is_resource_exhausted_and_logged_once_with_a_fixed_token(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    runtime = _ModalRuntime()
+    gateway, _ = _gateway(runtime, timeout=10.0)
+    errors: list[BaseException] = []
+
+    def filler() -> None:
+        try:
+            gateway.invoke(_call())
+        except BaseException as exc:  # collected and asserted below
+            errors.append(exc)
+
+    fillers = [threading.Thread(target=filler) for _ in range(RUNTIME_MAX_IN_FLIGHT)]
+    for t in fillers:
+        t.start()
+    try:
+        _wait_for(lambda: runtime.in_flight == RUNTIME_MAX_IN_FLIGHT)
+        with (
+            caplog.at_level(logging.DEBUG),
+            pytest.raises(GatewayError) as busy,
+        ):
+            gateway.invoke(_call())
+        assert busy.value.code is grpc.StatusCode.RESOURCE_EXHAUSTED
+        assert busy.value.reason == REASON_UNAVAILABLE
+        assert busy.value.detail == DETAIL_RUNTIME_UNAVAILABLE
+        lines = [r.getMessage() for r in caplog.records if "runtime_failure" in r.getMessage()]
+        assert lines == ["runtime_failure token=runtime_busy"]
+        assert _TENANT not in _log_blob(caplog)
+    finally:
+        runtime.gate.set()
+    for t in fillers:
+        t.join(15)
+    assert not errors
