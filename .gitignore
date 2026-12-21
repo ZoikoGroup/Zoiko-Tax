@@ -39,6 +39,8 @@ content/.keys/
 .evidence/
 # The development evidence-seal key (make seal-keys).
 .seal-keys/
+# The hosted-runtime API key file for the Gateway (ZTAX_HOSTED_KEY_DIR in .env.example).
+.hosted-key/
 
 # Python
 __pycache__/
