@@ -1046,7 +1046,30 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * The explanation already held for one committed decision, with no AI call
+         * @description `OPERATOR` or `ANALYST`. Returns the explanation this cell already
+         *     holds for one committed decision of the caller's own tenant, and
+         *     **never calls the AI plane**: a screen may ask this every time a
+         *     decision is opened at no model cost.
+         *
+         *     A decision is explained after it is committed, never on the commit
+         *     path: by `POST` on this path, or by the cell's background explainer
+         *     when it is switched on. A checked answer is held as wording with its
+         *     placeholders unfilled, per tenant, rule shape and prompt. The figures
+         *     are filled in from this decision's own stored decimal strings each
+         *     time it is read, after the text has been checked again against this
+         *     decision, exactly as `POST` does; so the figures are exact, and no
+         *     figure is held anywhere but the decision itself.
+         *
+         *     The answer is the decision's latest attempt: `ANSWERED` with its
+         *     explanation, or `ABSTAINED` or `REVIEW_REQUIRED` with the reason. An
+         *     attempt the AI plane could not be reached for is not held. `404`
+         *     means either that the decision does not exist or is another
+         *     tenant's, or that nothing is held for it yet; `POST` asks for one.
+         *     A cell with no determination or no explanation store answers `503`.
+         */
+        get: operations["getDecisionExplanation"];
         put?: never;
         /**
          * Ask the AI plane to explain the rules one committed decision applied
@@ -1107,6 +1130,15 @@ export interface paths {
          *     Each tenant may call this about 20 times a minute; a further call is
          *     refused with `429` and a `Retry-After` header, and nothing is sent to the
          *     Gateway.
+         *
+         *     **A model call is made only when one is needed.** A decision already
+         *     answered is served from what the cell holds. A decision whose rule
+         *     shape (every label and placeholder name above, the content bundle, and
+         *     the prompt in force) was answered before for this tenant is explained
+         *     from that checked wording, filled with this decision's own figures and
+         *     checked again against this decision, with no model call. Every
+         *     outcome but an unreachable AI plane is recorded; `GET` on this path
+         *     reads it.
          */
         post: operations["explainDecision"];
         delete?: never;
@@ -7345,7 +7377,10 @@ export interface components {
              *     kind of rate or situs outcome that is not the decision's own, an id-shaped token that is not the
              *     decision's own, advice or causal wording, no rule named, or a placeholder that was not offered) or
              *     `AI_EXPLANATION_NOT_SUPPORTED` (a
-             *     decision with no location-aware document, or too many components to send). With `ABSTAINED`:
+             *     decision with no location-aware document, or too many components to send), or
+             *     `AI_EXPLANATION_SHAPE_UNANSWERED` (held only, from the background explainer: the model's answers for
+             *     decisions with the same rules under the same prompt could not be used, so it was not asked again; `POST`
+             *     still asks). With `ABSTAINED`:
              *     `AI_EXPLANATION_ABSTAINED` or `AI_EXPLANATION_REFUSED`.
              */
             reviewReason?: string;
@@ -15300,6 +15335,38 @@ export interface operations {
                     "application/json": components["schemas"]["ReplayReport"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getDecisionExplanation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The decision identifier.
+                 * @example 01920a4b-7c3e-7d21-9f40-3c1a2b4d5e6f
+                 */
+                decisionId: components["parameters"]["DecisionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The explanation held for the decision, or why there is none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionExplanation"];
+                };
+            };
+            400: components["responses"]["Validation"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

@@ -32,6 +32,27 @@ func (rt *Router) handleExplainDecision(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, r, rt.log, http.StatusOK, toDecisionExplanation(o))
 }
 
+// handleGetDecisionExplanation serves GET /v1/decisions/{decisionId}/explanation.
+// It reads what the cell holds and never calls the AI plane, so it has no
+// per-tenant explanation limit.
+func (rt *Router) handleGetDecisionExplanation(w http.ResponseWriter, r *http.Request) {
+	if rt.DecisionExplanation == nil {
+		writeProblem(w, r, rt.log, errs.New(errs.CategoryUnavailable, errs.ReasonUnavailable,
+			"This cell is not configured for decision explanations."))
+		return
+	}
+	decisionID, ok := rt.decisionID(w, r)
+	if !ok {
+		return
+	}
+	o, err := rt.DecisionExplanation.Held(r.Context(), decisionID)
+	if err != nil {
+		writeProblem(w, r, rt.log, err)
+		return
+	}
+	writeJSON(w, r, rt.log, http.StatusOK, toDecisionExplanation(o))
+}
+
 func toDecisionExplanation(o app.DecisionExplanationOutcome) gen.DecisionExplanation {
 	out := gen.DecisionExplanation{
 		DecisionID: o.DecisionID.String(),

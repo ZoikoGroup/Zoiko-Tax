@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "cb905e88-84e9-5651-855b-29c48a58fd33",
     "name": "ZoikoTax API (v1)",
-    "description": "**Generated from `contracts/openapi/ztax.v1.yaml` — do not edit.**\n\nRun `npm run postman` in `contracts/` after changing the contract or the overlay. A hand edit fails CI (ADR-0010 §2.1): a hand-maintained collection is a second, kinder statement of what the API is.\n\nContract digest: `sha256:9beb38d3c85c87d19b46e95ada50673ce010d9d81b1e81010dd8e32793cb0390`\n\nImport and run; there is no environment to select. `baseUrl` defaults to the local cell and every other value rides along as a collection variable.\n\n## Before you run it\n\nBring the stack up (`docker compose up --build`), which bootstraps the `acme` tenant and its administrator. Then run the whole collection: `02 · Sign in` opens the session everything below depends on.\n\nFolders `05`, `07` and `90` are the ones worth reading. Each request there sends something a well-behaved client would never send, and each asserts a control from the ADRs against an endpoint that exists today.\n\nFolders `06` and `07` exercise the determination surface and are skipped unless `runDetermination` is `true`: they need a cell with a content bundle and a session holding `OPERATOR`, which the local stack's bootstrap administrator does not have. `98 · Destructive` is skipped unless `runDestructive` is `true`.",
+    "description": "**Generated from `contracts/openapi/ztax.v1.yaml` — do not edit.**\n\nRun `npm run postman` in `contracts/` after changing the contract or the overlay. A hand edit fails CI (ADR-0010 §2.1): a hand-maintained collection is a second, kinder statement of what the API is.\n\nContract digest: `sha256:6439fad43e70add03af0b83713493d1dd170d01ee9030c1fdf1db88c192931f3`\n\nImport and run; there is no environment to select. `baseUrl` defaults to the local cell and every other value rides along as a collection variable.\n\n## Before you run it\n\nBring the stack up (`docker compose up --build`), which bootstraps the `acme` tenant and its administrator. Then run the whole collection: `02 · Sign in` opens the session everything below depends on.\n\nFolders `05`, `07` and `90` are the ones worth reading. Each request there sends something a well-behaved client would never send, and each asserts a control from the ADRs against an endpoint that exists today.\n\nFolders `06` and `07` exercise the determination surface and are skipped unless `runDetermination` is `true`: they need a cell with a content bundle and a session holding `OPERATOR`, which the local stack's bootstrap administrator does not have. `98 · Destructive` is skipped unless `runDestructive` is `true`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -5901,7 +5901,7 @@
                 "explanation"
               ]
             },
-            "description": "Ask the AI plane to explain the rules one committed decision applied\n\n`OPERATOR` or `ANALYST`. Sends the **rule labels** of one committed\ndecision of the caller's own tenant to the Governed Model Gateway under\nthe `explain-decision-rules` use case (ADR-0006) and returns the\nsentence it writes. The request has no body: the tenant comes from the\nsession and the decision from the store, so a caller cannot choose what\nis sent. A quote is not stored and cannot be explained.\n\nThe explanation is **advisory and never authoritative**. It is not a\ndetermination, an assessment or tax advice, and nothing in this\nresponse changes the decision, its result or its digests. The\ndeterministic figures are the decision itself; this is wording about\nthem.\n\n**The model never sees a figure.** The call sends only labels (class\nP0): rule ids and versions, regime, authority, tax type, treatment,\nrate kind, situs rule and outcome, service family, states and reason\ncodes, and the bundle id. No amount, rate, base, jurisdiction, party\nreference, trace detail or emitted text is sent, and the call declares\ndata class P0. The model writes its sentence with named placeholders\nsuch as `{net}` or `{c1_amount}`, which are a closed list this service\noffered. After the answer has passed its checks, the service refuses\ntext that holds a digit; a number written in words, except the phrase\n\"zero-rated\"; a percent sign; a control character other than the line\nbreak; a raw code, which is a word with an underscore between its\ncharacters or one of the decision's own enum values written in capitals;\na claim, in plain words, about the customer role, the supply, the legal\nreason, the treatment, the kind of rate or the situs outcome that is not\nthe decision's own; an id-shaped token (one with a colon or a dot inside\nit, such as a regime, authority or rule id) that is not the decision's\nown; advice, legal or causal wording; text with no placeholder and no\nlabel of the decision; and any placeholder it did not offer. It then\nfills each placeholder with the decision's own stored decimal\nstring. The figures in `explanation` are therefore exact, and the\nwording around them is the model's.\n\nThe answer is checked twice: by the AI Gateway, and here. `explanation`\nis returned only when the Gateway reports `ANSWERED`, `citedIds` is\nexactly the decision that was sent, and the text passes the checks\nabove. Any other answer carries no explanation text. A decision with no\nlocation-aware document, or with too many components to send, is not\nexplained: `REVIEW_REQUIRED` with `AI_EXPLANATION_NOT_SUPPORTED`, and\nnothing is sent.\n\nWhen the AI plane cannot help, the answer is still `200`: a Gateway\nwith no approved provider, one that is down or slow, a reply without\nits provenance, or a reply that cannot be used give\n`status: REVIEW_REQUIRED` with the reason in `reviewReason` and no\nexplanation. `status: ABSTAINED` means the Gateway answered and set the\nexplanation aside. Quote and commit are unaffected by any of them. A\ndecision of another tenant, or one that does not exist, is `404`. A cell\nwith no determination or no explanation service wired answers `503`. A\ngovernance refusal (kill switch, residency, authority, data class) is a\n`403` with the Gateway's reason code.\n\nEach tenant may call this about 20 times a minute; a further call is\nrefused with `429` and a `Retry-After` header, and nothing is sent to the\nGateway."
+            "description": "Ask the AI plane to explain the rules one committed decision applied\n\n`OPERATOR` or `ANALYST`. Sends the **rule labels** of one committed\ndecision of the caller's own tenant to the Governed Model Gateway under\nthe `explain-decision-rules` use case (ADR-0006) and returns the\nsentence it writes. The request has no body: the tenant comes from the\nsession and the decision from the store, so a caller cannot choose what\nis sent. A quote is not stored and cannot be explained.\n\nThe explanation is **advisory and never authoritative**. It is not a\ndetermination, an assessment or tax advice, and nothing in this\nresponse changes the decision, its result or its digests. The\ndeterministic figures are the decision itself; this is wording about\nthem.\n\n**The model never sees a figure.** The call sends only labels (class\nP0): rule ids and versions, regime, authority, tax type, treatment,\nrate kind, situs rule and outcome, service family, states and reason\ncodes, and the bundle id. No amount, rate, base, jurisdiction, party\nreference, trace detail or emitted text is sent, and the call declares\ndata class P0. The model writes its sentence with named placeholders\nsuch as `{net}` or `{c1_amount}`, which are a closed list this service\noffered. After the answer has passed its checks, the service refuses\ntext that holds a digit; a number written in words, except the phrase\n\"zero-rated\"; a percent sign; a control character other than the line\nbreak; a raw code, which is a word with an underscore between its\ncharacters or one of the decision's own enum values written in capitals;\na claim, in plain words, about the customer role, the supply, the legal\nreason, the treatment, the kind of rate or the situs outcome that is not\nthe decision's own; an id-shaped token (one with a colon or a dot inside\nit, such as a regime, authority or rule id) that is not the decision's\nown; advice, legal or causal wording; text with no placeholder and no\nlabel of the decision; and any placeholder it did not offer. It then\nfills each placeholder with the decision's own stored decimal\nstring. The figures in `explanation` are therefore exact, and the\nwording around them is the model's.\n\nThe answer is checked twice: by the AI Gateway, and here. `explanation`\nis returned only when the Gateway reports `ANSWERED`, `citedIds` is\nexactly the decision that was sent, and the text passes the checks\nabove. Any other answer carries no explanation text. A decision with no\nlocation-aware document, or with too many components to send, is not\nexplained: `REVIEW_REQUIRED` with `AI_EXPLANATION_NOT_SUPPORTED`, and\nnothing is sent.\n\nWhen the AI plane cannot help, the answer is still `200`: a Gateway\nwith no approved provider, one that is down or slow, a reply without\nits provenance, or a reply that cannot be used give\n`status: REVIEW_REQUIRED` with the reason in `reviewReason` and no\nexplanation. `status: ABSTAINED` means the Gateway answered and set the\nexplanation aside. Quote and commit are unaffected by any of them. A\ndecision of another tenant, or one that does not exist, is `404`. A cell\nwith no determination or no explanation service wired answers `503`. A\ngovernance refusal (kill switch, residency, authority, data class) is a\n`403` with the Gateway's reason code.\n\nEach tenant may call this about 20 times a minute; a further call is\nrefused with `429` and a `Retry-After` header, and nothing is sent to the\nGateway.\n\n**A model call is made only when one is needed.** A decision already\nanswered is served from what the cell holds. A decision whose rule\nshape (every label and placeholder name above, the content bundle, and\nthe prompt in force) was answered before for this tenant is explained\nfrom that checked wording, filled with this decision's own figures and\nchecked again against this decision, with no model call. Every\noutcome but an unreachable AI plane is recorded; `GET` on this path\nreads it."
           },
           "response": [
             {
@@ -6000,6 +6000,78 @@
                   "});",
                   "pm.test('ADR-0006 — advisory, refused by the AI rules, or not available here; never authoritative', function () {",
                   "  pm.expect([200, 403, 503]).to.include(pm.response.code);",
+                  "  if (pm.response.code === 200) { pm.expect(pm.response.json().authoritative).to.eql(false); }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /v1/decisions/{decisionId}/explanation — The explanation already held for one committed decision, with no AI call",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/problem+json, application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/decisions/{{decisionId}}/explanation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "decisions",
+                "{{decisionId}}",
+                "explanation"
+              ]
+            },
+            "description": "The explanation already held for one committed decision, with no AI call\n\n`OPERATOR` or `ANALYST`. Returns the explanation this cell already\nholds for one committed decision of the caller's own tenant, and\n**never calls the AI plane**: a screen may ask this every time a\ndecision is opened at no model cost.\n\nA decision is explained after it is committed, never on the commit\npath: by `POST` on this path, or by the cell's background explainer\nwhen it is switched on. A checked answer is held as wording with its\nplaceholders unfilled, per tenant, rule shape and prompt. The figures\nare filled in from this decision's own stored decimal strings each\ntime it is read, after the text has been checked again against this\ndecision, exactly as `POST` does; so the figures are exact, and no\nfigure is held anywhere but the decision itself.\n\nThe answer is the decision's latest attempt: `ANSWERED` with its\nexplanation, or `ABSTAINED` or `REVIEW_REQUIRED` with the reason. An\nattempt the AI plane could not be reached for is not held. `404`\nmeans either that the decision does not exist or is another\ntenant's, or that nothing is held for it yet; `POST` asks for one.\nA cell with no determination or no explanation store answers `503`."
+          },
+          "response": [
+            {
+              "name": "200 · A held explanation, filled with this decision's figures",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/v1/decisions/{{decisionId}}/explanation",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "decisions",
+                    "{{decisionId}}",
+                    "explanation"
+                  ]
+                }
+              },
+              "status": "200",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"decisionId\": \"01920a4b-7c3e-7d21-9f40-3c1a2b4d5e6f\",\n  \"status\": \"ANSWERED\",\n  \"explanation\": \"The XT voice tax applied at a rate of 0.08 to a base of 40.00, giving 3.20 of tax, and the customer total is 43.20 USD.\",\n  \"citedIds\": [\n    \"01920a4b-7c3e-7d21-9f40-3c1a2b4d5e6f\"\n  ],\n  \"validatorVersion\": \"decision_rules_guard@1\",\n  \"authoritative\": false,\n  \"provenance\": {\n    \"useCase\": \"explain-decision-rules\",\n    \"modelProfile\": \"model:explain-2027.03\",\n    \"providerProfile\": \"provider:approved-a\",\n    \"promptProfile\": \"prompt:explain-decision-rules-v1\",\n    \"aiTrainVersion\": \"ai-2027.03.1\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('getDecisionExplanation returns a status the contract declares', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 404, 503]);",
+                  "});",
+                  "pm.test('ZTAX-AI-REQ-0057 — the held explanation, read with no AI call; never authoritative', function () {",
+                  "  pm.expect([200, 404, 503]).to.include(pm.response.code);",
                   "  if (pm.response.code === 200) { pm.expect(pm.response.json().authoritative).to.eql(false); }",
                   "});"
                 ]
@@ -19188,7 +19260,7 @@
     },
     {
       "key": "contractDigest",
-      "value": "sha256:9beb38d3c85c87d19b46e95ada50673ce010d9d81b1e81010dd8e32793cb0390",
+      "value": "sha256:6439fad43e70add03af0b83713493d1dd170d01ee9030c1fdf1db88c192931f3",
       "type": "string"
     }
   ]

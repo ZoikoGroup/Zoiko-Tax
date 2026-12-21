@@ -9560,7 +9560,10 @@ type DecisionExplanation struct {
 	// kind of rate or situs outcome that is not the decision's own, an id-shaped token that is not the
 	// decision's own, advice or causal wording, no rule named, or a placeholder that was not offered) or
 	// `AI_EXPLANATION_NOT_SUPPORTED` (a
-	// decision with no location-aware document, or too many components to send). With `ABSTAINED`:
+	// decision with no location-aware document, or too many components to send), or
+	// `AI_EXPLANATION_SHAPE_UNANSWERED` (held only, from the background explainer: the model's answers for
+	// decisions with the same rules under the same prompt could not be used, so it was not asked again; `POST`
+	// still asks). With `ABSTAINED`:
 	// `AI_EXPLANATION_ABSTAINED` or `AI_EXPLANATION_REFUSED`.
 	ReviewReason *string                   `json:"reviewReason,omitempty"`
 	Status       DecisionExplanationStatus `json:"status"`

@@ -422,6 +422,12 @@
       "public": false
     },
     {
+      "method": "GET",
+      "path": "/v1/decisions/{decisionId}/explanation",
+      "operationId": "getDecisionExplanation",
+      "public": false
+    },
+    {
       "method": "POST",
       "path": "/v1/decisions/{decisionId}/explanation",
       "operationId": "explainDecision",

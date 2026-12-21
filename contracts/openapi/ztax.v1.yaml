@@ -2178,6 +2178,62 @@ paths:
         "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/decisions/{decisionId}/explanation:
+    get:
+      operationId: getDecisionExplanation
+      tags: [determination]
+      summary: The explanation already held for one committed decision, with no AI call
+      description: |
+        `OPERATOR` or `ANALYST`. Returns the explanation this cell already
+        holds for one committed decision of the caller's own tenant, and
+        **never calls the AI plane**: a screen may ask this every time a
+        decision is opened at no model cost.
+
+        A decision is explained after it is committed, never on the commit
+        path: by `POST` on this path, or by the cell's background explainer
+        when it is switched on. A checked answer is held as wording with its
+        placeholders unfilled, per tenant, rule shape and prompt. The figures
+        are filled in from this decision's own stored decimal strings each
+        time it is read, after the text has been checked again against this
+        decision, exactly as `POST` does; so the figures are exact, and no
+        figure is held anywhere but the decision itself.
+
+        The answer is the decision's latest attempt: `ANSWERED` with its
+        explanation, or `ABSTAINED` or `REVIEW_REQUIRED` with the reason. An
+        attempt the AI plane could not be reached for is not held. `404`
+        means either that the decision does not exist or is another
+        tenant's, or that nothing is held for it yet; `POST` asks for one.
+        A cell with no determination or no explanation store answers `503`.
+      parameters:
+        - $ref: "#/components/parameters/DecisionId"
+      responses:
+        "200":
+          description: The explanation held for the decision, or why there is none.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DecisionExplanation"
+              examples:
+                default:
+                  summary: A held explanation, filled with this decision's figures
+                  value:
+                    decisionId: 01920a4b-7c3e-7d21-9f40-3c1a2b4d5e6f
+                    status: ANSWERED
+                    explanation: The XT voice tax applied at a rate of 0.08 to a base of 40.00, giving 3.20 of tax, and the customer total is 43.20 USD.
+                    citedIds: [01920a4b-7c3e-7d21-9f40-3c1a2b4d5e6f]
+                    validatorVersion: decision_rules_guard@1
+                    authoritative: false
+                    provenance:
+                      useCase: explain-decision-rules
+                      modelProfile: model:explain-2027.03
+                      providerProfile: provider:approved-a
+                      promptProfile: prompt:explain-decision-rules-v1
+                      aiTrainVersion: ai-2027.03.1
+        "400": { $ref: "#/components/responses/Validation" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     post:
       operationId: explainDecision
       tags: [determination]
@@ -2240,6 +2296,15 @@ paths:
         Each tenant may call this about 20 times a minute; a further call is
         refused with `429` and a `Retry-After` header, and nothing is sent to the
         Gateway.
+
+        **A model call is made only when one is needed.** A decision already
+        answered is served from what the cell holds. A decision whose rule
+        shape (every label and placeholder name above, the content bundle, and
+        the prompt in force) was answered before for this tenant is explained
+        from that checked wording, filled with this decision's own figures and
+        checked again against this decision, with no model call. Every
+        outcome but an unreachable AI plane is recorded; `GET` on this path
+        reads it.
       parameters:
         - $ref: "#/components/parameters/DecisionId"
       responses:
@@ -18454,7 +18519,10 @@ components:
             kind of rate or situs outcome that is not the decision's own, an id-shaped token that is not the
             decision's own, advice or causal wording, no rule named, or a placeholder that was not offered) or
             `AI_EXPLANATION_NOT_SUPPORTED` (a
-            decision with no location-aware document, or too many components to send). With `ABSTAINED`:
+            decision with no location-aware document, or too many components to send), or
+            `AI_EXPLANATION_SHAPE_UNANSWERED` (held only, from the background explainer: the model's answers for
+            decisions with the same rules under the same prompt could not be used, so it was not asked again; `POST`
+            still asks). With `ABSTAINED`:
             `AI_EXPLANATION_ABSTAINED` or `AI_EXPLANATION_REFUSED`.
         explanation:
           x-ztax-privacy: { class: P5, purposes: [PURP-AI-ASSIST, PURP-EVID], retention: RET-EVIDENCE, redaction: NO_LOG, aiAllowed: NONE }
