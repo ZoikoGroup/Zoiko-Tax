@@ -214,9 +214,33 @@ services:
       ZTAX_GATEWAY_ADDRESS: "[::]:8443"
       ZTAX_GATEWAY_INSECURE_LOCAL: "true"
       # Development only; rejected outside ZTAX_ENVIRONMENT=development (ADR-0006 §2.1, ADR-0017)
-      ZTAX_GATEWAY_RUNTIME: "fake"
+      ZTAX_GATEWAY_RUNTIME: ${ZTAX_GATEWAY_RUNTIME:-fake}
+
+      # The hosted runtime is synthetic data only and is not an approved model or
+      # provider. Fake stays the default: with none of these set in .env the
+      # Gateway behaves as it always has. The key is a FILE path, never a value,
+      # and every empty value below means unset. The profile and approved-list
+      # files mounted below are demo-named because they are the only ones that
+      # exist. Evidence on the tmpfs is lost on restart.
+      ZTAX_HOSTED_RUNTIME_SYNTHETIC_ONLY: ${ZTAX_HOSTED_RUNTIME_SYNTHETIC_ONLY:-}
+      ZTAX_HOSTED_MODEL: ${ZTAX_HOSTED_MODEL:-}
+      ZTAX_HOSTED_API_KEY_FILE: ${ZTAX_HOSTED_API_KEY_FILE:-}
+      ZTAX_GATEWAY_PROMPT_PROFILES: ${ZTAX_GATEWAY_PROMPT_PROFILES:-}
+      ZTAX_ONTOLOGY_APPROVED_LIST: ${ZTAX_ONTOLOGY_APPROVED_LIST:-}
+      ZTAX_EVIDENCE_FILE_PATH: ${ZTAX_EVIDENCE_FILE_PATH:-}
+      ZTAX_EVIDENCE_FILE_BASE: ${ZTAX_EVIDENCE_FILE_BASE:-}
     volumes:
-      - ./intelligence/config/registry.dev.json:/etc/ztax/ai/registry.json:ro
+      - ${ZTAX_GATEWAY_REGISTRY_FILE:-./intelligence/config/registry.dev.json}:/etc/ztax/ai/registry.json:ro
+      - ./intelligence/config/prompt_profiles.live-demo.json:/etc/ztax/ai/prompt_profiles.json:ro
+      - ./intelligence/config/approved_ontology.live-demo.json:/etc/ztax/ai/approved_ontology.json:ro
+      - ${ZTAX_HOSTED_KEY_DIR:-./.hosted-key}:/run/ztax/hosted-key:ro
+      # Where the Gateway's evidence file goes when ZTAX_EVIDENCE_FILE_PATH is
+      # set. The mode is the one the web service's tmpfs uses: a tmpfs mounts
+      # root-owned and this container is not.
+      - type: tmpfs
+        target: /var/lib/ztax/ai-evidence
+        tmpfs:
+          mode: 0o1777
     read_only: true
     cap_drop:
       - ALL
