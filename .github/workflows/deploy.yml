@@ -36,52 +36,6 @@ jobs:
     # in this environment override the repository secrets.
     environment: production
     steps:
-      # TEMPORARY: delete this step once the deploy connects. It prints no
-      # secret values: only a length, yes/no checks and the runner's own
-      # public address.
-      - name: Probe host (temporary)
-        env:
-          SSH_HOST: ${{ secrets.GCP_SSH_HOST }}
-        run: |
-          set +e
-          echo "length of GCP_SSH_HOST: ${#SSH_HOST} (should be 15)"
-          [ "$SSH_HOST" = "136.112.234.219" ] && echo "host equals expected IP: yes" || echo "host equals expected IP: NO"
-          echo "runner public IP: $(curl -s --max-time 10 https://api.ipify.org)"
-          timeout 12 bash -c "exec 3<>/dev/tcp/$SSH_HOST/22" && echo "port 22 reachable from runner: yes" || echo "port 22 reachable from runner: NO"
-          exit 0
-
-      # TEMPORARY: delete this step once the deploy connects. It prints no
-      # secret values, only the key type, the public fingerprint and yes/no
-      # checks. GitHub masks the host address itself as ***.
-      - name: Debug known_hosts secret (temporary)
-        env:
-          KNOWN_HOSTS: ${{ secrets.GCP_SSH_KNOWN_HOSTS }}
-          SSH_HOST: ${{ secrets.GCP_SSH_HOST }}
-          # Public fingerprint of the VM's ED25519 host key, from
-          # `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the VM.
-          EXPECTED_FP: "SHA256:boz+APtCgdTzgb2r+mY/pOAYG41C8q6bb/LEgj35nhE"
-        run: |
-          set +e
-          printf '%s\n' "$KNOWN_HOSTS" > /tmp/kh
-          echo "non-empty lines in known_hosts secret: $(grep -c . /tmp/kh)"
-          echo "key types present:"
-          awk 'NF{print "  " $2}' /tmp/kh
-          echo "fingerprints present:"
-          ssh-keygen -lf /tmp/kh 2>&1 | awk '{print "  " $2, $NF}'
-          if ssh-keygen -lf /tmp/kh 2>/dev/null | grep -q "$EXPECTED_FP"; then
-            echo "fingerprint matches the VM: yes"
-          else
-            echo "fingerprint matches the VM: NO"
-          fi
-          if [ "$(awk 'NF{print $1; exit}' /tmp/kh)" = "$SSH_HOST" ]; then
-            echo "first field equals GCP_SSH_HOST: yes"
-          else
-            echo "first field equals GCP_SSH_HOST: NO"
-          fi
-          echo "GCP_SSH_HOST is an IPv4 address: $(printf '%s' "$SSH_HOST" | grep -Eq '^[0-9]{1,3}(\.[0-9]{1,3}){3}$' && echo yes || echo NO)"
-          rm -f /tmp/kh
-          exit 0
-
       - name: Deploy over SSH (the key can only start a deploy)
         env:
           SSH_HOST: ${{ secrets.GCP_SSH_HOST }}
