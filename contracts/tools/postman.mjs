@@ -210,7 +210,7 @@ const FOLDERS = [
     ],
     operations: [
       "getCoverage",
-      "createQuote", "commitTransaction", "getDecision", "listDecisions", "replayDecision", "explainDecision", "listDecisionJournals", "listDecisionResponsibility",
+      "createQuote", "commitTransaction", "getDecision", "listDecisions", "replayDecision", "explainDecision", "getDecisionExplanation", "listDecisionJournals", "listDecisionResponsibility",
       "getSubledgerBalances", "listObligations", "getObligation", "explainObligation", "transitionObligation",
       "createCompliancePackage", "getCompliancePackage", "listCompliancePackages", "prepareCompliancePackage",
       "reviewCompliancePackage", "approveCompliancePackage", "submitCompliancePackage",
@@ -461,6 +461,12 @@ const OPERATION_TESTS = {
   explainDecision: [
     "pm.test('ADR-0006 — advisory, refused by the AI rules, or not available here; never authoritative', function () {",
     "  pm.expect([200, 403, 503]).to.include(pm.response.code);",
+    "  if (pm.response.code === 200) { pm.expect(pm.response.json().authoritative).to.eql(false); }",
+    "});",
+  ],
+  getDecisionExplanation: [
+    "pm.test('ZTAX-AI-REQ-0057 — the held explanation, read with no AI call; never authoritative', function () {",
+    "  pm.expect([200, 404, 503]).to.include(pm.response.code);",
     "  if (pm.response.code === 200) { pm.expect(pm.response.json().authoritative).to.eql(false); }",
     "});",
   ],
@@ -1111,6 +1117,10 @@ const ACCEPTED_OUTCOMES = {
   explainObligation: ["403", "503"],
   // The same for a decision: advisory, refused by governance, or not wired.
   explainDecision: ["403", "503"],
+  // Held only once the decision was explained; nothing is held when the
+  // explanation above was refused or not wired, and a cell with no store
+  // answers 503.
+  getDecisionExplanation: ["404", "503"],
   // The example proposal id is fixed, so a second run finds its decision already
   // recorded (409), and a cell with no decision service answers 503.
   recordClassificationDecision: ["409", "503"],

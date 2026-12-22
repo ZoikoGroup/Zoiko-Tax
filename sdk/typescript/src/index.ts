@@ -491,6 +491,11 @@ export class ZoikoTaxClient {
     return this.#send<S<"DecisionExplanation">>("POST", `/v1/decisions/${encodeURIComponent(decisionId)}/explanation`, undefined, signal);
   }
 
+  /** The explanation already held for one committed decision, read with no AI call; `404` when none is held yet. `GET /v1/decisions/{decisionId}/explanation`. */
+  getDecisionExplanation(decisionId: string, signal?: AbortSignal): Promise<Result<S<"DecisionExplanation">>> {
+    return this.#send<S<"DecisionExplanation">>("GET", `/v1/decisions/${encodeURIComponent(decisionId)}/explanation`, undefined, signal);
+  }
+
   /** Transition obligation. `POST /v1/obligations/{obligationId}/transitions`. */
   transitionObligation(obligationId: string, body: S<"ObligationTransitionRequest">, signal?: AbortSignal): Promise<Result<S<"Obligation">>> {
     return this.#send<S<"Obligation">>("POST", `/v1/obligations/${encodeURIComponent(obligationId)}/transitions`, body, signal);

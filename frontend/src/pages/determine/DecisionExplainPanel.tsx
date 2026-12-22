@@ -1,7 +1,10 @@
 /**
  * The AI wording for one committed decision, under the engine's own result.
  *
- * Nothing is asked until the person presses the button. The panel then asks the
+ * When the decision is opened, the card reads the explanation the cell already
+ * holds (a read that never calls the AI: the cell explains committed decisions in
+ * the background). An answered one is shown at once. Otherwise nothing is asked
+ * of the AI until the person presses the button. The panel then asks the
  * service once; closing it, or opening another decision, cancels the request,
  * and a cancelled request never updates the screen. Every word of an ending
  * comes from viewOfDecisionExplanation: this file prints no status, no reason
@@ -22,7 +25,7 @@ import {
   viewOfExplanationWaiting, type ExplanationEnding, type ExplanationView,
 } from '../obligations/viewOfExplanation'
 import { StructuredWording } from './StructuredWording'
-import { exactNoteFor, viewOfDecisionExplanation } from './viewOfDecisionExplanation'
+import { exactNoteFor, viewOfDecisionExplanation, viewOfHeldExplanation } from './viewOfDecisionExplanation'
 
 type Phase = { readonly kind: 'asking' } | { readonly kind: 'done'; readonly view: ExplanationView }
 
@@ -59,12 +62,14 @@ export const copyFor = (document: S<'DocumentDetermination'>, view: ExplanationV
   wording: (text) => <StructuredWording text={text} />,
 })
 
-const Panel = ({ decisionId, document, onClose }: {
+const Panel = ({ decisionId, document, held, onClose }: {
   decisionId: string
   document: S<'DocumentDetermination'>
+  /** An explanation the cell already held: shown with no request. "Try again" still asks. */
+  held?: ExplanationView | undefined
   onClose: () => void
 }) => {
-  const [phase, setPhase] = useState<Phase>({ kind: 'asking' })
+  const [phase, setPhase] = useState<Phase>(held === undefined ? { kind: 'asking' } : { kind: 'done', view: held })
   const [attempt, setAttempt] = useState(0)
   const [waitedMs, setWaitedMs] = useState(0)
   const panelRef = useRef<HTMLElement>(null)
@@ -72,6 +77,7 @@ const Panel = ({ decisionId, document, onClose }: {
   closeRef.current = onClose
 
   useEffect(() => {
+    if (attempt === 0 && held !== undefined) return undefined
     const controller = new AbortController()
     const startedAt = Date.now()
     const timer = setInterval(() => { setWaitedMs(Date.now() - startedAt) }, 1000)
@@ -91,7 +97,7 @@ const Panel = ({ decisionId, document, onClose }: {
       clearInterval(timer)
       controller.abort()
     }
-  }, [decisionId, attempt])
+  }, [decisionId, attempt, held])
 
   useEffect(() => { panelRef.current?.focus() }, [])
 
@@ -124,9 +130,38 @@ const Panel = ({ decisionId, document, onClose }: {
   )
 }
 
-/** The card under the engine's result: a button first, the panel once asked. */
+/** What the card found held for the decision when it was opened. */
+type Held = { readonly kind: 'checking' } | { readonly kind: 'none' } | { readonly kind: 'held'; readonly view: ExplanationView }
+
+/**
+ * The card under the engine's result: the explanation already held, if there is one,
+ * otherwise a button first and the panel once asked.
+ */
 export const DecisionExplainCard = ({ decisionId, document }: { decisionId: string; document: S<'DocumentDetermination'> }) => {
+  const [held, setHeld] = useState<Held>({ kind: 'checking' })
   const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const controller = new AbortController()
+    setHeld({ kind: 'checking' })
+    setOpen(false)
+    void (async () => {
+      let found: ExplanationView | null = null
+      try {
+        const result = await ztax.getDecisionExplanation(decisionId, controller.signal)
+        found = result.ok ? viewOfHeldExplanation(result.data, decisionId) : null
+      } catch {
+        found = null
+      }
+      if (controller.signal.aborted) return
+      if (found === null) {
+        setHeld({ kind: 'none' })
+        return
+      }
+      setHeld({ kind: 'held', view: found })
+      setOpen(true)
+    })()
+    return () => { controller.abort() }
+  }, [decisionId])
   const buttonRef = useRef<HTMLButtonElement>(null)
   const wasOpen = useRef(false)
   useEffect(() => {
@@ -136,7 +171,13 @@ export const DecisionExplainCard = ({ decisionId, document }: { decisionId: stri
   return (
     <Card title="Explain the rules (AI)">
       {open ? (
-        <Panel decisionId={decisionId} document={document} onClose={() => { setOpen(false) }} />
+        <Panel
+          decisionId={decisionId} document={document}
+          held={held.kind === 'held' ? held.view : undefined}
+          onClose={() => { setOpen(false); setHeld({ kind: 'none' }) }}
+        />
+      ) : held.kind === 'checking' ? (
+        <p className="ztax-note muted">Looking for an explanation already made for this decision…</p>
       ) : (
         <>
           <p className="ztax-note muted">

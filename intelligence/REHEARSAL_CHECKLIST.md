@@ -133,9 +133,10 @@ Open `http://localhost:13000`, navigate to **Reports (demo)**, and click **Expla
 
 > [!NOTE]
 > The dev registry (`config/registry.dev.json`) registers four explainers (`explain-report-figure`,
-> `explain-obligation-row`, `explain-shadow-variance`, `explain-decision-rules`; the last is provisional and has no Go route yet). An obligation explain route is present in
-> the Go router (`POST /v1/obligations/{obligationId}/explanation` in `backend/internal/transport/http/router.go`,
-> read from source, not run here), while the buttons on Reports (demo) reach the demo HTTP service
+> `explain-obligation-row`, `explain-shadow-variance`, `explain-decision-rules`). Two explain routes are present in
+> the Go router (`POST /v1/obligations/{obligationId}/explanation` and `POST /v1/decisions/{decisionId}/explanation`
+> in `backend/internal/transport/http/router.go`; the decision route also runs in the background when
+> `ZTAX_EXPLAIN_AUTO=true`), while the buttons on Reports (demo) reach the demo HTTP service
 > (`report_ai_http.py`) on port 18090 directly. On the base stack (no Groq overlay), the development registry
 > routes to `FakeRuntime(canned=BASE_STACK_CANNED)` which answers fixed `[fake]`-prefixed texts (`src/ztax_gateway/fake_runtime.py`).
 

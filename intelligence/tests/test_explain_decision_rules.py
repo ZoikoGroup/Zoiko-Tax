@@ -127,8 +127,12 @@ def test_the_prompt_asks_for_no_digits_and_for_placeholders_and_gives_no_amounts
     assert "Never write a digit" in prompt
     assert "You are never given a figure" in prompt
     assert "{c1_amount}" in prompt
-    for suffix in ("_id", "_version", "_rate", "_base", "_amount", "_charged"):
+    for suffix in ("_name", "_id", "_version", "_rate", "_base", "_amount", "_charged"):
         assert suffix in prompt
+    # A rule's name can hold a digit (the New York excise is "(§186-e)"), so the model
+    # writes it as a placeholder and never as text.
+    assert "{c1_name} ({c1_id})" in prompt
+    assert "by the name it was given" not in prompt
     assert "Cite the row's \"id\" in \"cited_ids\"" in prompt
 
 

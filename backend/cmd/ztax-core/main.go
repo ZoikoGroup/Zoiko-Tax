@@ -245,7 +245,26 @@ func run() error {
 		// Likewise a committed decision: a service of its own that reads it
 		// through the determination surface. The determination service itself
 		// holds no gateway.
-		router.DecisionExplanation = app.NewDecisionExplanationService(models, router.Determination)
+		// Every outcome is recorded, apart from the decision, and a checked
+		// answer is held as a template for its rule shape: the next decision
+		// of that shape is explained with no model call.
+		promptKey, err := app.ExplanationPromptKey(cfg.TrainAI, cfg.AIPolicyFile, cfg.AIPromptProfiles, app.ExplainDecisionUseCase)
+		if err != nil {
+			return err
+		}
+		router.DecisionExplanation = app.NewDecisionExplanationService(models, router.Determination).
+			WithStore(store.Explanations(), clk).
+			WithPromptKey(promptKey)
+		log.Info("decision explanation templates keyed on the prompt in force", "prompt_key", promptKey)
+		if cfg.ExplainAuto {
+			worker := app.NewExplanationWorker(router.DecisionExplanation, store.Explanations(), clk, app.ExplanationWorkerConfig{
+				Lookback: cfg.ExplainAutoLookback, MaxModelCalls: cfg.ExplainAutoMaxModelCalls,
+			})
+			go runExplanationWorker(ctx, worker, cfg.ExplainAutoInterval, log)
+			log.Info("background decision explanation enabled",
+				"interval", cfg.ExplainAutoInterval.String(), "lookback", cfg.ExplainAutoLookback.String(),
+				"max_model_calls_per_pass", cfg.ExplainAutoMaxModelCalls)
+		}
 	}
 	// Reviewers' decisions on those proposals are stored wherever the store is.
 	router.ClassificationDecisions = app.NewClassificationDecisionService(store.ClassificationDecisions(), store.Audit(), store, clk, ids)
@@ -617,6 +636,31 @@ func runBatchWorker(ctx context.Context, svc *app.BatchService, log *slog.Logger
 			if !found {
 				break
 			}
+		}
+	}
+}
+
+// runExplanationWorker explains committed decisions after the fact until ctx
+// ends. It is never on the commit path: a decision is committed and answered
+// before this ever reads it. A pass that fails is logged and the next tick
+// tries again; the decisions it did not reach have no attempt and are listed
+// again.
+func runExplanationWorker(ctx context.Context, w *app.ExplanationWorker, every time.Duration, log *slog.Logger) {
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		p, err := w.Work(ctx)
+		if err != nil && ctx.Err() == nil {
+			log.Warn("explanation pass failed", "error", err.Error())
+		}
+		if p.Seen > 0 || p.Stopped != "" {
+			log.Info("explanation pass", "seen", p.Seen, "model_calls", p.ModelCalls,
+				"from_template", p.FromTemplate, "unsupported", p.Unsupported, "held_back", p.HeldBack, "failed", p.Failed, "stopped", p.Stopped)
 		}
 	}
 }

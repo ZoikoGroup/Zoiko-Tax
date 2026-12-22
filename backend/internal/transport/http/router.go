@@ -594,6 +594,9 @@ func (rt *Router) routes() []struct {
 		// The same for the rules one committed decision applied: the model sees
 		// labels only and the service fills in the figures.
 		{Route{"POST", "/v1/decisions/{decisionId}/explanation", false, []security.Role{operator, analyst}}, rt.handleExplainDecision},
+		// The explanation already held for a decision, read with no AI call:
+		// what a screen asks when a decision is opened.
+		{Route{"GET", "/v1/decisions/{decisionId}/explanation", false, []security.Role{operator, analyst}}, rt.handleGetDecisionExplanation},
 	}
 }
 

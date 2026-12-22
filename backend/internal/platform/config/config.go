@@ -141,10 +141,27 @@ type Config struct {
 	// measured. The 5s default stays until one is; do not guess a larger number.
 	AIGatewayDeadline time.Duration
 	AIPolicyFile      string
+	// AIPromptProfiles, when set, names the prompt-profile file the Gateway
+	// loads. The core fingerprints the prompt each explanation use case is
+	// routed to, so a held explanation template is never served once its
+	// prompt has changed. Empty: templates are keyed on the AI train alone.
+	AIPromptProfiles string
 	// OntologyApprovedList, when set, names an approved-ontology list file (the
 	// format the Python Gateway reads). A proposed code not on it at decision
 	// time is set aside for a person. Empty: no check.
 	OntologyApprovedList string
+
+	// Background decision explanation. With ExplainAuto, the cell explains
+	// committed decisions after the fact, off the commit path, through the
+	// same governed service a person's request uses. A decision whose rule
+	// shape was explained before costs no model call. ExplainAutoMaxModelCalls
+	// bounds the model calls of one pass (ZTAX-AIGOV-REQ-0066), and
+	// ExplainAutoLookback how far back a pass looks, so switching it on does
+	// not explain the cell's whole history.
+	ExplainAuto              bool
+	ExplainAutoInterval      time.Duration
+	ExplainAutoLookback      time.Duration
+	ExplainAutoMaxModelCalls int
 
 	// Webhooks (W2 lane K). WebhookKeyRef names where the key that encrypts
 	// webhook signing secrets at rest lives — a reference resolved through
@@ -247,7 +264,12 @@ var known = map[string]struct {
 	"ZTAX_AI_GATEWAY_INSECURE":          {def: "false"},
 	"ZTAX_AI_GATEWAY_DEADLINE":          {def: "5s"}, // order: screen limit > this > slow line; see Config.AIGatewayDeadline
 	"ZTAX_AI_POLICY_FILE":               {def: ""},
+	"ZTAX_AI_PROMPT_PROFILES":           {def: ""},
 	"ZTAX_ONTOLOGY_APPROVED_LIST":       {def: ""},
+	"ZTAX_EXPLAIN_AUTO":                 {def: "false"},
+	"ZTAX_EXPLAIN_AUTO_INTERVAL":        {def: "30s"},
+	"ZTAX_EXPLAIN_AUTO_LOOKBACK":        {def: "24h"},
+	"ZTAX_EXPLAIN_AUTO_MAX_MODEL_CALLS": {def: "5"},
 	"ZTAX_WEBHOOK_KEY_REF":              {def: ""},
 	"ZTAX_WEBHOOK_ALLOW_PRIVATE":        {def: "false"},
 	"ZTAX_SEAL_KEYRING":                 {def: ""},
@@ -325,6 +347,15 @@ func Load() (Config, error) {
 		}
 		return r
 	}
+	count := func(name string) int {
+		raw := get(name)
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 || n > 1000 {
+			problems = append(problems, fmt.Sprintf("%s: %q is not a whole number from 1 to 1000", name, raw))
+			return 0
+		}
+		return n
+	}
 	boolean := func(name string) bool {
 		switch v := get(name); v {
 		case "true":
@@ -384,7 +415,13 @@ func Load() (Config, error) {
 		AIGatewayTLSDir:   get("ZTAX_AI_GATEWAY_TLS_DIR"),
 		AIGatewayInsecure: boolean("ZTAX_AI_GATEWAY_INSECURE"),
 		AIGatewayDeadline: duration("ZTAX_AI_GATEWAY_DEADLINE"),
-		AIPolicyFile:      get("ZTAX_AI_POLICY_FILE"),
+
+		ExplainAuto:              boolean("ZTAX_EXPLAIN_AUTO"),
+		ExplainAutoInterval:      duration("ZTAX_EXPLAIN_AUTO_INTERVAL"),
+		ExplainAutoLookback:      duration("ZTAX_EXPLAIN_AUTO_LOOKBACK"),
+		ExplainAutoMaxModelCalls: count("ZTAX_EXPLAIN_AUTO_MAX_MODEL_CALLS"),
+		AIPolicyFile:             get("ZTAX_AI_POLICY_FILE"),
+		AIPromptProfiles:         get("ZTAX_AI_PROMPT_PROFILES"),
 
 		OntologyApprovedList: get("ZTAX_ONTOLOGY_APPROVED_LIST"),
 
