@@ -85,8 +85,10 @@ export const RULES_APPLIED_HEADING = 'Rules applied'
 export const DECISION_EXPLAIN_SOURCE_LINE =
   'Based only on the names of the rules in this decision. No tax rule or regulation was consulted, and the AI was not shown any figure.'
 export const DECISION_EXPLAIN_ESCALATION_LINE = 'Think this is wrong? Raise it with your reviewer.'
-export const DECISION_WORDING_HEADING = 'Wording (AI)'
-export const DECISION_EXACT_HEADING = 'Exact (engine)'
+export const DECISION_WORDING_HEADING = 'In words (AI)'
+/** The one line under the wording: what it is, and where the figures on the card come from. */
+export const DECISION_WORDING_LINE = 'AI-written wording, not tax advice. Figures come from the engine.'
+export const DECISION_MORE_DETAILS = 'More details'
 export const DECISION_EXACT_NOTE =
   'The figures in the sentence were filled in by the service from the stored decision. The AI did not write them.'
 /** Said instead of DECISION_EXACT_NOTE when the sentence holds no figure at all. */

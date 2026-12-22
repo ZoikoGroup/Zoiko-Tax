@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { BreakdownTable } from '../src/pages/determine/BreakdownTable.tsx'
 import { breakdownOf, payerWords, serviceWords } from '../src/pages/determine/breakdownRows.ts'
-import { copyFor, DecisionExplainCard } from '../src/pages/determine/DecisionExplainPanel.tsx'
+import { DecisionExplainCard, DecisionExplainPanel } from '../src/pages/determine/DecisionExplainPanel.tsx'
 
 const comp = (id, treatment, amount, over = {}) => ({
   id, version: '2026-01-01', treatment, amount, charged: treatment === 'CUSTOMER_CHARGE' ? amount : '0.00', ...over,
@@ -214,10 +214,13 @@ describe('where the breakdown sits', () => {
     assert.match(card, /Explain the rules/)
   })
 
-  test('the AI block\'s exact figures keep the totals line and do not repeat the rules or the table', () => {
-    const exact = renderToStaticMarkup(copyFor(DOC, null).exact)
-    assert.match(exact.replaceAll('<!-- -->', ''), /Net 100\.00 · Tax 4\.45 · Total 104\.45 USD/)
-    assert.ok(!exact.includes('<table') && !exact.includes('xt.voice-tax') && !exact.includes('<ul'))
+  test('the AI card draws its own tiles and rules table from the stored decision, and the tab keeps the breakdown above it', () => {
+    const held = { state: 'answered', headline: 'h', sentence: 's', elapsed: 'Explained earlier · no new AI call', retry: false,
+      explanation: 'Words.', citedIds: ['01920a4d-1b2c-7d3e-8f40-5a6b7c8d9e02'], evidenceId: null, sourceNote: null }
+    const html = renderToStaticMarkup(createElement(DecisionExplainPanel, { decisionId: 'd', document: DOC, held, onClose() {} }))
+    assert.match(html, /Net<\/dt><dd class="mono">100\.00</)
+    assert.match(html, /Total<\/dt><dd class="mono">104\.45 USD</)
+    assert.ok(html.includes('<table') && html.includes('xt.voice-tax'))
   })
 
   test('the quote and commit screens do not draw it', () => {

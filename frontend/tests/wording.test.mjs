@@ -5,7 +5,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { DECISION_EXACT_NOTE, DECISION_EXACT_NOTE_NO_FIGURE } from '../src/components/ai/aiLabel.ts'
-import { copyFor } from '../src/pages/determine/DecisionExplainPanel.tsx'
+import { DecisionExplanationBody } from '../src/pages/determine/DecisionExplanationBody.tsx'
 import { StructuredWording } from '../src/pages/determine/StructuredWording.tsx'
 import { exactNoteFor, sentenceHasFigure, viewOfDecisionExplanation } from '../src/pages/determine/viewOfDecisionExplanation.ts'
 import { wordingBlocks, wordingLines } from '../src/pages/determine/wordingBlocks.ts'
@@ -35,7 +35,7 @@ const reply = (explanation) => ({ kind: 'reply', reply: { decisionId: ID, status
 const view = (explanation) => viewOfDecisionExplanation(reply(explanation), 2000, ID)
 const panel = (explanation) => {
   const v = view(explanation)
-  return renderToStaticMarkup(createElement(ExplanationBody, { view: v, slow: null, shownElapsed: v.elapsed, onRetry() {}, onClose() {}, copy: copyFor(DOC, v) }))
+  return renderToStaticMarkup(createElement(DecisionExplanationBody, { view: v, slow: null, shownElapsed: v.elapsed, document: DOC, onRetry() {}, onClose() {} }))
 }
 
 describe('the layout of the wording', () => {
@@ -115,11 +115,12 @@ describe('the wording, rendered', () => {
 })
 
 describe('inside the decision panel', () => {
-  test('a multi-line answer shows as a lead and a list under the "Wording (AI)" heading, with the exact block after it', () => {
+  test('a multi-line answer shows as a lead and a list under the "In words (AI)" heading, after the figures and the table', () => {
     const html = panel(MULTI)
     assert.equal((html.match(/<li>/g) ?? []).length, 3)
-    assert.ok(html.indexOf('Wording (AI)') < html.indexOf('Summary: net') && html.indexOf('Summary: net') < html.indexOf('Exact (engine)'))
-    assert.match(html, /Net 100\.00 · Tax 4\.45 · Total 104\.45 USD/)
+    assert.ok(html.indexOf('zx-tiles') < html.indexOf('In words (AI)') && html.indexOf('In words (AI)') < html.indexOf('Summary: net'))
+    assert.ok(html.indexOf('Summary: net') < html.indexOf('AI-written wording, not tax advice.'))
+    assert.match(html, /Total<\/dt><dd class="mono">104\.45 USD</)
   })
 
   test('a one-line answer stays the paragraph the panel always drew', () => {
@@ -137,7 +138,7 @@ describe('inside the decision panel', () => {
 
   test('no answer, no wording: an abstained reply draws no list and no paragraph of text', () => {
     const v = viewOfDecisionExplanation({ kind: 'reply', reply: { decisionId: ID, status: 'ABSTAINED', explanation: MULTI, citedIds: [ID], authoritative: false } }, 2000, ID)
-    const html = renderToStaticMarkup(createElement(ExplanationBody, { view: v, slow: null, shownElapsed: v.elapsed, onRetry() {}, onClose() {}, copy: copyFor(DOC, v) }))
+    const html = renderToStaticMarkup(createElement(DecisionExplanationBody, { view: v, slow: null, shownElapsed: v.elapsed, document: DOC, onRetry() {}, onClose() {} }))
     assert.ok(!html.includes('<li>') && !html.includes('Summary: net'))
   })
 })
