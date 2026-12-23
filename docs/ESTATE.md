@@ -18,8 +18,8 @@ Generated from [`register.yaml`](register.yaml) and [`requirements.yaml`](requir
 | `ZTAX-PRIV-001` | Privacy Engineering & Situs Evidence Handling | C | F0 | 1.0 | DRAFT | DPO + Chief Architect | 2026-12-28 | 121 PROPOSED |
 | `ZTAX-AIGOV-001` | AI Governance, Model Risk & Authority Boundary | C | F0 | 1.0 | DRAFT | CTO + CCRO + GC | 2026-12-28 | 108 PROPOSED |
 | `ZTAX-CLS-001` | Telecom Product Ontology & Dual Classification | S | F1 | 1.0 | DRAFT | Head of Content Engineering | 2026-12-28 | 124 PROPOSED |
-| `ZTAX-DET-001` | Global Tax Determination Engine | S | F1 | 1.0.0-draft | DRAFT | Head of Determination | 2026-12-22 | 38 PROPOSED |
-| `ZTAX-JUR-001` | Jurisdiction, Situs & Place-of-Supply | S | F1 | 1.0.0-draft | DRAFT | Head of Determination | 2026-12-22 | 27 PROPOSED |
+| `ZTAX-DET-001` | Global Tax Determination Engine | S | F1 | 1.0.0-draft | DRAFT | Head of Determination | 2027-01-02 | 38 PROPOSED |
+| `ZTAX-JUR-001` | Jurisdiction, Situs & Place-of-Supply | S | F1 | 1.0.0-draft | DRAFT | Head of Determination | 2027-01-02 | 27 PROPOSED |
 | `ZTAX-OBL-001` | Responsibility & Regulatory Obligation Engine | S | F1 | 1.0 | DRAFT | Head of Obligations | 2026-12-28 | 142 PROPOSED |
 | `ZTAX-FIN-001` | Fiscal Document Lifecycle, Tax Control Subledger & Reconciliation | S | F1 | 1.0 | DRAFT | Head of Finance Systems | 2026-12-28 | 123 PROPOSED |
 | `ZTAX-INT-001` | Global API, Event, Webhook, SDK & Integration Contracts | S | F1 | — | PROPOSED | Head of Platform | — | 1 PROPOSED |
