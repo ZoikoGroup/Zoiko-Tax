@@ -11,7 +11,7 @@
  * code and no error text. The panel takes focus when it opens and closes with
  * Escape pressed inside it.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type Ref } from 'react'
 
 import type { S } from '@zoikotax/sdk'
 
@@ -21,6 +21,7 @@ import {
   viewOfExplanationWaiting, type ExplanationEnding, type ExplanationView,
 } from '../obligations/viewOfExplanation'
 import { DecisionExplanationBody } from './DecisionExplanationBody'
+import { DecisionWhy } from './DecisionWhy'
 import { viewOfDecisionExplanation, viewOfHeldExplanation } from './viewOfDecisionExplanation'
 
 type Phase = { readonly kind: 'asking' } | { readonly kind: 'done'; readonly view: ExplanationView }
@@ -104,7 +105,46 @@ export const DecisionExplainPanel = ({ decisionId, document, held, onClose }: {
 }
 
 /** What the card found held for the decision when it was opened. */
-type Held = { readonly kind: 'checking' } | { readonly kind: 'none' } | { readonly kind: 'held'; readonly view: ExplanationView }
+export type Held = { readonly kind: 'checking' } | { readonly kind: 'none' } | { readonly kind: 'held'; readonly view: ExplanationView }
+
+/**
+ * What the card draws for one state: the button or the panel, and under it the engine's own "Why", which is
+ * the same in every state. The "Why" sits outside the part that changes, so it is on screen once, before the
+ * AI is asked, while it is asked and after any ending, and it is never rebuilt when the panel opens.
+ */
+export const DecisionExplainLayout = ({ decisionId, document, held, open, buttonRef, onOpen, onClose }: {
+  decisionId: string
+  document: S<'DocumentDetermination'>
+  held: Held
+  open: boolean
+  buttonRef?: Ref<HTMLButtonElement>
+  onOpen: () => void
+  onClose: () => void
+}) => (
+  <>
+    {open ? (
+      <DecisionExplainPanel
+        decisionId={decisionId} document={document}
+        held={held.kind === 'held' ? held.view : undefined}
+        onClose={onClose}
+      />
+    ) : (
+      <Card title={TITLE}>
+        {held.kind === 'checking' ? (
+          <p className="ztax-note muted">Looking for an explanation already made for this decision…</p>
+        ) : (
+          <>
+            <p className="ztax-note muted">
+              The AI names the rules that applied, in words. It is never shown a figure, and it does not change the result above.
+            </p>
+            <button ref={buttonRef} type="button" className="ztax-btn-copper" onClick={onOpen}>Explain the rules</button>
+          </>
+        )}
+      </Card>
+    )}
+    <DecisionWhy document={document} />
+  </>
+)
 
 /**
  * The card under the engine's result: the explanation already held, if there is one,
@@ -141,27 +181,11 @@ export const DecisionExplainCard = ({ decisionId, document }: { decisionId: stri
     if (wasOpen.current && !open) buttonRef.current?.focus()
     wasOpen.current = open
   }, [open])
-  if (open) {
-    return (
-      <DecisionExplainPanel
-        decisionId={decisionId} document={document}
-        held={held.kind === 'held' ? held.view : undefined}
-        onClose={() => { setOpen(false); setHeld({ kind: 'none' }) }}
-      />
-    )
-  }
   return (
-    <Card title={TITLE}>
-      {held.kind === 'checking' ? (
-        <p className="ztax-note muted">Looking for an explanation already made for this decision…</p>
-      ) : (
-        <>
-          <p className="ztax-note muted">
-            The AI names the rules that applied, in words. It is never shown a figure, and it does not change the result above.
-          </p>
-          <button ref={buttonRef} type="button" className="ztax-btn-copper" onClick={() => { setOpen(true) }}>Explain the rules</button>
-        </>
-      )}
-    </Card>
+    <DecisionExplainLayout
+      decisionId={decisionId} document={document} held={held} open={open} buttonRef={buttonRef}
+      onOpen={() => { setOpen(true) }}
+      onClose={() => { setOpen(false); setHeld({ kind: 'none' }) }}
+    />
   )
 }

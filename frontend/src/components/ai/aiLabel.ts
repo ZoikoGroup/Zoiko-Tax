@@ -89,6 +89,10 @@ export const DECISION_WORDING_HEADING = 'In words (AI)'
 /** The one line under the wording: what it is, and where the figures on the card come from. */
 export const DECISION_WORDING_LINE = 'AI-written wording, not tax advice. Figures come from the engine.'
 export const DECISION_MORE_DETAILS = 'More details'
+/** The Why section: facts the engine recorded about the decision, said apart from the AI's wording. */
+export const DECISION_WHY_HEADING = 'Why (from the engine)'
+export const DECISION_WHY_LINE =
+  'Recorded by the engine, not AI wording. A reason is given only where the engine recorded one.'
 export const DECISION_EXACT_NOTE =
   'The figures in the sentence were filled in by the service from the stored decision. The AI did not write them.'
 /** Said instead of DECISION_EXACT_NOTE when the sentence holds no figure at all. */

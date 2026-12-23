@@ -45,11 +45,65 @@ const TREATED_WORDS: ReadonlyMap<string, string> = new Map([
   ['EXEMPT', 'Exempt'],
 ])
 
+/** The same words on a credit note, where the amounts are credited back. */
+const CREDITED_WORDS: ReadonlyMap<string, string> = new Map([
+  ['CUSTOMER_CHARGE', 'Credited to the customer'],
+  ['PROVIDER_COST', 'Credited: a cost to the provider'],
+  ['REVERSE_CHARGE', 'Credited reverse charge: the customer accounts for it'],
+])
+
+/** True for a decimal string that is only zeros. Reads characters, never a number. */
+const isZeroString = (value: string): boolean => /^-?0+(?:\.0+)?$/.test(value)
+const isNegative = (value: string | undefined): boolean =>
+  value !== undefined && value.startsWith('-') && !isZeroString(value)
+
+/**
+ * True when the decision is a credit note: an invoice carries no negative amount, so any line, rule
+ * amount or base that is below zero says so. Reads the sign character of the stored string only.
+ */
+export function isCreditNote(document: S<'DocumentDetermination'>): boolean {
+  return document.items.some((item) =>
+    isNegative(item.amount) || (item.components ?? []).some((c) => {
+      const base: string | undefined = c.base
+      return isNegative(c.amount) || isNegative(base)
+    }))
+}
+
 /** A treatment in plain words; a code with no word is shown as lower-case words, never as the raw code. */
-export const treatedWords = (treatment: string): string => {
-  const known = TREATED_WORDS.get(treatment)
+export const treatedWords = (treatment: string, credited = false): string => {
+  const known = (credited ? CREDITED_WORDS.get(treatment) : undefined) ?? TREATED_WORDS.get(treatment)
   if (known !== undefined) return known
   const plain = treatment.replaceAll('_', ' ').toLowerCase()
+  return plain === '' ? '—' : plain.charAt(0).toUpperCase() + plain.slice(1)
+}
+
+export type Outcome = 'OUT_OF_SCOPE' | 'ZERO_RATED' | 'EXEMPT'
+
+/**
+ * Where the engine recorded that a rule charges nothing, which is not the same as a charge: out of
+ * scope (whatever the treatment), and zero rated or exempt on a rule that would otherwise be on the
+ * customer's document. Nothing when the decision records none of these. Reads the recorded words only.
+ */
+export function outcomeOf(c: { treatment: string; legalReason?: string | undefined; exemption?: unknown }): Outcome | null {
+  const reason = c.legalReason
+  if (reason === 'OUT_OF_SCOPE') return 'OUT_OF_SCOPE'
+  if (c.treatment !== 'CUSTOMER_CHARGE' && c.treatment !== 'EXEMPT') return null
+  if (reason === 'ZERO_RATED') return 'ZERO_RATED'
+  if (reason === 'EXEMPT' || c.treatment === 'EXEMPT' || c.exemption !== undefined) return 'EXEMPT'
+  return null
+}
+
+const OUTCOME_WORDS: ReadonlyMap<Outcome, string> = new Map([
+  ['OUT_OF_SCOPE', 'Not taxed (out of scope)'],
+  ['ZERO_RATED', 'Zero rated'],
+  ['EXEMPT', 'Exempt'],
+])
+
+/** A service in plain words, where a code with no word of its own is shown as words, not as the code. */
+export const serviceInWords = (service: string | undefined): string => {
+  const known = serviceWords(service)
+  if (service === undefined || known !== service) return known
+  const plain = service.replaceAll('_', ' ').toLowerCase()
   return plain === '' ? '—' : plain.charAt(0).toUpperCase() + plain.slice(1)
 }
 
@@ -68,16 +122,19 @@ export function figureTiles(document: S<'DocumentDetermination'>): readonly Figu
 /** One line per rule, every rule of every item, in the order the decision holds them. */
 export function ruleLines(document: S<'DocumentDetermination'>): readonly RuleLine[] {
   const lines: RuleLine[] = []
+  const credited = isCreditNote(document)
   document.items.forEach((item, i) => {
     ;(item.components ?? []).forEach((c, j) => {
       // Typed wide on purpose: a decision that omits the name must not print "undefined".
       const name: string | undefined = c.name
+      const legalReason: string | undefined = c.legalReason
+      const outcome = outcomeOf({ treatment: c.treatment, legalReason, exemption: c.exemption })
       lines.push({
         key: `${i}|${item.key}|${c.id}|${c.version}|${j}`,
         service: serviceWords(item.service),
         name: name === undefined || name.trim() === '' ? c.id : name,
         id: c.id,
-        treated: treatedWords(c.treatment),
+        treated: (outcome === null ? undefined : OUTCOME_WORDS.get(outcome)) ?? treatedWords(c.treatment, credited),
         amount: c.amount,
         currency: document.currency,
       })

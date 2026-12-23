@@ -140,6 +140,63 @@
   overflow-wrap: anywhere;
 }
 
+/* Why: the engine's record. One block per service, each rule folded away until opened. Spacing and a tint only. */
+.zx-why > .zx-muted {
+  margin: 0 0 12px;
+}
+
+.zx-why-service + .zx-why-service {
+  margin-top: 16px;
+}
+
+.zx-why-name {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--zt-ink, #1d1838);
+}
+
+.zx-why-facts {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.zx-why-rule {
+  margin: 0 0 4px;
+  padding: 2px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.zx-why-rule[open] {
+  padding-bottom: 8px;
+  background: var(--zt-surface-2, #faf9fd);
+}
+
+.zx-why-rule summary {
+  padding: 4px 0;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.zx-why-rule .zx-why-facts {
+  margin: 6px 0 0;
+}
+
+@media (max-width: 560px) {
+  /* Narrow: each label sits over its value, so a long note or id has the whole width. */
+  .zx-why .zx-why-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .zx-why .zx-why-facts dt {
+    margin-top: 6px;
+  }
+}
+
 .zx-muted {
   font-size: 12px;
   line-height: 1.5;
