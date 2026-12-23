@@ -306,7 +306,7 @@ documents:
     dependencies: ["ZTAX-DOM-001", "ZTAX-CONT-001", "ZTAX-CLS-001", "ZTAX-JUR-001", "ZTAX-EVID-001"]
     source_path: "docs/specs/ZTAX-DET-001-global-tax-determination-engine.md"
     publication_hash: "sha256:633a3a6dadbfa3865e83ae3c58f4fa1d3294c0d9dbbee6a6b9923266931ded89"
-    review_due: "2026-12-22"
+    review_due: "2027-01-02"
     applicable_release: null
     retention_policy: 10Y_AFTER_SUPERSESSION
     notes: "Commissioned to close Build Plan §2 gap register entry. Approvers not yet named."
@@ -324,7 +324,7 @@ documents:
     dependencies: ["ZTAX-CLS-001", "ZTAX-DOM-001"]
     source_path: "docs/specs/ZTAX-JUR-001-jurisdiction-situs-and-place-of-supply.md"
     publication_hash: "sha256:87d4e214088249ffe33f199e513b02e11296f564dba31850c2befd6c04b1902d"
-    review_due: "2026-12-22"
+    review_due: "2027-01-02"
     applicable_release: null
     retention_policy: 10Y_AFTER_SUPERSESSION
     notes: "Commissioned to close Build Plan §2 gap register entry. Approvers not yet named."
