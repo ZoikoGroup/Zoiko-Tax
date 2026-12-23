@@ -176,8 +176,10 @@ def test_the_classification_prompt_version_moved_and_the_others_did_not() -> Non
     # The decision-rules prompt moved to 1.1.0 with its plainer-wording rewrite, then to 1.2.0
     # (service families read from the row, plain words for reverse charge and exempt, no
     # capitalised codes), then to 1.3.0 (a rule is named by its _name placeholder, because a
-    # name such as "excise tax (§186-e)" holds a digit); the rest stayed.
+    # name such as "excise tax (§186-e)" holds a digit), then to 1.3.1 (a rule the engine recorded
+    # as out of scope, zero rated or exempt is worded from its legal reason, not as a charge);
+    # the rest stayed.
     moved = (_CLASSIFICATION, "prompt:explain-decision-rules-v1")
-    assert versions["prompt:explain-decision-rules-v1"] == "1.3.0"
+    assert versions["prompt:explain-decision-rules-v1"] == "1.3.1"
     others = {k: v for k, v in versions.items() if k not in moved}
     assert others and set(others.values()) == {"1.0.0"}

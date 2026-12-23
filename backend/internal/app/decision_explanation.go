@@ -350,11 +350,14 @@ func (s *DecisionExplanationService) Held(ctx context.Context, decisionID id.Dec
 // the status, citation and length checks already. Now the text itself: no
 // fabricated label, no advice wording, no digit outside a placeholder, no
 // placeholder we did not offer, no raw code such as CUSTOMER_CHARGE, and no
-// text that references no rule at all. Only then are the figures put in.
+// text that references no rule at all, and no rule the decision records as out
+// of scope, zero rated or exempt said to be charged to the customer. Only then
+// are the figures put in.
 func checkAndFill(text string, rd RecordedDecision, built decisionExplanationInput) (string, bool) {
 	labels := decisionLabels(rd)
 	outside := placeholderRE.ReplaceAllString(text, " ")
-	if hasFabricatedClaim(outside, labels) || hasAdviceWording(outside) || hasRawCode(outside, labels) || hasForeignID(outside, labels) {
+	if hasFabricatedClaim(outside, labels) || hasAdviceWording(outside) || hasRawCode(outside, labels) || hasForeignID(outside, labels) ||
+		hasChargeOnAZeroReasonRule(text, rd) {
 		return "", false
 	}
 	filled, ok := fillPlaceholders(text, built.values)
