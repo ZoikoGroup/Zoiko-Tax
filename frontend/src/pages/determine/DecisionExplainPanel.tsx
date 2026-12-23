@@ -11,58 +11,25 @@
  * code and no error text. The panel takes focus when it opens and closes with
  * Escape pressed inside it.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type Ref } from 'react'
 
 import type { S } from '@zoikotax/sdk'
 
-import {
-  DECISION_EXACT_HEADING, DECISION_EXPLAIN_ESCALATION_LINE, DECISION_EXPLAIN_SOURCE_LINE, DECISION_WORDING_HEADING,
-} from '../../components/ai/aiLabel'
 import { ztax } from '../../platform/client'
 import { Card } from '../../ui/kit'
-import { ExplanationBody, type ExplanationCopy } from '../obligations/ObligationExplainPanel'
 import {
   viewOfExplanationWaiting, type ExplanationEnding, type ExplanationView,
 } from '../obligations/viewOfExplanation'
-import { StructuredWording } from './StructuredWording'
-import { exactNoteFor, viewOfDecisionExplanation, viewOfHeldExplanation } from './viewOfDecisionExplanation'
+import { DecisionExplanationBody } from './DecisionExplanationBody'
+import { DecisionWhy } from './DecisionWhy'
+import { viewOfDecisionExplanation, viewOfHeldExplanation } from './viewOfDecisionExplanation'
 
 type Phase = { readonly kind: 'asking' } | { readonly kind: 'done'; readonly view: ExplanationView }
 
-/**
- * The engine's own totals, headed and noted so they are not mistaken for the AI's words. The rules and their
- * amounts are in the breakdown table above, so they are not listed again here.
- * The note depends on the sentence shown above: it says the service filled in its figures only if it has one.
- */
-export const ExactFigures = ({ document, sentence }: { document: S<'DocumentDetermination'>; sentence: string }) => {
-  const totals = document.totals
-  return (
-    <div aria-label="Exact figures from the engine">
-      <p className="ztax-note ztax-intel-strong" style={{ marginBottom: 0 }}>{DECISION_EXACT_HEADING}</p>
-      <p className="ztax-note muted" style={{ marginTop: 0, marginBottom: 4 }}>{exactNoteFor(sentence)}</p>
-      {totals === undefined ? null : (
-        <p className="mono" style={{ margin: '4px 0' }}>
-          Net {totals.net} · Tax {totals.customerTax} · Total {totals.customerTotal} {document.currency}
-        </p>
-      )}
-    </div>
-  )
-}
+const TITLE = 'Explain the rules (AI)'
 
-/**
- * The copy the panel's body is drawn with. The exact block is told the sentence that is shown above it,
- * which is the answered explanation and nothing else, so its note matches what the person reads.
- */
-export const copyFor = (document: S<'DocumentDetermination'>, view: ExplanationView | null): ExplanationCopy => ({
-  sourceLine: DECISION_EXPLAIN_SOURCE_LINE,
-  escalationLine: DECISION_EXPLAIN_ESCALATION_LINE,
-  citedLabel: 'Cited decision',
-  wordingHeading: DECISION_WORDING_HEADING,
-  exact: <ExactFigures document={document} sentence={view?.explanation ?? ''} />,
-  wording: (text) => <StructuredWording text={text} />,
-})
-
-const Panel = ({ decisionId, document, held, onClose }: {
+/** The card once opened: it is the card, so the time taken sits in its title row. */
+export const DecisionExplainPanel = ({ decisionId, document, held, onClose }: {
   decisionId: string
   document: S<'DocumentDetermination'>
   /** An explanation the cell already held: shown with no request. "Try again" still asks. */
@@ -123,15 +90,61 @@ const Panel = ({ decisionId, document, held, onClose }: {
   const view = phase.kind === 'done' ? phase.view : null
   const shownElapsed = view === null ? (slow?.elapsed ?? null) : view.elapsed
 
+  const answered = view !== null && view.explanation !== null
   return (
-    <section ref={panelRef} tabIndex={-1} className="ztax-stepper" aria-label="AI explanation of this decision">
-      <ExplanationBody view={view} slow={slow} shownElapsed={shownElapsed} onRetry={retry} onClose={onClose} copy={copyFor(document, view)} />
+    <section ref={panelRef} tabIndex={-1} className="ztax-card ztax-page-card zx-explain" aria-label="AI explanation of this decision">
+      <div className="zx-explain-head">
+        <h2 className="ztax-card-title">{TITLE}</h2>
+        {answered && shownElapsed !== null ? <span className="zx-timing">{shownElapsed}</span> : null}
+      </div>
+      <DecisionExplanationBody
+        view={view} slow={slow} shownElapsed={shownElapsed} document={document} onRetry={retry} onClose={onClose}
+      />
     </section>
   )
 }
 
 /** What the card found held for the decision when it was opened. */
-type Held = { readonly kind: 'checking' } | { readonly kind: 'none' } | { readonly kind: 'held'; readonly view: ExplanationView }
+export type Held = { readonly kind: 'checking' } | { readonly kind: 'none' } | { readonly kind: 'held'; readonly view: ExplanationView }
+
+/**
+ * What the card draws for one state: the button or the panel, and under it the engine's own "Why", which is
+ * the same in every state. The "Why" sits outside the part that changes, so it is on screen once, before the
+ * AI is asked, while it is asked and after any ending, and it is never rebuilt when the panel opens.
+ */
+export const DecisionExplainLayout = ({ decisionId, document, held, open, buttonRef, onOpen, onClose }: {
+  decisionId: string
+  document: S<'DocumentDetermination'>
+  held: Held
+  open: boolean
+  buttonRef?: Ref<HTMLButtonElement>
+  onOpen: () => void
+  onClose: () => void
+}) => (
+  <>
+    {open ? (
+      <DecisionExplainPanel
+        decisionId={decisionId} document={document}
+        held={held.kind === 'held' ? held.view : undefined}
+        onClose={onClose}
+      />
+    ) : (
+      <Card title={TITLE}>
+        {held.kind === 'checking' ? (
+          <p className="ztax-note muted">Looking for an explanation already made for this decision…</p>
+        ) : (
+          <>
+            <p className="ztax-note muted">
+              The AI names the rules that applied, in words. It is never shown a figure, and it does not change the result above.
+            </p>
+            <button ref={buttonRef} type="button" className="ztax-btn-copper" onClick={onOpen}>Explain the rules</button>
+          </>
+        )}
+      </Card>
+    )}
+    <DecisionWhy document={document} />
+  </>
+)
 
 /**
  * The card under the engine's result: the explanation already held, if there is one,
@@ -169,23 +182,10 @@ export const DecisionExplainCard = ({ decisionId, document }: { decisionId: stri
     wasOpen.current = open
   }, [open])
   return (
-    <Card title="Explain the rules (AI)">
-      {open ? (
-        <Panel
-          decisionId={decisionId} document={document}
-          held={held.kind === 'held' ? held.view : undefined}
-          onClose={() => { setOpen(false); setHeld({ kind: 'none' }) }}
-        />
-      ) : held.kind === 'checking' ? (
-        <p className="ztax-note muted">Looking for an explanation already made for this decision…</p>
-      ) : (
-        <>
-          <p className="ztax-note muted">
-            The AI names the rules that applied, in words. It is never shown a figure, and it does not change the result above.
-          </p>
-          <button ref={buttonRef} type="button" className="ztax-btn-copper" onClick={() => { setOpen(true) }}>Explain the rules</button>
-        </>
-      )}
-    </Card>
+    <DecisionExplainLayout
+      decisionId={decisionId} document={document} held={held} open={open} buttonRef={buttonRef}
+      onOpen={() => { setOpen(true) }}
+      onClose={() => { setOpen(false); setHeld({ kind: 'none' }) }}
+    />
   )
 }

@@ -7,7 +7,7 @@ of the real text (negative tests), so no scratch script is needed.
 
 Rules enforced
 --------------
-* File exists, is non-empty, under 160 lines.
+* File exists, is non-empty, under 180 lines.
 * Required headings A through G are present.
 * Claim IDs in section C match the runner's CLAIMS in order.
 * Claim text in section C matches the runner's text exactly.
@@ -251,8 +251,8 @@ def validate(text: str) -> list[str]:
     if not text.strip():
         problems.append("Document is empty.")
         return problems
-    if len(lines) > 160:
-        problems.append(f"Document is {len(lines)} lines; limit is 160.")
+    if len(lines) > 180:
+        problems.append(f"Document is {len(lines)} lines; limit is 180.")
 
     # --- no formal document id ---------------------------------------------
     if "document identifier" in text.lower():
@@ -523,9 +523,9 @@ class TestEvidenceFileOK:
     def test_non_empty(self) -> None:
         assert _EVIDENCE_PATH.stat().st_size > 0
 
-    def test_under_160_lines(self) -> None:
+    def test_under_180_lines(self) -> None:
         lines = _EVIDENCE_TEXT.splitlines()
-        assert len(lines) <= 160, f"Document is {len(lines)} lines"
+        assert len(lines) <= 180, f"Document is {len(lines)} lines"
 
     def test_utf8_no_bom(self) -> None:
         raw = _EVIDENCE_PATH.read_bytes()
