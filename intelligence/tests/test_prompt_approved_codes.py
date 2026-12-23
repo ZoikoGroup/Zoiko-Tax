@@ -172,7 +172,9 @@ def test_a_profile_file_without_the_placeholder_needs_no_list(
 def test_the_classification_prompt_version_moved_and_the_others_did_not() -> None:
     doc = json.loads(_PROFILES.read_text(encoding="utf-8"))
     versions = {p["profile_id"]: p["version"] for p in doc["profiles"]}
-    assert versions[_CLASSIFICATION] == "1.1.0"
+    # 1.2.0: the prompt now allows the reply "ontology:none" for an item that fits no approved
+    # code (trial, not approved), so the model need not force a telecom code.
+    assert versions[_CLASSIFICATION] == "1.2.0"
     # The decision-rules prompt moved to 1.1.0 with its plainer-wording rewrite, then to 1.2.0
     # (service families read from the row, plain words for reverse charge and exempt, no
     # capitalised codes), then to 1.3.0 (a rule is named by its _name placeholder, because a

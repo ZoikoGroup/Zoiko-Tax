@@ -370,7 +370,9 @@ _ONTOLOGY_GRAMMAR_HINT = (
     'A valid code has the exact form "ontology:<path>" (for example '
     '"ontology:telecom/voice/mobile") -- the prefix "ontology:" followed by '
     "a non-empty, lowercase, slash-separated path naming the product or "
-    "service family. Reply with the code alone, nothing else."
+    "service family. If the item is not a telecom product or service, or none "
+    'of the approved codes fits, reply exactly "ontology:none". '
+    "Reply with the code alone, nothing else."
 )
 
 _SYSTEM_PROMPTS: dict[Kind, str] = {
