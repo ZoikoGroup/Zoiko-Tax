@@ -57,7 +57,7 @@ export interface Place {
   readonly components: readonly Component[]
 }
 
-function subdivisionName(country: string, sub: string): string {
+export function subdivisionName(country: string, sub: string): string {
   if (country === 'US') return US_STATES.find((s) => s.code === sub)?.name ?? sub
   if (country === 'CA') return CA_PROVINCES[sub] ?? sub
   return sub

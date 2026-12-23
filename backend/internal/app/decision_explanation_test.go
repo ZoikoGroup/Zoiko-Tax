@@ -507,13 +507,11 @@ func zeroRatedDecision(rd *app.RecordedDecision) {
 
 func TestPlainWordsAreNotRefusedAsRawCodes(t *testing.T) {
 	for name, text := range map[string]string{
-		"voice tax in plain words":  "The voice tax {c1_id} was charged to the customer on {net}.",
 		"zero-rated":                "The data service is zero-rated on {net}.",
 		"cost to the provider":      "The sector contribution is a cost to the provider {c1_id}.",
 		"customer charge in words":  "The {c1_id} customer charge applied to the mobile voice line on {net}.",
 		"label words in lower case": "The decision is resolved and domestic, the customer is a consumer and the supply a service, with the seller recorded.",
 		"capitals that are a name":  "The XT voice tax {c1_id} applied on {net}.",
-		"capitalised sentence":      "Voice tax {c1_id} was charged to the Customer on {net}.",
 		"an enum value, mixed case": "The state is Resolved on {net}.",
 		"underscores at the edges":  "The rule {c1_id} was _charged_ on {net}.",
 		"a lone underscore":         "The rule {c1_id} applied _ on {net}.",
@@ -521,6 +519,23 @@ func TestPlainWordsAreNotRefusedAsRawCodes(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			rig := newDecisionRigFor(t, text, zeroRatedDecision)
 			o, err := rig.explain(as(security.RoleAnalyst))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.Status != app.ExplanationAnswered || o.Explanation == "" {
+				t.Fatalf("outcome = %+v, want the plain wording answered", o)
+			}
+		})
+	}
+
+	// "Charged to the customer" is plain wording for a rule that is charged; the rig's
+	// zero-rated rule is not one (see decision_explanation_reason_test.go).
+	for name, text := range map[string]string{
+		"voice tax in plain words": "The voice tax {c1_id} was charged to the customer on {net}.",
+		"capitalised sentence":     "Voice tax {c1_id} was charged to the Customer on {net}.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			o, err := newDecisionRig(t, text).explain(as(security.RoleAnalyst))
 			if err != nil {
 				t.Fatal(err)
 			}
