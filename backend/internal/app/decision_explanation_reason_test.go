@@ -105,6 +105,13 @@ func TestALineIsJudgedRuleByRule(t *testing.T) {
 		"the out-of-scope one is charged":           {"{c1_name} ({c1_id}) {c1_charged}, charged to the customer; {c2_name} ({c2_id}) {c2_charged}, charged to the customer.", false},
 		"on a second line":                          {"{c1_name} ({c1_id}) {c1_charged}, charged to the customer.\n{c2_name} ({c2_id}) {c2_charged}, charged to the customer.", false},
 		"a cost to the provider is not in question": {"{c2_name} ({c2_id}), out of scope; {c3_name} ({c3_id}) {c3_amount}, a cost to the provider that is not charged to the customer.", true},
+		// The phrase can sit before the flagged rule's own placeholder, in the same clause.
+		"the phrase comes before the flagged rule's placeholder": {
+			"Note: charged to the customer, {c2_name} ({c2_id}), out of scope and not taxed.", false,
+		},
+		"the phrase comes before, with a charged rule earlier in its own clause": {
+			"{c1_name} ({c1_id}) {c1_charged}, charged to the customer; and charged to the customer, {c2_name} ({c2_id}), out of scope.", false,
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			o := answered(t, tc.text, threeRules)

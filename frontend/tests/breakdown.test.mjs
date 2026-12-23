@@ -211,7 +211,9 @@ describe('where the breakdown sits', () => {
   test('the AI card, before it is asked, holds no table; asking is still a button press', () => {
     const html = renderToStaticMarkup(createElement(DecisionExplainCard, { decisionId: 'd', document: DOC }))
     // The engine's own "Why" card follows the AI card; the AI card itself is what ends where it starts.
-    const card = html.slice(0, html.indexOf('Why (from the engine)'))
+    const whyAt = html.indexOf('Why (from the engine)')
+    assert.ok(whyAt > 0, 'the Why heading must be on the page before it is used to slice it')
+    const card = html.slice(0, whyAt)
     assert.ok(!card.includes('<table') && !card.includes('xt.voice-tax'))
     assert.match(card, /Explain the rules/)
   })

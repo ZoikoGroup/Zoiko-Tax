@@ -203,8 +203,13 @@ func (s *DecisionExplanationService) Explain(ctx context.Context, decisionID id.
 		if prior, found, err := s.store.Latest(ctx, rd.Record.DecisionID); err != nil {
 			return DecisionExplanationOutcome{}, err
 		} else if found && prior.Status == string(ExplanationAnswered) && prior.Template != nil {
-			// The decision's own answer stands even under a new prompt: it
-			// is checked again against this decision before it is shown.
+			// The decision's own answer stands even under a new prompt, kept
+			// as it was first written, for as long as it still passes this
+			// service's checks against this decision. A prompt change that
+			// makes an old wording fail a check (as the legal-reason wording
+			// in checkAndFill does for text the old prompt could have written)
+			// is what sends this decision back to the model; one that does
+			// not never asks again.
 			t := *prior.Template
 			t.ShapeDigest = built.shape
 			if o, ok := fromTemplate(rd, built, t, ai.ExplanationFromTemplate); ok {

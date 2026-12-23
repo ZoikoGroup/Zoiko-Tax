@@ -80,14 +80,16 @@ export const treatedWords = (treatment: string, credited = false): string => {
 export type Outcome = 'OUT_OF_SCOPE' | 'ZERO_RATED' | 'EXEMPT'
 
 /**
- * Where the engine recorded that a rule charges nothing, which is not the same as a charge: out of
- * scope (whatever the treatment), and zero rated or exempt on a rule that would otherwise be on the
- * customer's document. Nothing when the decision records none of these. Reads the recorded words only.
+ * Where the engine recorded that a rule on the customer's document charges nothing: out of scope,
+ * zero rated or exempt on a rule that would otherwise be a customer charge or already is exempt.
+ * A cost to the provider or a reverse charge stays what it is, whatever the legal reason recorded
+ * on it: the AI's own wording keeps a provider cost a provider cost, and the table agrees. Nothing
+ * when the decision records none of these. Reads the recorded words only.
  */
 export function outcomeOf(c: { treatment: string; legalReason?: string | undefined; exemption?: unknown }): Outcome | null {
+  if (c.treatment !== 'CUSTOMER_CHARGE' && c.treatment !== 'EXEMPT') return null
   const reason = c.legalReason
   if (reason === 'OUT_OF_SCOPE') return 'OUT_OF_SCOPE'
-  if (c.treatment !== 'CUSTOMER_CHARGE' && c.treatment !== 'EXEMPT') return null
   if (reason === 'ZERO_RATED') return 'ZERO_RATED'
   if (reason === 'EXEMPT' || c.treatment === 'EXEMPT' || c.exemption !== undefined) return 'EXEMPT'
   return null

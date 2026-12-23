@@ -367,17 +367,21 @@ describe('the Why section says only what the engine recorded', () => {
     assert.equal(ruleLines(doc)[0].treated, 'Not taxed (out of scope)')
     const html = body(view(reply()), null, doc)
     assert.ok(html.includes('Not taxed (out of scope)') && !html.includes('Charged to the customer'))
-    // Out of scope wins whatever the treatment, and on a credit note too.
-    assert.equal(ruleLines(whyDoc([comp({ treatment: 'PROVIDER_COST', legalReason: 'OUT_OF_SCOPE' })]))[0].treated, 'Not taxed (out of scope)')
+    // On a credit note too, for a rule that would otherwise be a customer charge.
     assert.equal(ruleLines(whyDoc([comp({ legalReason: 'OUT_OF_SCOPE', base: '-100.00', amount: '0.00' })]))[0].treated, 'Not taxed (out of scope)')
   })
-  test('a recorded outcome is said only where the engine recorded it, and a charge stays a charge', () => {
+  test('a recorded outcome is said only where the engine recorded it, and a charge or a cost stays what it is', () => {
     assert.equal(outcomeOf({ treatment: 'CUSTOMER_CHARGE' }), null)
     assert.equal(outcomeOf({ treatment: 'CUSTOMER_CHARGE', legalReason: 'ZERO_RATED' }), 'ZERO_RATED')
     assert.equal(outcomeOf({ treatment: 'PROVIDER_COST', legalReason: 'ZERO_RATED' }), null)
-    assert.equal(outcomeOf({ treatment: 'REVERSE_CHARGE', legalReason: 'OUT_OF_SCOPE' }), 'OUT_OF_SCOPE')
+    // A provider cost or a reverse charge stays what it is, even when the engine also recorded a
+    // legal reason on it: a cost to the provider is never "not taxed".
+    assert.equal(outcomeOf({ treatment: 'PROVIDER_COST', legalReason: 'OUT_OF_SCOPE' }), null)
+    assert.equal(outcomeOf({ treatment: 'REVERSE_CHARGE', legalReason: 'OUT_OF_SCOPE' }), null)
     assert.equal(ruleLines(whyDoc([comp()]))[0].treated, 'Charged to the customer')
     assert.equal(ruleLines(whyDoc([comp({ treatment: 'PROVIDER_COST' })]))[0].treated, 'A cost to the provider')
+    assert.equal(ruleLines(whyDoc([comp({ treatment: 'PROVIDER_COST', legalReason: 'OUT_OF_SCOPE' })]))[0].treated, 'A cost to the provider')
+    assert.equal(ruleLines(whyDoc([comp({ treatment: 'REVERSE_CHARGE', legalReason: 'ZERO_RATED' })]))[0].treated, 'Reverse charge: the customer accounts for it')
     const html = whyHtml(whyDoc([comp({ legalReason: 'ZERO_RATED' }), comp({ legalReason: 'OUT_OF_SCOPE' }), comp({ treatment: 'EXEMPT', legalReason: 'EXEMPT' })]))
     assert.ok(!/because/i.test(html))
   })

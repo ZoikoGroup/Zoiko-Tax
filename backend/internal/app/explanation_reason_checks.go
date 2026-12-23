@@ -3,7 +3,6 @@ package app
 import (
 	"fmt"
 	"regexp"
-	"strings"
 )
 
 // A rule the engine recorded as out of scope, zero rated or exempt charges the
@@ -20,11 +19,12 @@ var chargedToTheCustomer = []string{"charged", "to", "the", "customer"}
 var ruleRefRE = regexp.MustCompile(`^c(\d+)_(?:name|id|version|rate|base|amount|charged)$`)
 
 // hasChargeOnAZeroReasonRule reports whether text says "charged to the
-// customer" in the stretch of a line that is about a rule the decision records
-// as out of scope, zero rated or exempt. A stretch runs from the first
-// placeholder of a rule to the first placeholder of the next rule, so a line
-// that names a charged rule and an out-of-scope rule is judged rule by rule. A
-// negation ("not charged to the customer") is not the phrase, and a cost to the
+// customer" in a clause that names a rule the decision records as out of
+// scope, zero rated or exempt. A clause is the text between a line break, a
+// full stop or a semicolon, so a line that names a charged rule and an
+// out-of-scope rule in their own clauses is judged rule by rule, whether the
+// phrase comes before or after the flagged rule's placeholder. A negation
+// ("not charged to the customer") is not the phrase, and a cost to the
 // provider is never in question.
 func hasChargeOnAZeroReasonRule(text string, rd RecordedDecision) bool {
 	flagged := zeroReasonRefs(rd)
@@ -59,36 +59,31 @@ func zeroReasonRefs(rd RecordedDecision) map[string]bool {
 	return out
 }
 
+// clauseSepRE splits text into the clauses hasChargeOnFlaggedRule judges one
+// at a time: a line break, a full stop or a semicolon ends one.
+var clauseSepRE = regexp.MustCompile(`[\n.;]+`)
+
 func hasChargeOnFlaggedRule(text string, flagged map[string]bool) bool {
-	type start struct {
-		ref string
-		at  int
-	}
-	for _, line := range strings.Split(text, "\n") {
-		var starts []start
-		for _, loc := range placeholderRE.FindAllStringSubmatchIndex(line, -1) {
-			m := ruleRefRE.FindStringSubmatch(line[loc[2]:loc[3]])
-			if m == nil {
-				continue
+	for _, clause := range clauseSepRE.Split(text, -1) {
+		refs := map[string]bool{}
+		for _, loc := range placeholderRE.FindAllStringSubmatchIndex(clause, -1) {
+			if m := ruleRefRE.FindStringSubmatch(clause[loc[2]:loc[3]]); m != nil {
+				refs["c"+m[1]] = true
 			}
-			ref := "c" + m[1]
-			if n := len(starts); n > 0 && starts[n-1].ref == ref {
-				continue
-			}
-			starts = append(starts, start{ref: ref, at: loc[0]})
 		}
-		for i, s := range starts {
-			if !flagged[s.ref] {
-				continue
+		named := false
+		for ref := range refs {
+			if flagged[ref] {
+				named = true
+				break
 			}
-			end := len(line)
-			if i+1 < len(starts) {
-				end = starts[i+1].at
-			}
-			stretch := placeholderRE.ReplaceAllString(line[s.at:end], " ")
-			if containsUnnegated(textToWords(stretch), chargedToTheCustomer) {
-				return true
-			}
+		}
+		if !named {
+			continue
+		}
+		stretch := placeholderRE.ReplaceAllString(clause, " ")
+		if containsUnnegated(textToWords(stretch), chargedToTheCustomer) {
+			return true
 		}
 	}
 	return false
