@@ -194,6 +194,10 @@ type Config struct {
 	// with none, the dashboard reports only the markets content covers.
 	MarketCatalogue string
 
+	// WatchList is the path of the active pack's source watch list,
+	// content/watch/<pack>.json. Optional; with none, no source is watched.
+	WatchList string
+
 	// Email. SMTPAddr is the submission server as host:port: port 465 speaks
 	// TLS from the first byte, any other port must offer STARTTLS, and mail
 	// never travels in clear. SMTPPasswordRef names where the password lives —
@@ -277,6 +281,7 @@ var known = map[string]struct {
 	"ZTAX_SEAL_KEY_ID":                  {def: ""},
 	"ZTAX_LEGAL_MATRIX":                 {def: ""},
 	"ZTAX_MARKET_CATALOGUE":             {def: ""},
+	"ZTAX_WATCH_LIST":                   {def: ""},
 	"ZTAX_SMTP_ADDR":                    {def: ""},
 	"ZTAX_SMTP_USERNAME":                {def: ""},
 	"ZTAX_SMTP_PASSWORD_REF":            {def: ""},
@@ -434,6 +439,7 @@ func Load() (Config, error) {
 
 		LegalMatrix:     get("ZTAX_LEGAL_MATRIX"),
 		MarketCatalogue: get("ZTAX_MARKET_CATALOGUE"),
+		WatchList:       get("ZTAX_WATCH_LIST"),
 
 		SMTPAddr:        get("ZTAX_SMTP_ADDR"),
 		SMTPUsername:    get("ZTAX_SMTP_USERNAME"),
@@ -632,6 +638,7 @@ func (c Config) LogAttrs() []any {
 		"seal.key_id", c.SealKeyID,
 		"legal.matrix", c.LegalMatrix,
 		"market.catalogue", c.MarketCatalogue,
+		"watch.list", c.WatchList,
 		"smtp.addr", c.SMTPAddr,
 		"smtp.password_ref", c.SMTPPasswordRef,
 		"mail.from", c.MailFrom,

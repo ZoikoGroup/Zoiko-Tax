@@ -36,6 +36,7 @@ import (
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/privacy"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/rule"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/security"
+	"github.com/zoikogroup/zoikotax/backend/internal/domain/watch"
 	"github.com/zoikogroup/zoikotax/backend/internal/platform/canonical"
 	"github.com/zoikogroup/zoikotax/backend/internal/platform/clock"
 	"github.com/zoikogroup/zoikotax/backend/internal/platform/config"
@@ -199,6 +200,11 @@ func run() error {
 	// registrations and obligations, and writes only its own ledgers.
 	router.RegulatoryChanges = app.NewRegulatoryChangeService(store.RegulatoryChanges(), app.BundleCoverage{Holder: content},
 		store.Registrations(), store.Obligations(), store, clk, ids)
+	watchList, err := loadWatchList(cfg, log)
+	if err != nil {
+		return err
+	}
+	router.SourceWatch = app.NewSourceWatchService(watchList, store.SourceWatch(), router.RegulatoryChanges, store, clk, ids)
 	if router.Determination != nil {
 		// Compliance packages execute the obligations commits assess, and
 		// move them only on filing evidence, so they are served wherever the
@@ -688,6 +694,30 @@ func loadLegalMatrix(cfg config.Config, log *slog.Logger) (legal.Matrix, error) 
 	}
 	log.Info("legal authorization matrix loaded", "version", m.Version, "digest", m.Digest.String(), "rules", len(m.Rules), "draft", m.Draft)
 	return m, nil
+}
+
+// loadWatchList reads the source watch list. With none configured the cell
+// watches no source. One that is configured and cannot be read is fatal: a cell
+// that started without it would look as though nothing needed watching.
+func loadWatchList(cfg config.Config, log *slog.Logger) (watch.List, error) {
+	if cfg.WatchList == "" {
+		log.Warn("no source watch list configured; no official source is watched")
+		return watch.List{}, nil
+	}
+	// #nosec G304 -- a path from this process's own configuration.
+	b, err := os.ReadFile(cfg.WatchList)
+	if err != nil {
+		return watch.List{}, fmt.Errorf("watch list: %w", err)
+	}
+	l, err := watch.ParseList(b)
+	if err != nil {
+		return watch.List{}, err
+	}
+	log.Info("source watch list loaded", "pack", l.Pack, "sources", len(l.Sources), "approved", l.Approved)
+	if !l.Approved {
+		log.Warn("the source watch list is a placeholder: its limits and priorities are not approved", "pack", l.Pack)
+	}
+	return l, nil
 }
 
 // loadMarketCatalogue reads the market research catalogue. With none

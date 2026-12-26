@@ -236,6 +236,8 @@ const FOLDERS = [
       "assessRegulatoryChange", "listImpactAssessments", "getImpactAssessment", "draftReviewRecommendation",
       "listReviewRecommendations", "getReviewRecommendation", "reviseReviewRecommendation",
       "recommendReviewRecommendation", "reviewReviewRecommendation", "withdrawReviewRecommendation",
+      "listWatchedSources", "recordSourceCheck", "listSourceChecks", "listSourceAlerts", "getSourceAlert",
+      "recordSourceAlertChange", "dismissSourceAlert",
       "createERPBridge", "listERPBridges", "recordERPMapping", "prepareERPExport", "listERPExports", "getERPExport",
       "dispatchERPExport", "recordERPResponse", "withdrawERPExport", "recordGLSnapshot", "listGLSnapshots",
       "runGLReconciliation", "listGLReconciliations",
@@ -668,6 +670,15 @@ const OPERATION_TESTS = {
     "  pm.expect(pm.response.json().sourceKey).to.match(/^zt1:/);",
     "});",
     "pm.collectionVariables.set('changeId', pm.response.json().id);",
+  ],
+  recordSourceCheck: [
+    "pm.test('a page that is not there raises an alert, or the cell loads no watch list', function () {",
+    "  pm.expect([200, 201, 404]).to.include(pm.response.code);",
+    "  if (pm.response.code !== 404) {",
+    "    pm.expect(pm.response.json().check.outcome).to.eql('REMOVED');",
+    "    pm.collectionVariables.set('alertId', pm.response.json().alert.id);",
+    "  }",
+    "});",
   ],
   receiveExemptionCertificate: [
     "pm.test('Doc 17 EER-09 — a received certificate is SUBMITTED evidence version 1, not approved', function () {",
@@ -1227,6 +1238,16 @@ const ACCEPTED_OUTCOMES = {
   recommendReviewRecommendation: ["403"],
   reviewReviewRecommendation: ["403"],
   withdrawReviewRecommendation: ["403"],
+  // The manual source watch: a cell that loads no watch list watches no source,
+  // so the example source is not one of its own and no alert was raised.
+  recordSourceCheck: ["404"],
+  listSourceChecks: ["404"],
+  getSourceAlert: ["404"],
+  // recordSourceCheck finds the page gone, so no page differs and there is no
+  // change to record. Dismissing is an ANALYST's, and the folder runs as an
+  // OPERATOR.
+  recordSourceAlertChange: ["400", "404"],
+  dismissSourceAlert: ["403"],
   // Folder 06 may post nothing in the example period and currency, so a
   // prepare can find nothing to export and the batch reads then name the
   // example batch. One OPERATOR prepares, so its dispatch is refused (the
@@ -1602,6 +1623,10 @@ function variables(overlay, contractDigest, local) {
     { key: "priority", value: "", type: "string" },
     { key: "minSeverity", value: "", type: "string" },
     { key: "origin", value: "", type: "string" },
+    // The example source of content/watch/global-telecom.json, and the alert
+    // recordSourceCheck captures; a well-formed id of nothing until then.
+    { key: "sourceId", value: "us-ny-tax-186-e", type: "string" },
+    { key: "alertId", value: "00000000-0000-7000-8000-000000000000", type: "string" },
     // Captured by createERPBridge, prepareERPExport and recordGLSnapshot; the
     // batch defaults to one that does not exist, for a prepare that found
     // nothing to export. The currency filter is empty, so it lists all.

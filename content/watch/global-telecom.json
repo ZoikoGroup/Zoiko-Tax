@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "pack": "global-telecom",
+  "approved": false,
+  "note": "PLACEHOLDER, NOT APPROVED BY THE TAX LEAD. The limits, the priorities and the choice of sources are for a local trial with sample pages written by Zoiko. No website is read.",
+  "limits": {
+    "P0": { "everyDays": 1, "graceDays": 1 },
+    "P1": { "everyDays": 7, "graceDays": 7 },
+    "P2": { "everyDays": 31, "graceDays": 31 }
+  },
+  "sources": [
+    {
+      "id": "us-ny-tax-186-e",
+      "title": "New York Tax Law section 186-e",
+      "authority": "New York State Senate, Consolidated Laws",
+      "citation": "N.Y. Tax Law §186-e",
+      "jurisdiction": "US-NY",
+      "url": "https://www.nysenate.gov/legislation/laws/TAX/186-E",
+      "mustContain": "186-e",
+      "rules": ["us-ny.excise-186e", "us-ny.excise-186e-mobile"],
+      "priority": "P1",
+      "owner": "NOT ASSIGNED"
+    },
+    {
+      "id": "us-fl-stat-203-01",
+      "title": "Florida Statutes section 203.01",
+      "authority": "Florida Senate, Florida Statutes",
+      "citation": "s. 203.01, F.S.",
+      "jurisdiction": "US-FL",
+      "url": "https://www.flsenate.gov/Laws/Statutes/2026/203.01",
+      "mustContain": "203.01",
+      "rules": ["us-fl.grt", "us-fl.grt-additional"],
+      "priority": "P1",
+      "owner": "NOT ASSIGNED"
+    },
+    {
+      "id": "us-ca-reg-1585",
+      "title": "California Sales and Use Tax Regulation 1585",
+      "authority": "California Department of Tax and Fee Administration",
+      "citation": "Cal. Code Regs. tit. 18 §1585",
+      "jurisdiction": "US-CA",
+      "url": "https://cdtfa.ca.gov/lawguides/vol1/sutr/1585.html",
+      "mustContain": "1585",
+      "rules": ["us-ca.telecom-untaxed"],
+      "priority": "P1",
+      "owner": "NOT ASSIGNED"
+    }
+  ]
+}

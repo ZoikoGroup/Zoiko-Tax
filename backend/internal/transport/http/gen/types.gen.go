@@ -5820,6 +5820,51 @@ func (e SitusEvidenceType) Valid() bool {
 	}
 }
 
+// Defines values for SourceAlertEventKind.
+const (
+	SourceAlertEventKindCHANGERECORDED SourceAlertEventKind = "CHANGE_RECORDED"
+	SourceAlertEventKindCHECKED        SourceAlertEventKind = "CHECKED"
+	SourceAlertEventKindDISMISSED      SourceAlertEventKind = "DISMISSED"
+	SourceAlertEventKindOPENED         SourceAlertEventKind = "OPENED"
+)
+
+// Valid indicates whether the value is a known member of the SourceAlertEventKind enum.
+func (e SourceAlertEventKind) Valid() bool {
+	switch e {
+	case SourceAlertEventKindCHANGERECORDED:
+		return true
+	case SourceAlertEventKindCHECKED:
+		return true
+	case SourceAlertEventKindDISMISSED:
+		return true
+	case SourceAlertEventKindOPENED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SourceAlertStatus.
+const (
+	SourceAlertStatusCHANGERECORDED SourceAlertStatus = "CHANGE_RECORDED"
+	SourceAlertStatusDISMISSED      SourceAlertStatus = "DISMISSED"
+	SourceAlertStatusOPEN           SourceAlertStatus = "OPEN"
+)
+
+// Valid indicates whether the value is a known member of the SourceAlertStatus enum.
+func (e SourceAlertStatus) Valid() bool {
+	switch e {
+	case SourceAlertStatusCHANGERECORDED:
+		return true
+	case SourceAlertStatusDISMISSED:
+		return true
+	case SourceAlertStatusOPEN:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SourceAuthorityClass.
 const (
 	SourceAuthorityClassA0 SourceAuthorityClass = "A0"
@@ -5847,6 +5892,105 @@ func (e SourceAuthorityClass) Valid() bool {
 	case SourceAuthorityClassC1:
 		return true
 	case SourceAuthorityClassU:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SourceCheckFound.
+const (
+	COULDNOTREAD SourceCheckFound = "COULD_NOT_READ"
+	NOTTHERE     SourceCheckFound = "NOT_THERE"
+	PAGE         SourceCheckFound = "PAGE"
+)
+
+// Valid indicates whether the value is a known member of the SourceCheckFound enum.
+func (e SourceCheckFound) Valid() bool {
+	switch e {
+	case COULDNOTREAD:
+		return true
+	case NOTTHERE:
+		return true
+	case PAGE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SourceCheckOutcome.
+const (
+	CHECKFAILED    SourceCheckOutcome = "CHECK_FAILED"
+	FIRSTCOPY      SourceCheckOutcome = "FIRST_COPY"
+	LAYOUTONLY     SourceCheckOutcome = "LAYOUT_ONLY"
+	POSSIBLECHANGE SourceCheckOutcome = "POSSIBLE_CHANGE"
+	REMOVED        SourceCheckOutcome = "REMOVED"
+	UNCHANGED      SourceCheckOutcome = "UNCHANGED"
+)
+
+// Valid indicates whether the value is a known member of the SourceCheckOutcome enum.
+func (e SourceCheckOutcome) Valid() bool {
+	switch e {
+	case CHECKFAILED:
+		return true
+	case FIRSTCOPY:
+		return true
+	case LAYOUTONLY:
+		return true
+	case POSSIBLECHANGE:
+		return true
+	case REMOVED:
+		return true
+	case UNCHANGED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SourceWatchPriority.
+const (
+	SourceWatchPriorityP0 SourceWatchPriority = "P0"
+	SourceWatchPriorityP1 SourceWatchPriority = "P1"
+	SourceWatchPriorityP2 SourceWatchPriority = "P2"
+)
+
+// Valid indicates whether the value is a known member of the SourceWatchPriority enum.
+func (e SourceWatchPriority) Valid() bool {
+	switch e {
+	case SourceWatchPriorityP0:
+		return true
+	case SourceWatchPriorityP1:
+		return true
+	case SourceWatchPriorityP2:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SourceWatchState.
+const (
+	SourceWatchStateDEGRADED  SourceWatchState = "DEGRADED"
+	SourceWatchStateHEALTHY   SourceWatchState = "HEALTHY"
+	SourceWatchStateSTALE     SourceWatchState = "STALE"
+	SourceWatchStateSUSPENDED SourceWatchState = "SUSPENDED"
+	SourceWatchStateUNKNOWN   SourceWatchState = "UNKNOWN"
+)
+
+// Valid indicates whether the value is a known member of the SourceWatchState enum.
+func (e SourceWatchState) Valid() bool {
+	switch e {
+	case SourceWatchStateDEGRADED:
+		return true
+	case SourceWatchStateHEALTHY:
+		return true
+	case SourceWatchStateSTALE:
+		return true
+	case SourceWatchStateSUSPENDED:
+		return true
+	case SourceWatchStateUNKNOWN:
 		return true
 	default:
 		return false
@@ -15579,8 +15723,189 @@ type SitusEvidenceSource string
 // parties instead, so one fact cannot arrive twice and disagree.
 type SitusEvidenceType string
 
+// SourceAlert A watched source a person has to look at. It says a page may have changed,
+// is gone or could not be read; it is not a confirmed change of law.
+type SourceAlert struct {
+	// ChangeCheckID While the alert is open, the check a recorded change would cite - the last one that read a page that differs. Absent when no change can be recorded.
+	ChangeCheckID *SourceCheckID     `json:"changeCheckId,omitempty"`
+	History       []SourceAlertEvent `json:"history"`
+	ID            SourceAlertID      `json:"id"`
+
+	// OpenedAt RFC 3339 UTC with exactly six fractional digits and a literal `Z`
+	// (ADR-0011 §2.1 P2). No offsets and no variable precision, because two
+	// encodings of one instant must not produce two digests.
+	OpenedAt Timestamp `json:"openedAt"`
+
+	// ReplacementCheckID While the alert is open, the check whose page may become the saved copy - the last one that read the page, when it differs. Absent when there is nothing to replace.
+	ReplacementCheckID *SourceCheckID `json:"replacementCheckId,omitempty"`
+
+	// SavedCopyReplaced Whether closing the alert replaced the saved copy.
+	SavedCopyReplaced bool `json:"savedCopyReplaced"`
+
+	// SourceID A watched source's id, as the watch list names it.
+	SourceID WatchedSourceID `json:"sourceId"`
+
+	// Status `OPEN` until a person records a regulatory change from it or dismisses
+	// it with a reason.
+	Status SourceAlertStatus `json:"status"`
+
+	// Version The number of events recorded. Closing the alert names it.
+	Version int32 `json:"version"`
+}
+
+// SourceAlertChangeRequest What the person says about the change. Everything else comes from the alert.
+type SourceAlertChangeRequest struct {
+	// Edition An authority, citation, edition or reference, as published.
+	Edition RegulatoryChangeSourceText `json:"edition"`
+
+	// EffectiveFrom A calendar date, `YYYY-MM-DD`, in a legal calendar the enclosing
+	// object names. Not an instant: a due date is a day in the authority's
+	// calendar, and converting it to UTC would move it.
+	EffectiveFrom CivilDate `json:"effectiveFrom"`
+
+	// ExpectedVersion The alert version read.
+	ExpectedVersion int32 `json:"expectedVersion"`
+
+	// Kind The class of legal change (Doc 03 §06). A source with several effects is recorded as one change per kind.
+	Kind RegulatoryChangeKind `json:"kind"`
+
+	// PublishedOn A calendar date, `YYYY-MM-DD`, in a legal calendar the enclosing
+	// object names. Not an instant: a due date is a day in the authority's
+	// calendar, and converting it to UTC would move it.
+	PublishedOn CivilDate `json:"publishedOn"`
+
+	// ReplaceSavedCopy Whether the last page read becomes the saved copy.
+	ReplaceSavedCopy bool            `json:"replaceSavedCopy"`
+	ServiceFamilies  []ServiceFamily `json:"serviceFamilies,omitempty"`
+
+	// Summary Free-text summary of the change from the person recording it.
+	Summary  *RegulatoryChangeSummary `json:"summary,omitempty"`
+	TaxTypes []RegulatoryChangeCode   `json:"taxTypes,omitempty"`
+
+	// Title A headline for the change. About law, not about a person.
+	Title RegulatoryChangeTitle `json:"title"`
+}
+
+// SourceAlertDismissalRequest defines model for SourceAlertDismissalRequest.
+type SourceAlertDismissalRequest struct {
+	// ExpectedVersion The alert version read.
+	ExpectedVersion int32 `json:"expectedVersion"`
+
+	// Reason A reason, rationale or note from the person recording an act.
+	Reason EvidenceText `json:"reason"`
+
+	// ReplaceSavedCopy Whether the last page read becomes the saved copy.
+	ReplaceSavedCopy bool `json:"replaceSavedCopy"`
+}
+
+// SourceAlertEvent defines model for SourceAlertEvent.
+type SourceAlertEvent struct {
+	// ChangeID A recorded regulatory change. A later rule-approval workflow may reference it.
+	ChangeID *RegulatoryChangeID `json:"changeId,omitempty"`
+
+	// Check One look at a watched source by a person, and what it found.
+	Check *SourceCheck `json:"check,omitempty"`
+
+	// Kind `CHECKED` is a later check made while the alert was open.
+	Kind SourceAlertEventKind `json:"kind"`
+
+	// Reason A reason, rationale or note from the person recording an act.
+	Reason *EvidenceText `json:"reason,omitempty"`
+
+	// RecordedAt RFC 3339 UTC with exactly six fractional digits and a literal `Z`
+	// (ADR-0011 §2.1 P2). No offsets and no variable precision, because two
+	// encodings of one instant must not produce two digests.
+	RecordedAt Timestamp `json:"recordedAt"`
+
+	// RecordedBy The person who recorded an act.
+	RecordedBy EvidenceActor `json:"recordedBy"`
+	Seq        int32         `json:"seq"`
+}
+
+// SourceAlertEventKind `CHECKED` is a later check made while the alert was open.
+type SourceAlertEventKind string
+
+// SourceAlertID defines model for SourceAlertId.
+type SourceAlertID = string
+
+// SourceAlertList defines model for SourceAlertList.
+type SourceAlertList struct {
+	Alerts []SourceAlert `json:"alerts"`
+}
+
+// SourceAlertStatus `OPEN` until a person records a regulatory change from it or dismisses
+// it with a reason.
+type SourceAlertStatus string
+
 // SourceAuthorityClass CONT-001 §4's source authority class. Only A0 and A1 ground a production rule by themselves.
 type SourceAuthorityClass string
+
+// SourceCheck One look at a watched source by a person, and what it found.
+type SourceCheck struct {
+	// CheckedAt RFC 3339 UTC with exactly six fractional digits and a literal `Z`
+	// (ADR-0011 §2.1 P2). No offsets and no variable precision, because two
+	// encodings of one instant must not produce two digests.
+	CheckedAt Timestamp `json:"checkedAt"`
+
+	// CheckedBy The person who recorded an act.
+	CheckedBy EvidenceActor `json:"checkedBy"`
+
+	// FoundText The text of a page around what differs. Shortened when it is very long. Show it as text, never as HTML.
+	FoundText *SourcePageText `json:"foundText,omitempty"`
+	ID        SourceCheckID   `json:"id"`
+
+	// Outcome What a check found. `CHECK_FAILED` means the page was not read, and is
+	// never "no change".
+	Outcome SourceCheckOutcome `json:"outcome"`
+
+	// Reason A name, citation, reference or note of the watch list, or the fixed words a check ends with.
+	Reason SourceWatchText `json:"reason"`
+
+	// ReceivedSha256 A document's SHA-256, lowercase hex. The document itself is not stored.
+	ReceivedSha256 *Sha256Hex `json:"receivedSha256,omitempty"`
+
+	// SavedText The text of a page around what differs. Shortened when it is very long. Show it as text, never as HTML.
+	SavedText *SourcePageText `json:"savedText,omitempty"`
+
+	// SourceID A watched source's id, as the watch list names it.
+	SourceID WatchedSourceID `json:"sourceId"`
+}
+
+// SourceCheckFound What the person met: the page, a server that said it is not there, or
+// anything else, which is a failed check.
+type SourceCheckFound string
+
+// SourceCheckID defines model for SourceCheckId.
+type SourceCheckID = string
+
+// SourceCheckList defines model for SourceCheckList.
+type SourceCheckList struct {
+	Checks []SourceCheck `json:"checks"`
+}
+
+// SourceCheckOutcome What a check found. `CHECK_FAILED` means the page was not read, and is
+// never "no change".
+type SourceCheckOutcome string
+
+// SourceCheckRequest defines model for SourceCheckRequest.
+type SourceCheckRequest struct {
+	// Found What the person met: the page, a server that said it is not there, or
+	// anything else, which is a failed check.
+	Found SourceCheckFound `json:"found"`
+
+	// Page The page as found, base64. Given exactly when `found` is `PAGE`.
+	Page []byte `json:"page,omitempty"`
+}
+
+// SourceCheckResult defines model for SourceCheckResult.
+type SourceCheckResult struct {
+	// Alert A watched source a person has to look at. It says a page may have changed,
+	// is gone or could not be read; it is not a confirmed change of law.
+	Alert *SourceAlert `json:"alert,omitempty"`
+
+	// Check One look at a watched source by a person, and what it found.
+	Check SourceCheck `json:"check"`
+}
 
 // SourceComponent defines model for SourceComponent.
 type SourceComponent struct {
@@ -15594,8 +15919,24 @@ type SourceComponent struct {
 // SourceLineRef The billing or ERP line a document line came from (ZTAX-FIN-REQ-0020).
 type SourceLineRef = string
 
+// SourcePageText The text of a page around what differs. Shortened when it is very long. Show it as text, never as HTML.
+type SourcePageText = string
+
 // SourceValue A value exactly as the source gave it; validated by the conversion, not by the API, so that a bad value becomes an exception rather than a refusal.
 type SourceValue = string
+
+// SourceWatchPriority How closely a source is watched, `P0` the most.
+type SourceWatchPriority string
+
+// SourceWatchState `HEALTHY` was read within its limit. `DEGRADED` is overdue, or its last
+// check did not read it. `STALE` was not read within its limit and grace.
+// `UNKNOWN` was never read. `SUSPENDED` was taken out of use by a person.
+// A state says how recently the page was read, not that it is unchanged:
+// an open alert says that.
+type SourceWatchState string
+
+// SourceWatchText A name, citation, reference or note of the watch list, or the fixed words a check ends with.
+type SourceWatchText = string
 
 // SubledgerBalances defines model for SubledgerBalances.
 type SubledgerBalances struct {
@@ -16540,6 +16881,88 @@ type VatIdentification struct {
 // it. `UNVALIDATED` and `VALIDATION_UNAVAILABLE` are different facts and
 // a pack may treat them differently (JUR-001 §7.3).
 type VatValidation string
+
+// WatchedSource One official page that is watched, with its state now.
+type WatchedSource struct {
+	// Authority A name, citation, reference or note of the watch list, or the fixed words a check ends with.
+	Authority SourceWatchText `json:"authority"`
+
+	// Citation A name, citation, reference or note of the watch list, or the fixed words a check ends with.
+	Citation SourceWatchText `json:"citation"`
+
+	// EveryDays How many days may pass between good checks.
+	EveryDays int32 `json:"everyDays"`
+
+	// ExpectedText A name, citation, reference or note of the watch list, or the fixed words a check ends with.
+	ExpectedText SourceWatchText `json:"expectedText"`
+
+	// GraceDays How many days after that the source is `DEGRADED` before it is `STALE`.
+	GraceDays int32 `json:"graceDays"`
+
+	// ID A watched source's id, as the watch list names it.
+	ID WatchedSourceID `json:"id"`
+
+	// Jurisdiction A country, or a country and one subdivision, upper case.
+	Jurisdiction EvidenceJurisdiction `json:"jurisdiction"`
+
+	// LastCheckAt RFC 3339 UTC with exactly six fractional digits and a literal `Z`
+	// (ADR-0011 §2.1 P2). No offsets and no variable precision, because two
+	// encodings of one instant must not produce two digests.
+	LastCheckAt *Timestamp `json:"lastCheckAt,omitempty"`
+
+	// LastGoodCheckAt RFC 3339 UTC with exactly six fractional digits and a literal `Z`
+	// (ADR-0011 §2.1 P2). No offsets and no variable precision, because two
+	// encodings of one instant must not produce two digests.
+	LastGoodCheckAt *Timestamp `json:"lastGoodCheckAt,omitempty"`
+
+	// LastOutcome What a check found. `CHECK_FAILED` means the page was not read, and is
+	// never "no change".
+	LastOutcome *SourceCheckOutcome `json:"lastOutcome,omitempty"`
+	OpenAlertID *SourceAlertID      `json:"openAlertId,omitempty"`
+
+	// Owner A name, citation, reference or note of the watch list, or the fixed words a check ends with.
+	Owner SourceWatchText `json:"owner"`
+
+	// Priority How closely a source is watched, `P0` the most.
+	Priority SourceWatchPriority `json:"priority"`
+
+	// Rules The rules of the content pack that rest on the page.
+	Rules []SourceWatchText `json:"rules"`
+
+	// State `HEALTHY` was read within its limit. `DEGRADED` is overdue, or its last
+	// check did not read it. `STALE` was not read within its limit and grace.
+	// `UNKNOWN` was never read. `SUSPENDED` was taken out of use by a person.
+	// A state says how recently the page was read, not that it is unchanged:
+	// an open alert says that.
+	State SourceWatchState `json:"state"`
+
+	// Title A name, citation, reference or note of the watch list, or the fixed words a check ends with.
+	Title SourceWatchText `json:"title"`
+
+	// URL The source's official https URL.
+	URL RegulatoryChangeSourceURL `json:"url"`
+}
+
+// WatchedSourceID A watched source's id, as the watch list names it.
+type WatchedSourceID = string
+
+// WatchedSourceList defines model for WatchedSourceList.
+type WatchedSourceList struct {
+	// Approved Whether the Tax Lead approved the list's priorities and limits.
+	Approved bool `json:"approved"`
+
+	// AsOf RFC 3339 UTC with exactly six fractional digits and a literal `Z`
+	// (ADR-0011 §2.1 P2). No offsets and no variable precision, because two
+	// encodings of one instant must not produce two digests.
+	AsOf Timestamp `json:"asOf"`
+
+	// Note A name, citation, reference or note of the watch list, or the fixed words a check ends with.
+	Note *SourceWatchText `json:"note,omitempty"`
+
+	// Pack A name, citation, reference or note of the watch list, or the fixed words a check ends with.
+	Pack    *SourceWatchText `json:"pack,omitempty"`
+	Sources []WatchedSource  `json:"sources"`
+}
 
 // Webhook defines model for Webhook.
 type Webhook struct {
@@ -17609,6 +18032,10 @@ type ReviewRecommendationResult = ReviewRecommendation
 // published or activated by it.
 type RuleChangeResult = RuleChange
 
+// SourceAlertClosed A watched source a person has to look at. It says a page may have changed,
+// is gone or could not be read; it is not a confirmed change of law.
+type SourceAlertClosed = SourceAlert
+
 // SubscriptionPlanResult A subscription plan revision. No price; it grants no entitlement and changes no tax result.
 type SubscriptionPlanResult = SubscriptionPlan
 
@@ -18184,6 +18611,22 @@ type ListShadowRunsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListSourceAlertsParams defines parameters for ListSourceAlerts.
+type ListSourceAlertsParams struct {
+	// Limit Maximum number of items to return. The server caps this independently,
+	// so a larger value is not an error and does not return more.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// RecordSourceAlertChangeParams defines parameters for RecordSourceAlertChange.
+type RecordSourceAlertChangeParams struct {
+	// IdempotencyKey A key the client mints before the first attempt and reuses, unchanged,
+	// on every retry of the same request (ADR-0013). Opaque to the server: it
+	// is compared, never parsed. Scoped to the tenant and to this endpoint, so
+	// a key used for a commit can never match an adjust.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
 // ProposeSubscriptionPlanParams defines parameters for ProposeSubscriptionPlan.
 type ProposeSubscriptionPlanParams struct {
 	// IdempotencyKey A key the client mints before the first attempt and reuses, unchanged,
@@ -18274,6 +18717,22 @@ type GetUsageBasisParams struct {
 	// Limit Maximum number of items to return. The server caps this independently,
 	// so a larger value is not an error and does not return more.
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListSourceChecksParams defines parameters for ListSourceChecks.
+type ListSourceChecksParams struct {
+	// Limit Maximum number of items to return. The server caps this independently,
+	// so a larger value is not an error and does not return more.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// RecordSourceCheckParams defines parameters for RecordSourceCheck.
+type RecordSourceCheckParams struct {
+	// IdempotencyKey A key the client mints before the first attempt and reuses, unchanged,
+	// on every retry of the same request (ADR-0013). Opaque to the server: it
+	// is compared, never parsed. Scoped to the tenant and to this endpoint, so
+	// a key used for a commit can never match an adjust.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
 // ListWebhooksParams defines parameters for ListWebhooks.
@@ -18648,6 +19107,12 @@ type MoveDiscrepancyJSONRequestBody = DiscrepancyTransitionRequest
 // ExecuteShadowRunJSONRequestBody defines body for ExecuteShadowRun for application/json ContentType.
 type ExecuteShadowRunJSONRequestBody = ShadowRunRequest
 
+// RecordSourceAlertChangeJSONRequestBody defines body for RecordSourceAlertChange for application/json ContentType.
+type RecordSourceAlertChangeJSONRequestBody = SourceAlertChangeRequest
+
+// DismissSourceAlertJSONRequestBody defines body for DismissSourceAlert for application/json ContentType.
+type DismissSourceAlertJSONRequestBody = SourceAlertDismissalRequest
+
 // RequestPeriodReopenJSONRequestBody defines body for RequestPeriodReopen for application/json ContentType.
 type RequestPeriodReopenJSONRequestBody = ReopenRequestBody
 
@@ -18674,6 +19139,9 @@ type CommitTransactionJSONRequestBody = CommitRequest
 
 // RefundTransactionJSONRequestBody defines body for RefundTransaction for application/json ContentType.
 type RefundTransactionJSONRequestBody = RefundRequest
+
+// RecordSourceCheckJSONRequestBody defines body for RecordSourceCheck for application/json ContentType.
+type RecordSourceCheckJSONRequestBody = SourceCheckRequest
 
 // CreateWebhookJSONRequestBody defines body for CreateWebhook for application/json ContentType.
 type CreateWebhookJSONRequestBody = WebhookCreateRequest

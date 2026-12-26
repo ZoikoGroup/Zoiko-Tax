@@ -118,6 +118,8 @@ tags:
     description: Commercial entitlements and subscriptions (Engineering Doc 18) — contract-to-capability grants per legal entity, jurisdiction, service, mode and operation, approved by a second administrator and read beside the coverage the cell proves; subscription plan revisions with included quotas; and usage counted exactly from the cell's own records. An entitlement never makes a market live and changes no tax result.
   - name: regulatory-changes
     description: Regulatory change intelligence (Engineering Doc 03 WF-05, WF-09; Sidebar WF-02) — the change feed with triage and disposition, deterministic tax impact assessment against the active content and the tenant's own records, and review recommendations a specialist recommends and a different person independently reviews. Advisory only — nothing here publishes content or changes a tax result.
+  - name: source-watch
+    description: The manual source watch — the official pages behind the tax rules, how recently each was checked, the checks people recorded and the alerts they raised. The cell reads no website and runs no timer; a person supplies the page they found. Nothing here changes content or a tax result.
   - name: erp
     description: The ERP journal bridge — sealed export batches of posted subledger journals, mapped onto the customer's chart of accounts, dispatched through the transactional outbox, with transport receipt kept apart from GL posting — and the subledger-to-GL reconciliation (R6). ZoikoTax is not the customer's general ledger and connects to no real ERP here; the ERP's answers and balances are recorded with their evidence.
   - name: ctc
@@ -18246,6 +18248,391 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /v1/watched-sources:
+    get:
+      operationId: listWatchedSources
+      tags:
+        - source-watch
+      summary: The watched sources with their states
+      description: |
+        `OPERATOR`, `ANALYST` or `AUDITOR`.
+
+        The official pages this cell's watch list names, each with its state
+        now, its last check, its last good check and its open alert. `approved`
+        is `false` while the list's priorities and limits are placeholders the
+        Tax Lead has not approved, and `note` says so. A cell that loads no watch
+        list answers an empty list with no `pack`: it watches nothing.
+      responses:
+        "200":
+          description: The watched sources.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WatchedSourceList"
+              examples:
+                default:
+                  summary: One source with a possible change
+                  value:
+                    pack: global-telecom
+                    approved: false
+                    note: PLACEHOLDER, NOT APPROVED BY THE TAX LEAD.
+                    asOf: 2026-12-26T09:05:00.000000Z
+                    sources:
+                      - id: us-ny-tax-186-e
+                        title: New York Tax Law section 186-e
+                        authority: New York State Senate, Consolidated Laws
+                        citation: N.Y. Tax Law §186-e
+                        jurisdiction: US-NY
+                        url: https://www.nysenate.gov/legislation/laws/TAX/186-E
+                        expectedText: 186-e
+                        rules:
+                          - us-ny.excise-186e
+                          - us-ny.excise-186e-mobile
+                        priority: P1
+                        owner: NOT ASSIGNED
+                        everyDays: 7
+                        graceDays: 7
+                        state: HEALTHY
+                        lastCheckAt: 2026-12-26T09:00:00.000000Z
+                        lastOutcome: POSSIBLE_CHANGE
+                        lastGoodCheckAt: 2026-12-26T09:00:00.000000Z
+                        openAlertId: 01920e50-1a2b-7c3d-8e4f-5a6b7c8d9e01
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /v1/watched-sources/{sourceId}/checks:
+    get:
+      operationId: listSourceChecks
+      tags:
+        - source-watch
+      summary: The checks recorded for a watched source
+      description: |
+        `OPERATOR`, `ANALYST` or `AUDITOR`.
+
+        The checks people recorded for the source, newest first, the failed ones
+        included.
+      parameters:
+        - $ref: "#/components/parameters/WatchedSourceId"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: The checks.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SourceCheckList"
+              examples:
+                default:
+                  summary: A failed check
+                  value:
+                    checks:
+                      - id: 01920e40-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                        sourceId: us-ny-tax-186-e
+                        outcome: CHECK_FAILED
+                        reason: the latest page asks for a password
+                        receivedSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+                        checkedAt: 2026-12-26T09:00:00.000000Z
+                        checkedBy: 01920a4c-0000-7000-8000-0000000000a1
+        "400":
+          $ref: "#/components/responses/Validation"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    post:
+      operationId: recordSourceCheck
+      tags:
+        - source-watch
+      summary: Record what a person found at a watched source
+      description: |
+        `OPERATOR` or `ANALYST`, signed in as themselves.
+
+        Compares the page the person supplies with the source's saved copy and
+        records the outcome. The cell fetches nothing itself. The first page read
+        in full is `FIRST_COPY` and becomes the saved copy; no later check
+        replaces it. `UNCHANGED` is a page identical byte for byte and
+        `LAYOUT_ONLY` one that differs only in ways that cannot change what it
+        says. `POSSIBLE_CHANGE`, `REMOVED` and `CHECK_FAILED` raise an alert. A
+        page that is cut off, unreadable, a sign-in page or another page
+        altogether is `CHECK_FAILED`, which is never "no change". While a source
+        has an open alert, every later check is added to it.
+
+        Only the sample pages written for testing are accepted, up to 700,000
+        bytes; any other page is `400` and nothing is recorded, because copies of
+        official pages may not be kept until Legal agrees.
+
+        **Idempotent on the `Idempotency-Key`**: the same key and request return
+        the check with `200`; the same key with a different request is
+        `409 IDEMPOTENCY_KEY_REUSE`.
+      parameters:
+        - $ref: "#/components/parameters/WatchedSourceId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SourceCheckRequest"
+            examples:
+              default:
+                summary: The server said the page is not there
+                value:
+                  found: NOT_THERE
+      responses:
+        "200":
+          $ref: "#/components/responses/SourceCheckResult"
+        "201":
+          $ref: "#/components/responses/SourceCheckResult"
+        "400":
+          $ref: "#/components/responses/Validation"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /v1/source-alerts:
+    get:
+      operationId: listSourceAlerts
+      tags:
+        - source-watch
+      summary: The alerts raised by source checks
+      description: |
+        `OPERATOR`, `ANALYST` or `AUDITOR`.
+
+        The watch list's alerts, newest first, open or closed, each with the
+        checks it rests on. A source has at most one open alert.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: The alerts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SourceAlertList"
+              examples:
+                default:
+                  summary: One open alert
+                  value:
+                    alerts:
+                      - id: 01920e50-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                        sourceId: us-ny-tax-186-e
+                        status: OPEN
+                        version: 1
+                        openedAt: 2026-12-26T09:00:00.000000Z
+                        savedCopyReplaced: false
+                        changeCheckId: 01920e40-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                        replacementCheckId: 01920e40-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                        history:
+                          - seq: 1
+                            kind: OPENED
+                            check:
+                              id: 01920e40-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                              sourceId: us-ny-tax-186-e
+                              outcome: POSSIBLE_CHANGE
+                              reason: the content differs
+                              receivedSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+                              savedText: Mobile telecommunication service 2.9%
+                              foundText: Mobile telecommunication service 3.1%
+                              checkedAt: 2026-12-26T09:00:00.000000Z
+                              checkedBy: 01920a4c-0000-7000-8000-0000000000a1
+                            recordedAt: 2026-12-26T09:00:00.000000Z
+                            recordedBy: 01920a4c-0000-7000-8000-0000000000a1
+        "400":
+          $ref: "#/components/responses/Validation"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /v1/source-alerts/{alertId}:
+    get:
+      operationId: getSourceAlert
+      tags:
+        - source-watch
+      summary: One source alert with its checks
+      description: |
+        `OPERATOR`, `ANALYST` or `AUDITOR`.
+
+        The alert, every check made while it was open, and how it was closed.
+      parameters:
+        - $ref: "#/components/parameters/SourceAlertId"
+      responses:
+        "200":
+          description: The alert.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SourceAlert"
+              examples:
+                default:
+                  summary: A possible rate change
+                  value:
+                    id: 01920e50-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                    sourceId: us-ny-tax-186-e
+                    status: OPEN
+                    version: 1
+                    openedAt: 2026-12-26T09:00:00.000000Z
+                    savedCopyReplaced: false
+                    changeCheckId: 01920e40-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                    replacementCheckId: 01920e40-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                    history:
+                      - seq: 1
+                        kind: OPENED
+                        check:
+                          id: 01920e40-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                          sourceId: us-ny-tax-186-e
+                          outcome: POSSIBLE_CHANGE
+                          reason: the content differs
+                          receivedSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+                          savedText: Mobile telecommunication service 2.9%
+                          foundText: Mobile telecommunication service 3.1%
+                          checkedAt: 2026-12-26T09:00:00.000000Z
+                          checkedBy: 01920a4c-0000-7000-8000-0000000000a1
+                        recordedAt: 2026-12-26T09:00:00.000000Z
+                        recordedBy: 01920a4c-0000-7000-8000-0000000000a1
+        "400":
+          $ref: "#/components/responses/Validation"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /v1/source-alerts/{alertId}/change:
+    post:
+      operationId: recordSourceAlertChange
+      tags:
+        - source-watch
+      summary: Record a regulatory change from an open alert and close the alert
+      description: |
+        `OPERATOR` or `ANALYST`, signed in as themselves.
+
+        Records a regulatory change under the rules of `POST
+        /v1/regulatory-changes` and closes the alert with it: both, or neither.
+        The jurisdiction, authority, citation, URL, document digest and discovery
+        time come from the alert; the change is detected by `MONITOR` and its
+        `monitorRef` is the alert's id. The person gives the kind, title, edition
+        and dates; none is assumed. Only an alert with a `changeCheckId` can be
+        closed so: one whose checks read a page that differs from the saved copy.
+
+        `expectedVersion` is the alert version the person read. A check recorded
+        since is `409 VERSION_CONFLICT` and nothing is recorded.
+        `replaceSavedCopy` makes the page of `replacementCheckId` the saved copy;
+        with no such check it is `400`. No tax rule or rate changes.
+
+        **Idempotent**: the same request by the same person returns the closed
+        alert with `200`.
+      parameters:
+        - $ref: "#/components/parameters/SourceAlertId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SourceAlertChangeRequest"
+            examples:
+              default:
+                summary: A rate change found on the page
+                value:
+                  expectedVersion: 1
+                  kind: RATE_CHANGE
+                  title: SAMPLE New York mobile rate rises
+                  edition: SAMPLE-2026-12
+                  publishedOn: 2026-12-24
+                  effectiveFrom: 2027-04-01
+                  replaceSavedCopy: true
+      responses:
+        "200":
+          $ref: "#/components/responses/SourceAlertClosed"
+        "201":
+          $ref: "#/components/responses/SourceAlertClosed"
+        "400":
+          $ref: "#/components/responses/Validation"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /v1/source-alerts/{alertId}/dismissal:
+    post:
+      operationId: dismissSourceAlert
+      tags:
+        - source-watch
+      summary: Close an open alert with a reason and no change
+      description: |
+        `ANALYST`, signed in as themselves.
+
+        `expectedVersion` is the alert version the person read. A check recorded
+        since is `409 VERSION_CONFLICT` and nothing is recorded.
+        `replaceSavedCopy` makes the page of `replacementCheckId` the saved copy;
+        with no such check it is `400`. The same request by the same person
+        returns the closed alert again.
+      parameters:
+        - $ref: "#/components/parameters/SourceAlertId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SourceAlertDismissalRequest"
+            examples:
+              default:
+                summary: A wording change with no effect on tax
+                value:
+                  expectedVersion: 1
+                  reason: Only the page's contact address changed.
+                  replaceSavedCopy: true
+      responses:
+        "200":
+          $ref: "#/components/responses/SourceAlertClosed"
+        "400":
+          $ref: "#/components/responses/Validation"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /v1/impact-assessments:
     get:
       operationId: listImpactAssessments
@@ -18677,6 +19064,22 @@ components:
       schema:
         $ref: "#/components/schemas/RegulatoryChangeId"
       example: 01920e10-1a2b-7c3d-8e4f-5a6b7c8d9e01
+    WatchedSourceId:
+      name: sourceId
+      in: path
+      required: true
+      description: The watched source's id in the watch list.
+      schema:
+        $ref: "#/components/schemas/WatchedSourceId"
+      example: us-ny-tax-186-e
+    SourceAlertId:
+      name: alertId
+      in: path
+      required: true
+      description: The source alert identifier.
+      schema:
+        $ref: "#/components/schemas/SourceAlertId"
+      example: 01920e50-1a2b-7c3d-8e4f-5a6b7c8d9e01
     ImpactAssessmentId:
       name: assessmentId
       in: path
@@ -19094,6 +19497,57 @@ components:
                     recordedBy: 01920a4c-0000-7000-8000-0000000000a2
                 createdAt: 2026-11-02T08:05:00.000000Z
                 createdBy: 01920a4c-0000-7000-8000-0000000000a1
+    SourceCheckResult:
+      description: The check as recorded, with the alert it raised or was added to.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/SourceCheckResult"
+          examples:
+            default:
+              summary: A first copy, which raises no alert
+              value:
+                check:
+                  id: 01920e40-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                  sourceId: us-ny-tax-186-e
+                  outcome: FIRST_COPY
+                  reason: the first page read for this source; there was nothing to compare it with
+                  receivedSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+                  checkedAt: 2026-12-26T09:00:00.000000Z
+                  checkedBy: 01920a4c-0000-7000-8000-0000000000a1
+    SourceAlertClosed:
+      description: The alert, closed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/SourceAlert"
+          examples:
+            default:
+              summary: A dismissed alert
+              value:
+                id: 01920e50-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                sourceId: us-ny-tax-186-e
+                status: DISMISSED
+                version: 2
+                openedAt: 2026-12-26T09:00:00.000000Z
+                savedCopyReplaced: false
+                history:
+                  - seq: 1
+                    kind: OPENED
+                    check:
+                      id: 01920e40-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                      sourceId: us-ny-tax-186-e
+                      outcome: REMOVED
+                      reason: the server says the page is not there
+                      checkedAt: 2026-12-26T09:00:00.000000Z
+                      checkedBy: 01920a4c-0000-7000-8000-0000000000a1
+                    recordedAt: 2026-12-26T09:00:00.000000Z
+                    recordedBy: 01920a4c-0000-7000-8000-0000000000a1
+                  - seq: 2
+                    kind: DISMISSED
+                    reason: The site was down for maintenance.
+                    recordedAt: 2026-12-26T10:00:00.000000Z
+                    recordedBy: 01920a4c-0000-7000-8000-0000000000a2
     ImpactAssessmentResult:
       description: The impact assessment.
       content:
@@ -36972,6 +37426,445 @@ components:
       properties:
         reason:
           $ref: "#/components/schemas/EvidenceText"
+    WatchedSourceId:
+      x-ztax-privacy:
+        class: P0
+      type: string
+      title: WatchedSourceId
+      description: A watched source's id, as the watch list names it.
+      maxLength: 100
+      pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+      example: us-ny-tax-186-e
+    SourceCheckId:
+      x-ztax-privacy:
+        class: P0
+      type: string
+      title: SourceCheckId
+      format: uuid
+      pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+      example: 01920e40-1a2b-7c3d-8e4f-5a6b7c8d9e01
+    SourceAlertId:
+      x-ztax-privacy:
+        class: P0
+      type: string
+      title: SourceAlertId
+      format: uuid
+      pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+      example: 01920e50-1a2b-7c3d-8e4f-5a6b7c8d9e01
+    SourceWatchText:
+      x-ztax-privacy:
+        class: P0
+      type: string
+      title: SourceWatchText
+      minLength: 1
+      maxLength: 2000
+      description: A name, citation, reference or note of the watch list, or the fixed words a check ends with.
+      example: New York Tax Law 186-e
+    SourcePageText:
+      x-ztax-privacy:
+        class: P0
+      type: string
+      title: SourcePageText
+      maxLength: 8000
+      description: The text of a page around what differs. Shortened when it is very long. Show it as text, never as HTML.
+      example: Mobile telecommunication service 2.9%
+    SourceWatchState:
+      x-ztax-privacy:
+        class: P0
+      type: string
+      title: SourceWatchState
+      description: |
+        `HEALTHY` was read within its limit. `DEGRADED` is overdue, or its last
+        check did not read it. `STALE` was not read within its limit and grace.
+        `UNKNOWN` was never read. `SUSPENDED` was taken out of use by a person.
+        A state says how recently the page was read, not that it is unchanged:
+        an open alert says that.
+      enum:
+        - HEALTHY
+        - DEGRADED
+        - STALE
+        - UNKNOWN
+        - SUSPENDED
+    SourceCheckOutcome:
+      x-ztax-privacy:
+        class: P0
+      type: string
+      title: SourceCheckOutcome
+      description: |
+        What a check found. `CHECK_FAILED` means the page was not read, and is
+        never "no change".
+      enum:
+        - FIRST_COPY
+        - UNCHANGED
+        - LAYOUT_ONLY
+        - POSSIBLE_CHANGE
+        - REMOVED
+        - CHECK_FAILED
+    SourceCheckFound:
+      x-ztax-privacy:
+        class: P0
+      type: string
+      title: SourceCheckFound
+      description: |
+        What the person met: the page, a server that said it is not there, or
+        anything else, which is a failed check.
+      enum:
+        - PAGE
+        - NOT_THERE
+        - COULD_NOT_READ
+    SourceWatchPriority:
+      x-ztax-privacy:
+        class: P0
+      type: string
+      title: SourceWatchPriority
+      description: |
+        How closely a source is watched, `P0` the most.
+      enum:
+        - P0
+        - P1
+        - P2
+    SourceAlertStatus:
+      x-ztax-privacy:
+        class: P0
+      type: string
+      title: SourceAlertStatus
+      description: |
+        `OPEN` until a person records a regulatory change from it or dismisses
+        it with a reason.
+      enum:
+        - OPEN
+        - CHANGE_RECORDED
+        - DISMISSED
+    SourceAlertEventKind:
+      x-ztax-privacy:
+        class: P0
+      type: string
+      title: SourceAlertEventKind
+      description: |
+        `CHECKED` is a later check made while the alert was open.
+      enum:
+        - OPENED
+        - CHECKED
+        - CHANGE_RECORDED
+        - DISMISSED
+    WatchedSource:
+      type: object
+      title: WatchedSource
+      description: One official page that is watched, with its state now.
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - authority
+        - citation
+        - jurisdiction
+        - url
+        - expectedText
+        - rules
+        - priority
+        - owner
+        - everyDays
+        - graceDays
+        - state
+      properties:
+        id:
+          $ref: "#/components/schemas/WatchedSourceId"
+        title:
+          $ref: "#/components/schemas/SourceWatchText"
+        authority:
+          $ref: "#/components/schemas/SourceWatchText"
+        citation:
+          $ref: "#/components/schemas/SourceWatchText"
+        jurisdiction:
+          $ref: "#/components/schemas/EvidenceJurisdiction"
+        url:
+          $ref: "#/components/schemas/RegulatoryChangeSourceUrl"
+        expectedText:
+          $ref: "#/components/schemas/SourceWatchText"
+        rules:
+          type: array
+          description: The rules of the content pack that rest on the page.
+          items:
+            $ref: "#/components/schemas/SourceWatchText"
+        priority:
+          $ref: "#/components/schemas/SourceWatchPriority"
+        owner:
+          $ref: "#/components/schemas/SourceWatchText"
+        everyDays:
+          x-ztax-privacy:
+            class: P0
+          type: integer
+          format: int32
+          minimum: 1
+          description: How many days may pass between good checks.
+        graceDays:
+          x-ztax-privacy:
+            class: P0
+          type: integer
+          format: int32
+          minimum: 0
+          description: How many days after that the source is `DEGRADED` before it is `STALE`.
+        state:
+          $ref: "#/components/schemas/SourceWatchState"
+        lastCheckAt:
+          $ref: "#/components/schemas/Timestamp"
+        lastOutcome:
+          $ref: "#/components/schemas/SourceCheckOutcome"
+        lastGoodCheckAt:
+          $ref: "#/components/schemas/Timestamp"
+        openAlertId:
+          $ref: "#/components/schemas/SourceAlertId"
+    WatchedSourceList:
+      type: object
+      title: WatchedSourceList
+      additionalProperties: false
+      required:
+        - approved
+        - asOf
+        - sources
+      properties:
+        pack:
+          $ref: "#/components/schemas/SourceWatchText"
+        approved:
+          x-ztax-privacy:
+            class: P0
+          type: boolean
+          description: Whether the Tax Lead approved the list's priorities and limits.
+        note:
+          $ref: "#/components/schemas/SourceWatchText"
+        asOf:
+          $ref: "#/components/schemas/Timestamp"
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/WatchedSource"
+    SourceCheckRequest:
+      type: object
+      title: SourceCheckRequest
+      additionalProperties: false
+      required:
+        - found
+      properties:
+        found:
+          $ref: "#/components/schemas/SourceCheckFound"
+        page:
+          x-ztax-privacy:
+            class: P0
+          type: string
+          format: byte
+          maxLength: 933336
+          description: The page as found, base64. Given exactly when `found` is `PAGE`.
+    SourceCheck:
+      type: object
+      title: SourceCheck
+      description: One look at a watched source by a person, and what it found.
+      additionalProperties: false
+      required:
+        - id
+        - sourceId
+        - outcome
+        - reason
+        - checkedAt
+        - checkedBy
+      properties:
+        id:
+          $ref: "#/components/schemas/SourceCheckId"
+        sourceId:
+          $ref: "#/components/schemas/WatchedSourceId"
+        outcome:
+          $ref: "#/components/schemas/SourceCheckOutcome"
+        reason:
+          $ref: "#/components/schemas/SourceWatchText"
+        receivedSha256:
+          $ref: "#/components/schemas/Sha256Hex"
+        savedText:
+          $ref: "#/components/schemas/SourcePageText"
+        foundText:
+          $ref: "#/components/schemas/SourcePageText"
+        checkedAt:
+          $ref: "#/components/schemas/Timestamp"
+        checkedBy:
+          $ref: "#/components/schemas/EvidenceActor"
+    SourceCheckList:
+      type: object
+      title: SourceCheckList
+      additionalProperties: false
+      required:
+        - checks
+      properties:
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceCheck"
+    SourceCheckResult:
+      type: object
+      title: SourceCheckResult
+      additionalProperties: false
+      required:
+        - check
+      properties:
+        check:
+          $ref: "#/components/schemas/SourceCheck"
+        alert:
+          $ref: "#/components/schemas/SourceAlert"
+    SourceAlertEvent:
+      type: object
+      title: SourceAlertEvent
+      additionalProperties: false
+      required:
+        - seq
+        - kind
+        - recordedAt
+        - recordedBy
+      properties:
+        seq:
+          x-ztax-privacy:
+            class: P0
+          type: integer
+          format: int32
+          minimum: 1
+        kind:
+          $ref: "#/components/schemas/SourceAlertEventKind"
+        check:
+          $ref: "#/components/schemas/SourceCheck"
+        changeId:
+          $ref: "#/components/schemas/RegulatoryChangeId"
+        reason:
+          $ref: "#/components/schemas/EvidenceText"
+        recordedAt:
+          $ref: "#/components/schemas/Timestamp"
+        recordedBy:
+          $ref: "#/components/schemas/EvidenceActor"
+    SourceAlert:
+      type: object
+      title: SourceAlert
+      description: |
+        A watched source a person has to look at. It says a page may have changed,
+        is gone or could not be read; it is not a confirmed change of law.
+      additionalProperties: false
+      required:
+        - id
+        - sourceId
+        - status
+        - version
+        - openedAt
+        - savedCopyReplaced
+        - history
+      properties:
+        id:
+          $ref: "#/components/schemas/SourceAlertId"
+        sourceId:
+          $ref: "#/components/schemas/WatchedSourceId"
+        status:
+          $ref: "#/components/schemas/SourceAlertStatus"
+        version:
+          x-ztax-privacy:
+            class: P0
+          type: integer
+          format: int32
+          minimum: 1
+          description: The number of events recorded. Closing the alert names it.
+        openedAt:
+          $ref: "#/components/schemas/Timestamp"
+        changeCheckId:
+          description: While the alert is open, the check a recorded change would cite - the last one that read a page that differs. Absent when no change can be recorded.
+          allOf:
+            - $ref: "#/components/schemas/SourceCheckId"
+        replacementCheckId:
+          description: While the alert is open, the check whose page may become the saved copy - the last one that read the page, when it differs. Absent when there is nothing to replace.
+          allOf:
+            - $ref: "#/components/schemas/SourceCheckId"
+        savedCopyReplaced:
+          x-ztax-privacy:
+            class: P0
+          type: boolean
+          description: Whether closing the alert replaced the saved copy.
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceAlertEvent"
+    SourceAlertChangeRequest:
+      type: object
+      title: SourceAlertChangeRequest
+      description: What the person says about the change. Everything else comes from the alert.
+      additionalProperties: false
+      required:
+        - expectedVersion
+        - kind
+        - title
+        - edition
+        - publishedOn
+        - effectiveFrom
+        - replaceSavedCopy
+      properties:
+        expectedVersion:
+          x-ztax-privacy:
+            class: P0
+          type: integer
+          format: int32
+          minimum: 1
+          description: The alert version read.
+        kind:
+          $ref: "#/components/schemas/RegulatoryChangeKind"
+        title:
+          $ref: "#/components/schemas/RegulatoryChangeTitle"
+        summary:
+          $ref: "#/components/schemas/RegulatoryChangeSummary"
+        edition:
+          $ref: "#/components/schemas/RegulatoryChangeSourceText"
+        publishedOn:
+          $ref: "#/components/schemas/CivilDate"
+        effectiveFrom:
+          $ref: "#/components/schemas/CivilDate"
+        serviceFamilies:
+          type: array
+          maxItems: 24
+          items:
+            $ref: "#/components/schemas/ServiceFamily"
+        taxTypes:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/RegulatoryChangeCode"
+        replaceSavedCopy:
+          x-ztax-privacy:
+            class: P0
+          type: boolean
+          description: Whether the last page read becomes the saved copy.
+    SourceAlertDismissalRequest:
+      type: object
+      title: SourceAlertDismissalRequest
+      additionalProperties: false
+      required:
+        - expectedVersion
+        - reason
+        - replaceSavedCopy
+      properties:
+        expectedVersion:
+          x-ztax-privacy:
+            class: P0
+          type: integer
+          format: int32
+          minimum: 1
+          description: The alert version read.
+        reason:
+          $ref: "#/components/schemas/EvidenceText"
+        replaceSavedCopy:
+          x-ztax-privacy:
+            class: P0
+          type: boolean
+          description: Whether the last page read becomes the saved copy.
+    SourceAlertList:
+      type: object
+      title: SourceAlertList
+      additionalProperties: false
+      required:
+        - alerts
+      properties:
+        alerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceAlert"
     RegulatoryChangeId:
       x-ztax-privacy:
         class: P0

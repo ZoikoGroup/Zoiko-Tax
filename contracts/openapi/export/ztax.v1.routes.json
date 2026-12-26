@@ -1215,6 +1215,30 @@
     },
     {
       "method": "GET",
+      "path": "/v1/source-alerts",
+      "operationId": "listSourceAlerts",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/source-alerts/{alertId}",
+      "operationId": "getSourceAlert",
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/source-alerts/{alertId}/change",
+      "operationId": "recordSourceAlertChange",
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/source-alerts/{alertId}/dismissal",
+      "operationId": "dismissSourceAlert",
+      "public": false
+    },
+    {
+      "method": "GET",
       "path": "/v1/subledger/balances",
       "operationId": "getSubledgerBalances",
       "public": false
@@ -1319,6 +1343,24 @@
       "method": "GET",
       "path": "/v1/usage/basis",
       "operationId": "getUsageBasis",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/watched-sources",
+      "operationId": "listWatchedSources",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/watched-sources/{sourceId}/checks",
+      "operationId": "listSourceChecks",
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/watched-sources/{sourceId}/checks",
+      "operationId": "recordSourceCheck",
       "public": false
     },
     {

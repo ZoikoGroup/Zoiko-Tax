@@ -584,6 +584,36 @@ test("the content workbench calls send intake under an Idempotency-Key and nothi
   for (const c of calls.filter((_, i) => ![0, 3, 6].includes(i))) assert.equal(c.init.headers["Idempotency-Key"], undefined);
 });
 
+test("the source watch calls send a check and a change under an Idempotency-Key and nothing else", async () => {
+  const { fetch, calls } = stub(json(201, { check: {} }));
+  const client = new ZoikoTaxClient({ baseUrl: "/api", fetch });
+  const alert = "01920e50-1a2b-7c3d-8e4f-5a6b7c8d9e01";
+
+  await client.recordSourceCheck("us-ny-tax-186-e", "k-check", { found: "NOT_THERE" });
+  await client.listWatchedSources();
+  await client.listSourceChecks("us-ny-tax-186-e", { limit: 20 });
+  await client.listSourceAlerts({ limit: 5 });
+  await client.getSourceAlert(alert);
+  await client.dismissSourceAlert(alert, { expectedVersion: 1, reason: "wording only", replaceSavedCopy: false });
+  await client.recordSourceAlertChange(alert, "k-change", {
+    expectedVersion: 1, kind: "RATE_CHANGE", title: "SAMPLE", edition: "SAMPLE-1", publishedOn: "2026-12-24", effectiveFrom: "2027-04-01", replaceSavedCopy: true,
+  });
+
+  assert.deepEqual(calls.map((c) => `${c.init.method} ${c.url}`), [
+    "POST /api/v1/watched-sources/us-ny-tax-186-e/checks",
+    "GET /api/v1/watched-sources",
+    "GET /api/v1/watched-sources/us-ny-tax-186-e/checks?limit=20",
+    "GET /api/v1/source-alerts?limit=5",
+    `GET /api/v1/source-alerts/${alert}`,
+    `POST /api/v1/source-alerts/${alert}/dismissal`,
+    `POST /api/v1/source-alerts/${alert}/change`,
+  ]);
+  assert.equal(calls.pop().init.headers["Idempotency-Key"], "k-change");
+  assert.equal(calls[0].init.headers["Idempotency-Key"], "k-check");
+  assert.deepEqual(JSON.parse(calls[0].init.body), { found: "NOT_THERE" });
+  for (const c of calls.slice(1)) assert.equal(c.init.headers["Idempotency-Key"], undefined);
+});
+
 test("the regulatory change calls send intake and drafting under an Idempotency-Key and nothing else", async () => {
   const { fetch, calls } = stub(json(201, { id: "01920e10-1a2b-7c3d-8e4f-5a6b7c8d9e01" }));
   const client = new ZoikoTaxClient({ baseUrl: "/api", fetch });

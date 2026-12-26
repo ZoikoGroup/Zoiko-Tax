@@ -1,0 +1,148 @@
+// Package sourcewatch compares a saved copy of an official source page with a
+// later capture of it, and says whether a person has to look.
+//
+// It has been tested on sample pages written by us. It fetches nothing, stores
+// nothing and reads no clock: whoever calls it supplies both pages. It changes no
+// rule: the most a result can do is ask for a review.
+//
+// The comparison fails closed. UNCHANGED means the two pages are the same bytes
+// and were both read in full. LAYOUT_ONLY is allowed for a short list of
+// differences that cannot change what a page says. Everything else needs review.
+package sourcewatch
+
+import (
+	"bytes"
+	"slices"
+	"strings"
+)
+
+// Outcome is what a comparison found.
+type Outcome string
+
+// The outcomes.
+const (
+	// FirstCopy is a page read in full with nothing saved to compare it with.
+	FirstCopy Outcome = "FIRST_COPY"
+	// Unchanged is a page identical to the saved one, byte for byte.
+	Unchanged Outcome = "UNCHANGED"
+	// LayoutOnly is a page whose bytes differ and whose content does not.
+	LayoutOnly Outcome = "LAYOUT_ONLY"
+	// PossibleChange is a page whose meaning may have changed.
+	PossibleChange Outcome = "POSSIBLE_CHANGE"
+	// Removed is a page its server says is not there.
+	Removed Outcome = "REMOVED"
+	// CheckFailed is a check that could not be made. It is not "no change".
+	CheckFailed Outcome = "CHECK_FAILED"
+)
+
+// NeedsReview reports whether a person has to look. Only the first copy and the
+// two outcomes that say the content is the same do not; an outcome this code does
+// not know does.
+func (o Outcome) NeedsReview() bool { return o != FirstCopy && o != Unchanged && o != LayoutOnly }
+
+// Capture is what a later look at a source returned: the HTTP status and the
+// body. Whoever looked supplies both; this package makes no request.
+type Capture struct {
+	Status int
+	Body   []byte
+}
+
+// Result is the finding of one comparison.
+type Result struct {
+	Outcome Outcome
+	// Reason says why, for the reviewer.
+	Reason string
+	// Old and New are the saved and the latest content around what differs.
+	// Both are empty unless the outcome is PossibleChange.
+	Old, New string
+}
+
+// Compare compares the saved page with the latest capture.
+//
+// mustContain is text the page is expected to show, such as a section number.
+// A page without it is not the page that was being watched: an error page or a
+// sign-in page served with status 200 must not pass for the source.
+func Compare(saved []byte, latest Capture, mustContain string) Result {
+	after, bad, ok := readLatest(latest, mustContain)
+	if !ok {
+		return bad
+	}
+	before, err := readPage(saved)
+	if err != nil {
+		return failed("the saved page cannot be read: " + err.Error())
+	}
+	if !strings.Contains(before.visible, mustContain) {
+		return failed("the saved page does not show the expected text")
+	}
+	if bytes.Equal(saved, latest.Body) {
+		return Result{Outcome: Unchanged, Reason: "the page is identical"}
+	}
+	if slices.Equal(before.tokens, after.tokens) {
+		return Result{Outcome: LayoutOnly, Reason: "only spacing, comments or plain wrappers differ"}
+	}
+	was, is := differing(before.tokens, after.tokens)
+	return Result{Outcome: PossibleChange, Reason: "the content differs", Old: was, New: is}
+}
+
+// First looks at a page with nothing saved to compare it with. The page has to
+// pass everything Compare asks of a latest page, so that what is kept to compare
+// with later is the source and not an error page.
+func First(latest Capture, mustContain string) Result {
+	if _, bad, ok := readLatest(latest, mustContain); !ok {
+		return bad
+	}
+	return Result{Outcome: FirstCopy, Reason: "the first page read for this source; there was nothing to compare it with"}
+}
+
+// readLatest reads a capture, or returns the outcome of one that cannot be used.
+func readLatest(latest Capture, mustContain string) (page, Result, bool) {
+	switch latest.Status {
+	case 200:
+	case 404, 410:
+		return page{}, Result{Outcome: Removed, Reason: "the server says the page is not there"}, false
+	default:
+		return page{}, failed("the server did not return the page"), false
+	}
+	if strings.TrimSpace(mustContain) == "" {
+		return page{}, failed("no expected text is set for this source"), false
+	}
+	p, err := readPage(latest.Body)
+	switch {
+	case err != nil:
+		return page{}, failed("the latest page cannot be read: " + err.Error()), false
+	case p.asksForPassword:
+		return page{}, failed("the latest page asks for a password"), false
+	case !strings.Contains(p.visible, mustContain):
+		return page{}, failed("the latest page does not show the expected text"), false
+	}
+	return p, Result{}, true
+}
+
+func failed(reason string) Result { return Result{Outcome: CheckFailed, Reason: reason} }
+
+// context is how many tokens either side of a difference are shown with it.
+const context = 3
+
+// differing returns the run of each list from the first token that differs to
+// the last, with a little of what surrounds it.
+func differing(before, after []token) (string, string) {
+	shortest := min(len(before), len(after))
+	start := 0
+	for start < shortest && before[start] == after[start] {
+		start++
+	}
+	end := 0
+	for end < shortest-start && before[len(before)-1-end] == after[len(after)-1-end] {
+		end++
+	}
+	window := func(tokens []token) string {
+		from := max(start-context, 0)
+		to := min(len(tokens)-end+context, len(tokens))
+		parts := make([]string, 0, to-from)
+		for _, t := range tokens[from:to] {
+			parts = append(parts, t.text)
+		}
+		return strings.Join(parts, " ")
+	}
+	return window(before), window(after)
+}
