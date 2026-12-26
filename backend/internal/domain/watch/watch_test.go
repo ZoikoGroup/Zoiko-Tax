@@ -2,7 +2,6 @@ package watch_test
 
 import (
 	"encoding/json"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/id"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/watch"
+	"github.com/zoikogroup/zoikotax/backend/internal/goldentest"
 	"github.com/zoikogroup/zoikotax/backend/internal/sourcewatch"
 )
 
@@ -18,11 +18,7 @@ const contentDir = "../../../../content/"
 
 func listBytes(t *testing.T) []byte {
 	t.Helper()
-	raw, err := os.ReadFile(contentDir + "watch/global-telecom.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return raw
+	return goldentest.ReadFile(t, contentDir+"watch/global-telecom.json")
 }
 
 func noteOf(t *testing.T, raw string) string {
@@ -65,10 +61,7 @@ func TestThePlaceholderListSaysItIsNotApproved(t *testing.T) {
 // Every rule a source names is in the pack and cites that page, so the list
 // cannot drift from the content it watches for.
 func TestEverySourceIsCitedByTheRulesItNames(t *testing.T) {
-	raw, err := os.ReadFile(contentDir + "packs/global-telecom/taxation.json")
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := goldentest.ReadFile(t, contentDir+"packs/global-telecom/taxation.json")
 	var pack struct {
 		Components []struct {
 			ID       string `json:"id"`

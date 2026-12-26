@@ -184,7 +184,7 @@ func (r *reader) startTag(src string) (string, error) {
 	}
 	void := voidElements[name]
 	if selfClosed && !void {
-		return "", errors.New("<" + name + "/> closes an element that needs an end tag")
+		return "", errors.New("<" + shown(name) + "/> closes an element that needs an end tag")
 	}
 	if len(r.stack) == 0 {
 		if r.sawRoot || name != "html" {
@@ -224,7 +224,7 @@ func (r *reader) startTag(src string) (string, error) {
 	if !rawElements[name] {
 		return src, nil
 	}
-	end := strings.Index(asciiLower(src), "</"+name)
+	end := endTagOf(src, name)
 	if end < 0 {
 		return "", errCutOff
 	}
@@ -241,10 +241,10 @@ func (r *reader) endTag(src string) (string, error) {
 		return "", errors.New("an end tag is broken")
 	}
 	if len(r.stack) == 0 || r.stack[len(r.stack)-1].name != name {
-		return "", errors.New("</" + name + "> does not match what is open")
+		return "", errors.New("</" + shown(name) + "> does not match what is open")
 	}
 	closed := r.stack[len(r.stack)-1]
-	if !(closed.dropped && name == "span") {
+	if !closed.dropped || name != "span" {
 		r.boundary(blockElements[name])
 		if !closed.dropped {
 			r.out.tokens = append(r.out.tokens, token{markup: true, text: "</" + name + ">"})
@@ -258,6 +258,32 @@ func (r *reader) endTag(src string) (string, error) {
 		r.keptText--
 	}
 	return src[1:], nil
+}
+
+// endTagOf is where the end tag of a raw element starts, or -1. It reads no
+// further than that tag, so a page of many raw elements is still read once.
+func endTagOf(src, name string) int {
+	for from := 0; ; {
+		i := strings.Index(src[from:], "</")
+		if i < 0 {
+			return -1
+		}
+		at := from + i
+		from = at + len("</")
+		if asciiLower(src[from:min(len(src), from+len(name))]) == name {
+			return at
+		}
+	}
+}
+
+// shown is a tag name as a reason names it. The page chose the name, and a
+// reason too long to record would lose the failed check with it.
+func shown(name string) string {
+	const most = 40
+	if len(name) <= most {
+		return name
+	}
+	return name[:most] + "..."
 }
 
 func tagName(src string) (string, string) {
@@ -278,12 +304,15 @@ func attributes(src string) ([]attribute, bool, string, error) {
 		switch {
 		case src == "":
 			return nil, false, "", errCutOff
-		case strings.HasPrefix(src, ">"):
+		case strings.HasPrefix(src, ">"), strings.HasPrefix(src, "/>"):
 			slices.SortFunc(attrs, func(a, b attribute) int { return strings.Compare(a.name, b.name) })
-			return attrs, false, src[1:], nil
-		case strings.HasPrefix(src, "/>"):
-			slices.SortFunc(attrs, func(a, b attribute) int { return strings.Compare(a.name, b.name) })
-			return attrs, true, src[2:], nil
+			for i := 1; i < len(attrs); i++ {
+				if attrs[i].name == attrs[i-1].name {
+					return nil, false, "", errors.New("a tag names an attribute twice")
+				}
+			}
+			rest, selfClosed := strings.CutPrefix(src, "/")
+			return attrs, selfClosed, rest[1:], nil
 		case !spaced:
 			return nil, false, "", errors.New("a tag is broken")
 		}
@@ -299,9 +328,6 @@ func attributes(src string) ([]attribute, bool, string, error) {
 				return nil, false, "", err
 			}
 			a.value, src = html.UnescapeString(v), remaining
-		}
-		if slices.ContainsFunc(attrs, func(o attribute) bool { return o.name == a.name }) {
-			return nil, false, "", errors.New("a tag names an attribute twice")
 		}
 		attrs = append(attrs, a)
 	}

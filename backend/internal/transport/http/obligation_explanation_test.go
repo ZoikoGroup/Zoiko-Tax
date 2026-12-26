@@ -102,6 +102,18 @@ func answeredFields(rowID string) map[string]string {
 	}
 }
 
+// timelessLog writes every level to buf, with no time on the lines: a clock
+// reading 07:24:42.00 would look like the amount 42.00 to a test that searches
+// the log for it.
+func timelessLog(buf *bytes.Buffer) *slog.Logger {
+	return slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug, ReplaceAttr: func(_ []string, a slog.Attr) slog.Attr {
+		if a.Key == slog.TimeKey {
+			return slog.Attr{}
+		}
+		return a
+	}}))
+}
+
 type explainCall struct {
 	rt     *Router
 	row    obligation.Obligation
@@ -114,7 +126,7 @@ func newExplainCall(t *testing.T) *explainCall {
 	row := explainObligationRow(t, explainSessionTenant())
 	fake := &explainFake{fields: answeredFields(row.ID.String())}
 	logbuf := &bytes.Buffer{}
-	rt := NewRouter(nil, nil, nil, nil, slog.New(slog.NewTextHandler(logbuf, &slog.HandlerOptions{Level: slog.LevelDebug})), idgen.V7{})
+	rt := NewRouter(nil, nil, nil, nil, timelessLog(logbuf), idgen.V7{})
 	rt.Cell = testCell
 	rt.ObligationExplanation = app.NewObligationExplanationService(fake, explainRows{row.ID: row})
 	return &explainCall{rt: rt, row: row, fake: fake, logbuf: logbuf}

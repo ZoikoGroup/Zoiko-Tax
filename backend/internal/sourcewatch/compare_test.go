@@ -3,8 +3,10 @@ package sourcewatch_test
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/zoikogroup/zoikotax/backend/internal/sourcewatch"
 )
@@ -267,4 +269,39 @@ func TestFirstCopy(t *testing.T) {
 		})
 	}
 	want(t, sourcewatch.First(sourcewatch.Capture{Status: 200, Body: []byte(page)}, " "), sourcewatch.CheckFailed)
+}
+
+// The reason goes into a column of at most 500 characters: a page that breaks on
+// a very long tag must still be recorded as a failed check.
+func TestTheReasonOfABrokenPageIsShort(t *testing.T) {
+	long := strings.Repeat("a", 600)
+	for _, tag := range []string{"</" + long + ">", "<" + long + "/>"} {
+		body := strings.Replace(read(t, newYork.file), "</body>", tag+"</body>", 1)
+		got := sourcewatch.First(sourcewatch.Capture{Status: 200, Body: []byte(body)}, newYork.mustContain)
+		want(t, got, sourcewatch.CheckFailed)
+		if len(got.Reason) > 200 {
+			t.Errorf("a reason of %d characters", len(got.Reason))
+		}
+	}
+}
+
+// A page made to be slow is read about as fast as any other of its size: a check
+// holds its source's lock while the page is compared.
+func TestAnAwkwardPageIsReadQuickly(t *testing.T) {
+	var attributes strings.Builder
+	for i := range 100_000 {
+		attributes.WriteString(" a" + strconv.Itoa(i))
+	}
+	for name, content := range map[string]string{
+		"many raw elements": strings.Repeat("<script></script>", 40_000),
+		"many attributes":   "<p" + attributes.String() + "></p>",
+	} {
+		body := "<html><body><p>186-e</p>" + content + "</body></html>"
+		start := time.Now()
+		want(t, sourcewatch.First(sourcewatch.Capture{Status: 200, Body: []byte(body)}, "186-e"), sourcewatch.FirstCopy)
+		// It took over ten seconds when each element read the rest of the page.
+		if took := time.Since(start); took > 5*time.Second {
+			t.Errorf("%s took %v", name, took)
+		}
+	}
 }

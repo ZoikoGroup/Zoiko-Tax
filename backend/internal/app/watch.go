@@ -255,6 +255,16 @@ func (s *SourceWatchService) check(ctx context.Context, c *watch.Check, latest s
 		return internal(err, "The check could not be recorded.")
 	}
 	c.Outcome, c.Reason, c.CheckedAt = watch.Outcome(got.Outcome), got.Reason, s.now()
+	// The last check is the latest by time, and the servers' clocks differ a
+	// little. Without this a failed check could sort before an earlier good one,
+	// and the source would still read as healthy.
+	last, err := s.store.Checks(ctx, c.Pack, c.Source, 1)
+	if err != nil {
+		return err
+	}
+	if len(last) > 0 && !c.CheckedAt.After(last[0].CheckedAt) {
+		c.CheckedAt = last[0].CheckedAt.Add(time.Microsecond)
+	}
 	if c.Outcome == watch.PossibleChange {
 		c.Old, c.New = shorten(got.Old), shorten(got.New)
 	}

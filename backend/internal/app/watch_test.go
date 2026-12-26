@@ -377,6 +377,18 @@ func TestAFailedCheckIsNeverNoChange(t *testing.T) {
 	}
 }
 
+// Two servers' clocks differ: a failed check made on the one that is behind is
+// still the last check, so the source does not go on reading as healthy.
+func TestAFailedCheckIsLastEvenWhenTheClockIsBehind(t *testing.T) {
+	b := newWatchBench(t)
+	good := b.look(app.FoundPage, samplePage(t, "ny-186-e.sample.html"))
+	b.clock.t = b.clock.t.Add(-time.Hour - 2*time.Second) // look moves it on an hour
+	failed := b.look(app.FoundFailure, nil)
+	if !failed.CheckedAt.After(good.CheckedAt) {
+		t.Errorf("the failed check is timed %v, before the good one at %v", failed.CheckedAt, good.CheckedAt)
+	}
+}
+
 func TestAFirstPageAfterAFailureIsSavedAndTheAlertStaysOpen(t *testing.T) {
 	b := newWatchBench(t)
 	failed := b.look(app.FoundFailure, nil)
