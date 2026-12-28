@@ -199,9 +199,10 @@ func run() error {
 	// own records; it recomputes no tax, so it needs only the store.
 	router.CTC = app.NewCTCService(store.CTC(), store.Documents(), store.LegalEntities(), store, clk, ids)
 	// Regulatory change intelligence reads the active content's coverage,
-	// registrations and obligations, and writes only its own ledgers.
+	// registrations, obligations and the rule approval queue, and writes only its
+	// own ledgers.
 	router.RegulatoryChanges = app.NewRegulatoryChangeService(store.RegulatoryChanges(), app.BundleCoverage{Holder: content},
-		store.Registrations(), store.Obligations(), store, clk, ids)
+		store.Registrations(), store.Obligations(), store, clk, ids).WithRuleChanges(store.RuleChanges())
 	watchList, err := loadWatchList(cfg, log)
 	if err != nil {
 		return err

@@ -8,6 +8,7 @@ import { RuleApprovalsTab } from './content/RuleApprovals'
 import { CapabilitiesCard, MatrixCard } from './content/GoverningCards'
 import { TabBar } from './determine/shared'
 import './evidence/pages.css'
+import { handoverOf } from './regchange/ruleUpdate'
 import { useRoutedTab } from './routedTab'
 import type { PageProps } from './types'
 
@@ -65,7 +66,7 @@ export const ContentPage = ({ session, period, route, onTabChange }: PageProps) 
       {tab === 'codes' ? <CodesTab /> : null}
       {tab === 'sources' ? <SourcesTab /> : null}
       {tab === 'crosswalks' ? <CrosswalksTab roles={session.user.roles} me={session.user.id} /> : null}
-      {tab === 'approvals' ? <RuleApprovalsTab roles={session.user.roles} me={session.user.id} /> : null}
+      {tab === 'approvals' ? <RuleApprovalsTab key={route?.seq} roles={session.user.roles} me={session.user.id} handover={handoverOf(route?.draft)} /> : null}
       {tab === 'releases' ? <ReleasesTab /> : null}
     </div>
   )

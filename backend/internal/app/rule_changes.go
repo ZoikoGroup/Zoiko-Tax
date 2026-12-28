@@ -76,6 +76,7 @@ type RuleChangeInput struct {
 	EffectiveFrom time.Time
 	EffectiveTo   time.Time
 	OriginRef     string
+	NewRate       *rulechange.NewRate
 	Supersedes    id.RuleChangeID
 	TestEvidence  *rulechange.TestEvidence
 }
@@ -113,7 +114,7 @@ func (s *RuleChangeService) ProposeRuleChange(ctx context.Context, in RuleChange
 	p := rulechange.Proposal{
 		TenantID: sc.Tenant(), Pack: content.PackID(strings.TrimSpace(in.Pack)), BaseVersion: base,
 		Rule: content.RuleSemanticID(strings.TrimSpace(in.Rule)), Jurisdiction: in.Jurisdiction, ChangeType: in.ChangeType,
-		Summary: in.Summary, Detail: in.Detail, Impact: in.Impact, Citation: in.Citation, OriginRef: in.OriginRef,
+		Summary: in.Summary, Detail: in.Detail, Impact: in.Impact, Citation: in.Citation, OriginRef: in.OriginRef, NewRate: in.NewRate,
 		Supersedes: in.Supersedes, IntakeKey: key, CreatedAt: now, CreatedBy: sc.Subject(),
 	}
 	if !in.PublishedOn.IsZero() {

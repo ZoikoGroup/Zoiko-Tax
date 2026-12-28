@@ -5209,6 +5209,12 @@
         "class": "P0",
         "note": "An opaque reference to what prompted the proposal, such as a change-feed item."
       },
+      "new_rate_component": {
+        "class": "P0"
+      },
+      "new_rate": {
+        "class": "P0"
+      },
       "supersedes": {
         "class": "P0"
       },

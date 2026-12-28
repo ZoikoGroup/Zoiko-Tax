@@ -5337,6 +5337,57 @@ func (e RuleChangeType) Valid() bool {
 	}
 }
 
+// Defines values for RuleUpdateState.
+const (
+	RuleUpdateStateAPPROVED RuleUpdateState = "APPROVED"
+	RuleUpdateStateLIVE     RuleUpdateState = "LIVE"
+	RuleUpdateStatePREPARED RuleUpdateState = "PREPARED"
+	RuleUpdateStateWAITING  RuleUpdateState = "WAITING"
+)
+
+// Valid indicates whether the value is a known member of the RuleUpdateState enum.
+func (e RuleUpdateState) Valid() bool {
+	switch e {
+	case RuleUpdateStateAPPROVED:
+		return true
+	case RuleUpdateStateLIVE:
+		return true
+	case RuleUpdateStatePREPARED:
+		return true
+	case RuleUpdateStateWAITING:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RunningRuleCheck.
+const (
+	RunningRuleCheckABSENT        RunningRuleCheck = "ABSENT"
+	RunningRuleCheckDIFFERS       RunningRuleCheck = "DIFFERS"
+	RunningRuleCheckMATCHES       RunningRuleCheck = "MATCHES"
+	RunningRuleCheckNOTCOMPARABLE RunningRuleCheck = "NOT_COMPARABLE"
+	RunningRuleCheckUNAVAILABLE   RunningRuleCheck = "UNAVAILABLE"
+)
+
+// Valid indicates whether the value is a known member of the RunningRuleCheck enum.
+func (e RunningRuleCheck) Valid() bool {
+	switch e {
+	case RunningRuleCheckABSENT:
+		return true
+	case RunningRuleCheckDIFFERS:
+		return true
+	case RunningRuleCheckMATCHES:
+		return true
+	case RunningRuleCheckNOTCOMPARABLE:
+		return true
+	case RunningRuleCheckUNAVAILABLE:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ScreeningCheckResult.
 const (
 	ScreeningCheckResultFAIL          ScreeningCheckResult = "FAIL"
@@ -14830,6 +14881,9 @@ type ReviewRecommendation struct {
 	// ReviewedBy The person who recorded an act.
 	ReviewedBy *EvidenceActor `json:"reviewedBy,omitempty"`
 
+	// RuleUpdate Present once a recommendation to update, add or retire a rule is `ACCEPTED`.
+	RuleUpdate *RuleUpdate `json:"ruleUpdate,omitempty"`
+
 	// Stale Open, and the change has been reassessed since.
 	Stale bool `json:"stale"`
 
@@ -15036,6 +15090,12 @@ type RuleChange struct {
 	// Jurisdiction A country, or a country and one subdivision, upper case.
 	Jurisdiction EvidenceJurisdiction `json:"jurisdiction"`
 
+	// NewRate What a `RATE_CHANGE` sets, in a form that can be compared with the rules
+	// the cell runs: the rule whose rate changes and its new ad valorem rate,
+	// from the proposal's `effectiveFrom`. Without it an approved change is
+	// never shown as live.
+	NewRate *RuleChangeNewRate `json:"newRate,omitempty"`
+
 	// OriginRef A reference — a source id, passage, edition, test run or origin.
 	OriginRef *RuleChangeRef `json:"originRef,omitempty"`
 
@@ -15111,6 +15171,18 @@ type RuleChangeList struct {
 	RuleChanges []RuleChange `json:"ruleChanges"`
 }
 
+// RuleChangeNewRate What a `RATE_CHANGE` sets, in a form that can be compared with the rules
+// the cell runs: the rule whose rate changes and its new ad valorem rate,
+// from the proposal's `effectiveFrom`. Without it an approved change is
+// never shown as live.
+type RuleChangeNewRate struct {
+	// ComponentID The rule, as the rule content names it.
+	ComponentID string `json:"componentId"`
+
+	// Rate The new rate as a fraction from 0 to 1. 3.1% is `0.031`.
+	Rate string `json:"rate"`
+}
+
 // RuleChangeRef A reference — a source id, passage, edition, test run or origin.
 type RuleChangeRef = string
 
@@ -15139,6 +15211,12 @@ type RuleChangeRequest struct {
 
 	// Jurisdiction A country, or a country and one subdivision, upper case.
 	Jurisdiction EvidenceJurisdiction `json:"jurisdiction"`
+
+	// NewRate What a `RATE_CHANGE` sets, in a form that can be compared with the rules
+	// the cell runs: the rule whose rate changes and its new ad valorem rate,
+	// from the proposal's `effectiveFrom`. Without it an approved change is
+	// never shown as live.
+	NewRate *RuleChangeNewRate `json:"newRate,omitempty"`
 
 	// OriginRef A reference — a source id, passage, edition, test run or origin.
 	OriginRef *RuleChangeRef `json:"originRef,omitempty"`
@@ -15210,8 +15288,90 @@ type RuleRef struct {
 // RuleSemanticID The stable identity of a logical rule across its versions.
 type RuleSemanticID = string
 
+// RuleUpdate Where the rule update of an accepted recommendation stands now. It is
+// worked out from the rule changes whose `originRef` is the recommendation's
+// `handoffRef` and from the rules this cell runs, each time it is read. It
+// is not stored and cannot be set.
+type RuleUpdate struct {
+	// MissingRules The rules the recommendation names that no rule change states a new rate for. While there is one, the update is not live.
+	MissingRules []ImpactText     `json:"missingRules"`
+	RuleChanges  []RuleUpdateItem `json:"ruleChanges"`
+
+	// RunningBundleID The rule bundle this cell runs. Absent when it runs none.
+	RunningBundleID *string `json:"runningBundleId,omitempty"`
+
+	// State `WAITING`: no proposal, or it was sent back. `PREPARED`: proposed, in
+	// review. `APPROVED`: approved for release by a different person. `LIVE`:
+	// approved, and the rules this cell runs hold it.
+	State RuleUpdateState `json:"state"`
+}
+
+// RuleUpdateItem One proposal of a rule update.
+type RuleUpdateItem struct {
+	// ApprovedAt RFC 3339 UTC with exactly six fractional digits and a literal `Z`
+	// (ADR-0011 §2.1 P2). No offsets and no variable precision, because two
+	// encodings of one instant must not produce two digests.
+	ApprovedAt *Timestamp `json:"approvedAt,omitempty"`
+
+	// ApprovedBy The person who recorded an act.
+	ApprovedBy *EvidenceActor `json:"approvedBy,omitempty"`
+
+	// EffectiveFrom A calendar date, `YYYY-MM-DD`, in a legal calendar the enclosing
+	// object names. Not an instant: a due date is a day in the authority's
+	// calendar, and converting it to UTC would move it.
+	EffectiveFrom CivilDate `json:"effectiveFrom"`
+
+	// NewRate What a `RATE_CHANGE` sets, in a form that can be compared with the rules
+	// the cell runs: the rule whose rate changes and its new ad valorem rate,
+	// from the proposal's `effectiveFrom`. Without it an approved change is
+	// never shown as live.
+	NewRate *RuleChangeNewRate `json:"newRate,omitempty"`
+
+	// PreparedAt RFC 3339 UTC with exactly six fractional digits and a literal `Z`
+	// (ADR-0011 §2.1 P2). No offsets and no variable precision, because two
+	// encodings of one instant must not produce two digests.
+	PreparedAt Timestamp `json:"preparedAt"`
+
+	// PreparedBy The person who recorded an act.
+	PreparedBy   EvidenceActor `json:"preparedBy"`
+	RuleChangeID RuleChangeID  `json:"ruleChangeId"`
+
+	// RunningCheck How the rules this cell runs compare with a proposal's `newRate`.
+	// `MATCHES`: they hold that rate, starting on that day. `DIFFERS`: they hold
+	// another rate or another start. `ABSENT`: they hold no such rule that day.
+	// `NOT_COMPARABLE`: the proposal states no `newRate`. `UNAVAILABLE`: the
+	// cell runs no rules.
+	RunningCheck RunningRuleCheck `json:"runningCheck"`
+
+	// RunningFrom A calendar date, `YYYY-MM-DD`, in a legal calendar the enclosing
+	// object names. Not an instant: a due date is a day in the authority's
+	// calendar, and converting it to UTC would move it.
+	RunningFrom *CivilDate `json:"runningFrom,omitempty"`
+
+	// RunningRate The ad valorem rate this cell's rules hold on `effectiveFrom`, as a fraction. Absent when they hold none.
+	RunningRate *Decimal `json:"runningRate,omitempty"`
+
+	// State `WAITING`: no proposal, or it was sent back. `PREPARED`: proposed, in
+	// review. `APPROVED`: approved for release by a different person. `LIVE`:
+	// approved, and the rules this cell runs hold it.
+	State  RuleUpdateState  `json:"state"`
+	Status RuleChangeStatus `json:"status"`
+}
+
+// RuleUpdateState `WAITING`: no proposal, or it was sent back. `PREPARED`: proposed, in
+// review. `APPROVED`: approved for release by a different person. `LIVE`:
+// approved, and the rules this cell runs hold it.
+type RuleUpdateState string
+
 // RunID defines model for RunId.
 type RunID = string
+
+// RunningRuleCheck How the rules this cell runs compare with a proposal's `newRate`.
+// `MATCHES`: they hold that rate, starting on that day. `DIFFERS`: they hold
+// another rate or another start. `ABSENT`: they hold no such rule that day.
+// `NOT_COMPARABLE`: the proposal states no `newRate`. `UNAVAILABLE`: the
+// cell runs no rules.
+type RunningRuleCheck string
 
 // ScreeningCheckResult defines model for ScreeningCheckResult.
 type ScreeningCheckResult string

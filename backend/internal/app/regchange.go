@@ -52,6 +52,7 @@ type RegulatoryChangeService struct {
 	tx            port.TxManager
 	clock         clock.Clock
 	ids           idgen.Generator
+	ruleChanges   port.RuleChangeOrigins // nil when rule updates are not followed
 }
 
 // NewRegulatoryChangeService wires the service.
@@ -60,6 +61,13 @@ func NewRegulatoryChangeService(store port.RegulatoryChangeRepository, coverage 
 	clk clock.Clock, ids idgen.Generator) *RegulatoryChangeService {
 	return &RegulatoryChangeService{store: store, coverage: coverage, registrations: registrations, obligations: obligations,
 		tx: tx, clock: clk, ids: ids}
+}
+
+// WithRuleChanges lets the service read, and only read, the rule approval queue,
+// so an accepted recommendation shows where its rule update stands.
+func (s *RegulatoryChangeService) WithRuleChanges(r port.RuleChangeOrigins) *RegulatoryChangeService {
+	s.ruleChanges = r
+	return s
 }
 
 var (
@@ -106,6 +114,7 @@ func (b BundleCoverage) CoverageAt(t time.Time) (regchange.ContentSnapshot, erro
 			out.Components = append(out.Components, regchange.ContentComponent{
 				ID: c.ID, Regime: rg.ID, Jurisdiction: c.Jurisdiction, Authority: c.Authority, TaxType: c.TaxType,
 				Name: c.Name, Services: append([]string(nil), c.Services...), From: c.From, To: c.To, Citation: c.Citation,
+				RateKind: c.RateKind, Rate: c.Rate,
 			})
 		}
 	}
@@ -573,6 +582,9 @@ func severityRank(s regchange.Severity) int {
 type RecommendationView struct {
 	regchange.Recommendation
 	CurrentAssessment id.ImpactAssessmentID
+	// RuleUpdate is where the rule update of an accepted recommendation to change
+	// a rule stands now, and nil for any other.
+	RuleUpdate *RuleUpdateView
 }
 
 // Stale reports whether the change has been reassessed since.
@@ -680,7 +692,8 @@ func (s *RegulatoryChangeService) DraftRecommendation(ctx context.Context, in Re
 	if err != nil {
 		return RecommendationView{}, false, err
 	}
-	return RecommendationView{Recommendation: out, CurrentAssessment: current}, created, nil
+	v, err := s.followed(ctx, RecommendationView{Recommendation: out, CurrentAssessment: current})
+	return v, created, err
 }
 
 // Recommendations lists recommendations, newest first.
@@ -719,6 +732,9 @@ func (s *RegulatoryChangeService) Recommendations(ctx context.Context, f regchan
 		}
 		out = append(out, RecommendationView{Recommendation: r, CurrentAssessment: cur})
 	}
+	if err := s.followRuleUpdates(ctx, out); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -735,7 +751,7 @@ func (s *RegulatoryChangeService) Recommendation(ctx context.Context, recommenda
 	if err != nil {
 		return RecommendationView{}, err
 	}
-	return RecommendationView{Recommendation: r, CurrentAssessment: a.ID}, nil
+	return s.followed(ctx, RecommendationView{Recommendation: r, CurrentAssessment: a.ID})
 }
 
 // ReviseRecommendation replaces what a DRAFT or CHANGES_REQUESTED
@@ -815,5 +831,5 @@ func (s *RegulatoryChangeService) actRecommendation(ctx context.Context, recomme
 	if err != nil {
 		return RecommendationView{}, err
 	}
-	return RecommendationView{Recommendation: out, CurrentAssessment: current.ID}, nil
+	return s.followed(ctx, RecommendationView{Recommendation: out, CurrentAssessment: current.ID})
 }

@@ -11,8 +11,11 @@ import {
   type Assessment, type Change, type ChangeForm, type ChangeKind, type ChangeStatus, type HoldReason, type Priority,
   type RecAction, type Recommendation, type RecStatus, type Severity,
 } from './regchange/model'
+import { Tag } from './regchange/finding'
 import { MAY_READ_NAMES, namesOf, Who, type Names } from './regchange/people'
 import { RelatedChangeView } from './regchange/RelatedChange'
+import { openDraft, prepareDraft, updateMeaning } from './regchange/ruleUpdate'
+import { RuleUpdateView } from './regchange/RuleUpdateView'
 import { SourceWatch } from './regchange/SourceWatch'
 import { useRoutedTab } from './routedTab'
 import type { PageProps } from './types'
@@ -40,7 +43,7 @@ const Refusal = ({ error }: { error: unknown }) => {
     : <p className="ztax-error-note" role="alert">{text} <span className="mono muted">{errorText(error)}</span></p>
 }
 
-export const RegulatoryIntelligencePage = ({ session, route, onTabChange }: PageProps) => {
+export const RegulatoryIntelligencePage = ({ session, route, onTabChange, onNavigate }: PageProps) => {
   const [tab, setTab] = useRoutedTab(TABS.map((t) => t.value), 'feed', route, onTabChange)
   const [assessment, setAssessment] = useState<string | null>(null)
   const [recommendation, setRecommendation] = useState<string | null>(null)
@@ -73,7 +76,7 @@ export const RegulatoryIntelligencePage = ({ session, route, onTabChange }: Page
         <SourceWatch roles={roles} names={names} onOpenChange={(id) => { setWanted(id); setTab('feed') }} />
       ) : (
         <Recommendations roles={roles} me={me} names={names} selected={recommendation} setSelected={setRecommendation}
-          onOpenChange={(id) => { setWanted(id); setTab('feed') }} />
+          onOpenChange={(id) => { setWanted(id); setTab('feed') }} onRuleApprovals={(draft) => { onNavigate('content', { tab: 'approvals', draft }) }} />
       )}
     </div>
   )
@@ -624,13 +627,14 @@ const DraftForm = ({ assessment, onDrafted }: { assessment: Assessment; onDrafte
 // recommendations
 // ---------------------------------------------------------------------------
 
-const Recommendations = ({ roles, me, names, selected, setSelected, onOpenChange }: {
+const Recommendations = ({ roles, me, names, selected, setSelected, onOpenChange, onRuleApprovals }: {
   roles: readonly string[]
   me: string
   names: Names
   selected: string | null
   setSelected: (id: string | null) => void
   onOpenChange: (changeId: string) => void
+  onRuleApprovals: (draft: string) => void
 }) => {
   const [status, setStatus] = useState<RecStatus | ''>('')
   const { load, reload } = useLoad(
@@ -669,7 +673,7 @@ const Recommendations = ({ roles, me, names, selected, setSelected, onOpenChange
           ) : (
             <div style={{ overflowX: 'auto' }}>
               <table className="ztax-action-table">
-                <thead><tr><th>Action</th><th>Change</th><th>Origin</th><th>Status</th><th>Hand-off</th><th>Drafted</th><th>Open</th></tr></thead>
+                <thead><tr><th>Action</th><th>Change</th><th>Origin</th><th>Status</th><th>Rule update</th><th>Hand-off</th><th>Drafted</th><th>Open</th></tr></thead>
                 <tbody>
                   {data.recommendations.map((r) => (
                     <tr key={r.id} className={r.id === selected ? 'ztax-row-selected' : undefined}>
@@ -677,6 +681,7 @@ const Recommendations = ({ roles, me, names, selected, setSelected, onOpenChange
                       <td><Id value={r.changeId} /></td>
                       <td>{r.origin === 'AI_ASSISTED' ? 'AI-assisted' : 'Human'}</td>
                       <td><Status value={r.status} />{r.stale ? <span className="muted"> · stale</span> : null}</td>
+                      <td>{r.ruleUpdate === undefined ? '—' : <Tag meaning={updateMeaning(r.ruleUpdate.state)} />}</td>
                       <td className="mono">{r.handoffRef ?? '—'}</td>
                       <td className="mono">{r.createdAt}</td>
                       <td>
@@ -692,7 +697,7 @@ const Recommendations = ({ roles, me, names, selected, setSelected, onOpenChange
       </Card>
       {selected === null ? null : (
         <RecommendationDetail key={selected} id={selected} roles={roles} me={me} names={names} onChanged={reload} onClose={() => { setSelected(null) }}
-          onOpenChange={onOpenChange} />
+          onOpenChange={onOpenChange} onRuleApprovals={onRuleApprovals} />
       )}
     </>
   )
@@ -703,7 +708,7 @@ const RelatedChange = ({ changeId, onOpen }: { changeId: string; onOpen: (change
   return <RelatedChangeView load={load} onRetry={reload} onOpen={() => { onOpen(changeId) }} />
 }
 
-const RecommendationDetail = ({ id, roles, me, names, onChanged, onClose, onOpenChange }: {
+const RecommendationDetail = ({ id, roles, me, names, onChanged, onClose, onOpenChange, onRuleApprovals }: {
   id: string
   roles: readonly string[]
   me: string
@@ -711,6 +716,7 @@ const RecommendationDetail = ({ id, roles, me, names, onChanged, onClose, onOpen
   onChanged: () => void
   onClose: () => void
   onOpenChange: (changeId: string) => void
+  onRuleApprovals: (draft: string) => void
 }) => {
   const { load, reload } = useLoad((signal) => ztax.getReviewRecommendation(id, signal), [id])
   const [act, setAct] = useState<string | null>(null)
@@ -756,6 +762,11 @@ const RecommendationDetail = ({ id, roles, me, names, onChanged, onClose, onOpen
                 {r.reviewedBy === undefined ? null : <><dt>Independently reviewed by</dt><dd><Who id={r.reviewedBy} names={names} /></dd></>}
                 {r.handoffRef === undefined ? null : <><dt>Hand-off reference</dt><dd className="mono">{r.handoffRef}</dd></>}
               </dl>
+              {r.ruleUpdate === undefined ? null : (
+                <RuleUpdateView update={r.ruleUpdate} names={names} mayPrepare={hasRole(roles, 'OPERATOR', 'ANALYST')}
+                  onPrepare={() => { onRuleApprovals(prepareDraft(r.id)) }} onOpen={(c) => { onRuleApprovals(openDraft(c)) }}
+                  onRefresh={() => { reload(); onChanged() }} />
+              )}
               {r.status === 'ACCEPTED' ? <p className="ztax-note">{ADVISORY}</p> : null}
               {offers.length === 0 ? null : (
                 <div className="ztax-filter-bar">

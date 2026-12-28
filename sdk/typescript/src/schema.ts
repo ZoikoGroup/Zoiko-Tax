@@ -6034,7 +6034,10 @@ export interface paths {
          * @description `OPERATOR`, `ANALYST` or `AUDITOR`.
          *
          *     The recommendation with every version of its text, its recommendation,
-         *     its independent review and, once accepted, its `handoffRef`.
+         *     its independent review and, once accepted, its `handoffRef`. An accepted
+         *     recommendation to change a rule also carries `ruleUpdate`: whether its
+         *     rule update is waiting, prepared, approved or live in the rules this cell
+         *     runs.
          */
         get: operations["getReviewRecommendation"];
         put?: never;
@@ -12384,6 +12387,77 @@ export interface components {
             edition: components["schemas"]["RuleChangeRef"];
             authorityClass: components["schemas"]["SourceAuthorityClass"];
         };
+        /**
+         * RuleChangeNewRate
+         * @description What a `RATE_CHANGE` sets, in a form that can be compared with the rules
+         *     the cell runs: the rule whose rate changes and its new ad valorem rate,
+         *     from the proposal's `effectiveFrom`. Without it an approved change is
+         *     never shown as live.
+         */
+        RuleChangeNewRate: {
+            /**
+             * @description The rule, as the rule content names it.
+             * @example us-ny.excise-186e-mobile
+             */
+            componentId: string;
+            /**
+             * @description The new rate as a fraction from 0 to 1. 3.1% is `0.031`.
+             * @example 0.031
+             */
+            rate: string;
+        };
+        /**
+         * RuleUpdateState
+         * @description `WAITING`: no proposal, or it was sent back. `PREPARED`: proposed, in
+         *     review. `APPROVED`: approved for release by a different person. `LIVE`:
+         *     approved, and the rules this cell runs hold it.
+         * @enum {string}
+         */
+        RuleUpdateState: "WAITING" | "PREPARED" | "APPROVED" | "LIVE";
+        /**
+         * RunningRuleCheck
+         * @description How the rules this cell runs compare with a proposal's `newRate`.
+         *     `MATCHES`: they hold that rate, starting on that day. `DIFFERS`: they hold
+         *     another rate or another start. `ABSENT`: they hold no such rule that day.
+         *     `NOT_COMPARABLE`: the proposal states no `newRate`. `UNAVAILABLE`: the
+         *     cell runs no rules.
+         * @enum {string}
+         */
+        RunningRuleCheck: "MATCHES" | "DIFFERS" | "ABSENT" | "NOT_COMPARABLE" | "UNAVAILABLE";
+        /**
+         * RuleUpdateItem
+         * @description One proposal of a rule update.
+         */
+        RuleUpdateItem: {
+            ruleChangeId: components["schemas"]["RuleChangeId"];
+            status: components["schemas"]["RuleChangeStatus"];
+            state: components["schemas"]["RuleUpdateState"];
+            effectiveFrom: components["schemas"]["CivilDate"];
+            newRate?: components["schemas"]["RuleChangeNewRate"];
+            preparedBy: components["schemas"]["EvidenceActor"];
+            preparedAt: components["schemas"]["Timestamp"];
+            approvedBy?: components["schemas"]["EvidenceActor"];
+            approvedAt?: components["schemas"]["Timestamp"];
+            runningCheck: components["schemas"]["RunningRuleCheck"];
+            /** @description The ad valorem rate this cell's rules hold on `effectiveFrom`, as a fraction. Absent when they hold none. */
+            runningRate?: components["schemas"]["Decimal"];
+            runningFrom?: components["schemas"]["CivilDate"];
+        };
+        /**
+         * RuleUpdate
+         * @description Where the rule update of an accepted recommendation stands now. It is
+         *     worked out from the rule changes whose `originRef` is the recommendation's
+         *     `handoffRef` and from the rules this cell runs, each time it is read. It
+         *     is not stored and cannot be set.
+         */
+        RuleUpdate: {
+            state: components["schemas"]["RuleUpdateState"];
+            /** @description The rule bundle this cell runs. Absent when it runs none. */
+            runningBundleId?: string;
+            ruleChanges: components["schemas"]["RuleUpdateItem"][];
+            /** @description The rules the recommendation names that no rule change states a new rate for. While there is one, the update is not live. */
+            missingRules: components["schemas"]["ImpactText"][];
+        };
         /** RuleChangeTestEvidence */
         RuleChangeTestEvidence: {
             ref: components["schemas"]["RuleChangeRef"];
@@ -12420,6 +12494,7 @@ export interface components {
             publishedOn?: components["schemas"]["CivilDate"];
             effectiveFrom: components["schemas"]["CivilDate"];
             effectiveTo?: components["schemas"]["CivilDate"];
+            newRate?: components["schemas"]["RuleChangeNewRate"];
             originRef?: components["schemas"]["RuleChangeRef"];
             supersedes?: components["schemas"]["RuleChangeId"];
             status: components["schemas"]["RuleChangeStatus"];
@@ -12457,6 +12532,7 @@ export interface components {
             publishedOn?: components["schemas"]["CivilDate"];
             effectiveFrom: components["schemas"]["CivilDate"];
             effectiveTo?: components["schemas"]["CivilDate"];
+            newRate?: components["schemas"]["RuleChangeNewRate"];
             originRef?: components["schemas"]["RuleChangeRef"];
             supersedes?: components["schemas"]["RuleChangeId"];
             testEvidence?: components["schemas"]["RuleChangeTestEvidence"];
@@ -14002,6 +14078,8 @@ export interface components {
             recommendedBy?: components["schemas"]["EvidenceActor"];
             reviewedBy?: components["schemas"]["EvidenceActor"];
             handoffRef?: components["schemas"]["HandoffRef"];
+            /** @description Present once a recommendation to update, add or retire a rule is `ACCEPTED`. */
+            ruleUpdate?: components["schemas"]["RuleUpdate"];
             history: components["schemas"]["ReviewRecommendationEvent"][];
             createdAt: components["schemas"]["Timestamp"];
             createdBy: components["schemas"]["EvidenceActor"];
