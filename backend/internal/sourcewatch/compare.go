@@ -1,20 +1,45 @@
 // Package sourcewatch compares a saved copy of an official source page with a
 // later capture of it, and says whether a person has to look.
 //
-// It has been tested on sample pages written by us. It fetches nothing, stores
+// A source is a web page or a PDF. The words of a page are compared. A PDF is
+// compared as a file: when it differs at all, a person has to open it.
+//
+// It has been tested on sample pages and files written by us. It fetches nothing, stores
 // nothing and reads no clock: whoever calls it supplies both pages. It changes no
 // rule: the most a result can do is ask for a review.
 //
 // The comparison fails closed. UNCHANGED means the two pages are the same bytes
 // and were both read in full. LAYOUT_ONLY is allowed for a short list of
-// differences that cannot change what a page says. Everything else needs review.
+// differences that cannot change what a web page says, and never for a PDF.
+// Everything else needs review.
 package sourcewatch
 
 import (
 	"bytes"
+	"errors"
 	"slices"
 	"strings"
 )
+
+// Format is what a source is. One this code does not know is never read, so its
+// checks fail.
+type Format string
+
+// The formats.
+const (
+	HTML Format = "HTML"
+	PDF  Format = "PDF"
+)
+
+func (f Format) read(body []byte) (page, error) {
+	switch f {
+	case HTML:
+		return readPage(body)
+	case PDF:
+		return readPDF(body)
+	}
+	return page{}, errors.New("this check does not read sources of its kind")
+}
 
 // Outcome is what a comparison found.
 type Outcome string
@@ -56,21 +81,22 @@ type Result struct {
 	// Reason says why, for the reviewer.
 	Reason string
 	// Old and New are the saved and the latest content around what differs.
-	// Both are empty unless the outcome is PossibleChange.
+	// Both are empty unless the outcome is PossibleChange, and for a PDF.
 	Old, New string
 }
 
 // Compare compares the saved page with the latest capture.
 //
+// format is what the source is: a file of another kind is not the source.
 // mustContain is text the page is expected to show, such as a section number.
 // A page without it is not the page that was being watched: an error page or a
 // sign-in page served with status 200 must not pass for the source.
-func Compare(saved []byte, latest Capture, mustContain string) Result {
-	after, bad, ok := readLatest(latest, mustContain)
+func Compare(saved []byte, latest Capture, format Format, mustContain string) Result {
+	after, bad, ok := readLatest(latest, format, mustContain)
 	if !ok {
 		return bad
 	}
-	before, err := readPage(saved)
+	before, err := format.read(saved)
 	if err != nil {
 		return failed("the saved page cannot be read: " + err.Error())
 	}
@@ -79,6 +105,10 @@ func Compare(saved []byte, latest Capture, mustContain string) Result {
 	}
 	if bytes.Equal(saved, latest.Body) {
 		return Result{Outcome: Unchanged, Reason: "the page is identical"}
+	}
+	if format != HTML {
+		return Result{Outcome: PossibleChange,
+			Reason: "the PDF differs from the saved one. Only the files were compared, not the words, so a person must open it and read it"}
 	}
 	if slices.Equal(before.tokens, after.tokens) {
 		return Result{Outcome: LayoutOnly, Reason: "only spacing, comments or plain wrappers differ"}
@@ -90,15 +120,15 @@ func Compare(saved []byte, latest Capture, mustContain string) Result {
 // First looks at a page with nothing saved to compare it with. The page has to
 // pass everything Compare asks of a latest page, so that what is kept to compare
 // with later is the source and not an error page.
-func First(latest Capture, mustContain string) Result {
-	if _, bad, ok := readLatest(latest, mustContain); !ok {
+func First(latest Capture, format Format, mustContain string) Result {
+	if _, bad, ok := readLatest(latest, format, mustContain); !ok {
 		return bad
 	}
 	return Result{Outcome: FirstCopy, Reason: "the first page read for this source; there was nothing to compare it with"}
 }
 
 // readLatest reads a capture, or returns the outcome of one that cannot be used.
-func readLatest(latest Capture, mustContain string) (page, Result, bool) {
+func readLatest(latest Capture, format Format, mustContain string) (page, Result, bool) {
 	if latest.Problem != "" {
 		return page{}, failed(latest.Problem), false
 	}
@@ -112,7 +142,7 @@ func readLatest(latest Capture, mustContain string) (page, Result, bool) {
 	if strings.TrimSpace(mustContain) == "" {
 		return page{}, failed("no expected text is set for this source"), false
 	}
-	p, err := readPage(latest.Body)
+	p, err := format.read(latest.Body)
 	switch {
 	case err != nil:
 		return page{}, failed("the latest page cannot be read: " + err.Error()), false

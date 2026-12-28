@@ -65,7 +65,12 @@ type SourceWatchRepository interface {
 
 // SourceReader reads a watched source's page for the cell. It is given the
 // source's id and never its official address: the only site it may contact is the
-// test site it was built for. Whatever goes wrong is the reading's problem.
+// test site it was built for.
 type SourceReader interface {
-	Read(ctx context.Context, source string) watch.Reading
+	// Read reads one source, which is a file of this format. Whatever goes wrong
+	// is the reading's problem.
+	Read(ctx context.Context, source string, format watch.Format) watch.Reading
+	// Reachable reports whether the site itself answers, whatever it says about
+	// any one source.
+	Reachable(ctx context.Context) error
 }

@@ -43,7 +43,7 @@ func edit(t *testing.T, page string, pairs ...string) string {
 }
 
 func compare(saved, latest, mustContain string) sourcewatch.Result {
-	return sourcewatch.Compare([]byte(saved), sourcewatch.Capture{Status: 200, Body: []byte(latest)}, mustContain)
+	return sourcewatch.Compare([]byte(saved), sourcewatch.Capture{Status: 200, Body: []byte(latest)}, sourcewatch.HTML, mustContain)
 }
 
 func want(t *testing.T, got sourcewatch.Result, outcome sourcewatch.Outcome) {
@@ -145,7 +145,7 @@ func TestContentChanged(t *testing.T) {
 func TestPageRemoved(t *testing.T) {
 	saved := []byte(read(t, newYork.file))
 	for _, status := range []int{404, 410} {
-		got := sourcewatch.Compare(saved, sourcewatch.Capture{Status: status}, newYork.mustContain)
+		got := sourcewatch.Compare(saved, sourcewatch.Capture{Status: status}, sourcewatch.HTML, newYork.mustContain)
 		want(t, got, sourcewatch.Removed)
 		if !got.Outcome.NeedsReview() {
 			t.Error("a removed page did not ask for review")
@@ -157,7 +157,7 @@ func TestCheckThatCannotBeMade(t *testing.T) {
 	page := read(t, newYork.file)
 	// A server that fails may still send the old page with its error.
 	for _, status := range []int{0, 204, 206, 301, 302, 403, 429, 500, 503} {
-		got := sourcewatch.Compare([]byte(page), sourcewatch.Capture{Status: status, Body: []byte(page)}, newYork.mustContain)
+		got := sourcewatch.Compare([]byte(page), sourcewatch.Capture{Status: status, Body: []byte(page)}, sourcewatch.HTML, newYork.mustContain)
 		want(t, got, sourcewatch.CheckFailed)
 	}
 	for name, latest := range map[string]string{
@@ -227,12 +227,12 @@ func TestUnknownOutcomeNeedsReview(t *testing.T) {
 }
 
 func TestEverySampleSaysItIsOne(t *testing.T) {
-	files, err := filepath.Glob(filepath.Join("testdata", "*.html"))
+	files, err := filepath.Glob(filepath.Join("testdata", "*.sample.*"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 4 {
-		t.Fatalf("%d sample pages, want 4", len(files))
+	if len(files) != 5 {
+		t.Fatalf("%d samples, want 5", len(files))
 	}
 	for _, f := range files {
 		if page := read(t, filepath.Base(f)); !strings.Contains(page, "SAMPLE. Written by Zoiko for testing.") {
@@ -261,14 +261,14 @@ func TestFirstCopy(t *testing.T) {
 		"no answer":         {0, "", sourcewatch.CheckFailed},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got := sourcewatch.First(sourcewatch.Capture{Status: tc.status, Body: []byte(tc.body)}, newYork.mustContain)
+			got := sourcewatch.First(sourcewatch.Capture{Status: tc.status, Body: []byte(tc.body)}, sourcewatch.HTML, newYork.mustContain)
 			want(t, got, tc.want)
 			if got.Outcome.NeedsReview() != (tc.want != sourcewatch.FirstCopy) {
 				t.Errorf("%s: needs review = %v", tc.want, got.Outcome.NeedsReview())
 			}
 		})
 	}
-	want(t, sourcewatch.First(sourcewatch.Capture{Status: 200, Body: []byte(page)}, " "), sourcewatch.CheckFailed)
+	want(t, sourcewatch.First(sourcewatch.Capture{Status: 200, Body: []byte(page)}, sourcewatch.HTML, " "), sourcewatch.CheckFailed)
 }
 
 // The reason goes into a column of at most 500 characters: a page that breaks on
@@ -277,7 +277,7 @@ func TestTheReasonOfABrokenPageIsShort(t *testing.T) {
 	long := strings.Repeat("a", 600)
 	for _, tag := range []string{"</" + long + ">", "<" + long + "/>"} {
 		body := strings.Replace(read(t, newYork.file), "</body>", tag+"</body>", 1)
-		got := sourcewatch.First(sourcewatch.Capture{Status: 200, Body: []byte(body)}, newYork.mustContain)
+		got := sourcewatch.First(sourcewatch.Capture{Status: 200, Body: []byte(body)}, sourcewatch.HTML, newYork.mustContain)
 		want(t, got, sourcewatch.CheckFailed)
 		if len(got.Reason) > 200 {
 			t.Errorf("a reason of %d characters", len(got.Reason))
@@ -298,7 +298,7 @@ func TestAnAwkwardPageIsReadQuickly(t *testing.T) {
 	} {
 		body := "<html><body><p>186-e</p>" + content + "</body></html>"
 		start := time.Now()
-		want(t, sourcewatch.First(sourcewatch.Capture{Status: 200, Body: []byte(body)}, "186-e"), sourcewatch.FirstCopy)
+		want(t, sourcewatch.First(sourcewatch.Capture{Status: 200, Body: []byte(body)}, sourcewatch.HTML, "186-e"), sourcewatch.FirstCopy)
 		// It took over ten seconds when each element read the rest of the page.
 		if took := time.Since(start); took > 5*time.Second {
 			t.Errorf("%s took %v", name, took)
@@ -312,7 +312,7 @@ func TestACaptureWithAProblemIsAFailedCheck(t *testing.T) {
 	page := []byte("<html><body><p>186-e 2.9%</p></body></html>")
 	latest := sourcewatch.Capture{Problem: "the page stopped before its end", Status: 200, Body: page}
 	for name, got := range map[string]sourcewatch.Result{
-		"compared": sourcewatch.Compare(page, latest, "186-e"), "first": sourcewatch.First(latest, "186-e"),
+		"compared": sourcewatch.Compare(page, latest, sourcewatch.HTML, "186-e"), "first": sourcewatch.First(latest, sourcewatch.HTML, "186-e"),
 	} {
 		if got.Outcome != sourcewatch.CheckFailed || got.Reason != latest.Problem {
 			t.Errorf("%s: %+v", name, got)

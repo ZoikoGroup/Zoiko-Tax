@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -37,6 +38,16 @@ var Priorities = []Priority{P0, P1, P2}
 // monthly.
 var longest = map[Priority]time.Duration{P0: 24 * time.Hour, P1: 7 * 24 * time.Hour, P2: 31 * 24 * time.Hour}
 
+// Format is what a source is. A check of a source that turns out to be another
+// kind of file fails.
+type Format string
+
+// The formats.
+const (
+	HTML Format = "HTML"
+	PDF  Format = "PDF"
+)
+
 // Limit is how long a source may go without a good check.
 type Limit struct {
 	// Every is when the next check is due.
@@ -45,7 +56,7 @@ type Limit struct {
 	Grace time.Duration
 }
 
-// Source is one page that is watched.
+// Source is one page, or one PDF, that is watched.
 type Source struct {
 	ID           string
 	Title        string
@@ -53,6 +64,7 @@ type Source struct {
 	Citation     string
 	Jurisdiction string
 	URL          string
+	Format       Format
 	// MustContain is text the page shows. A page without it is not this page.
 	MustContain string
 	// Rules are the content components that rest on the page.
@@ -102,6 +114,7 @@ type listFile struct {
 		Citation     string   `json:"citation"`
 		Jurisdiction string   `json:"jurisdiction"`
 		URL          string   `json:"url"`
+		Format       Format   `json:"format"`
 		MustContain  string   `json:"mustContain"`
 		Rules        []string `json:"rules"`
 		Priority     Priority `json:"priority"`
@@ -153,7 +166,7 @@ func ParseList(raw []byte) (List, error) {
 	}
 	for i, s := range f.Sources {
 		src := Source{ID: s.ID, Title: strings.TrimSpace(s.Title), Authority: strings.TrimSpace(s.Authority),
-			Citation: strings.TrimSpace(s.Citation), Jurisdiction: s.Jurisdiction, URL: s.URL,
+			Citation: strings.TrimSpace(s.Citation), Jurisdiction: s.Jurisdiction, URL: s.URL, Format: s.Format,
 			MustContain: strings.TrimSpace(s.MustContain), Rules: s.Rules, Priority: s.Priority, Owner: strings.TrimSpace(s.Owner)}
 		if err := src.validate(); err != nil {
 			return List{}, fmt.Errorf("watch list: source %d (%q): %w", i+1, s.ID, err)
@@ -175,6 +188,12 @@ func (s Source) validate() error {
 	}
 	if !strings.HasPrefix(s.URL, "https://") || len(s.URL) > maxURL {
 		return errors.New("url is an https:// address")
+	}
+	if s.Format != HTML && s.Format != PDF {
+		return fmt.Errorf("format %q is not HTML or PDF", s.Format)
+	}
+	if u, err := url.Parse(s.URL); err != nil || strings.HasSuffix(strings.ToLower(u.Path), ".pdf") && s.Format != PDF {
+		return errors.New("url is not a valid address, or is a PDF that format does not say is one")
 	}
 	if !slices.Contains(Priorities, s.Priority) {
 		return fmt.Errorf("priority %q is not one of P0, P1 or P2", s.Priority)

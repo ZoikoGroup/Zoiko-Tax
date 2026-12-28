@@ -202,8 +202,9 @@ type Config struct {
 	// WatchAutoSite is the test website on this machine it reads; it reads no
 	// other. WatchAutoTenants are the slugs of the tenants whose sources it
 	// checks, and WatchAutoInterval how often it looks for one that is due.
-	// WatchAutoTrialEvery, when set, replaces the watch list's limits, so that a
-	// trial does not take days.
+	// WatchAutoTrialEvery, when set, is how often a trial looks at every source,
+	// due or not, so that it does not take days. Such a look is recorded only when
+	// it finds something new.
 	WatchAuto           bool
 	WatchAutoSite       string
 	WatchAutoTenants    []string

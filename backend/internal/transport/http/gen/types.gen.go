@@ -5949,6 +5949,24 @@ func (e SourceCheckOutcome) Valid() bool {
 	}
 }
 
+// Defines values for SourceFormat.
+const (
+	HTML SourceFormat = "HTML"
+	PDF  SourceFormat = "PDF"
+)
+
+// Valid indicates whether the value is a known member of the SourceFormat enum.
+func (e SourceFormat) Valid() bool {
+	switch e {
+	case HTML:
+		return true
+	case PDF:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SourceWatchPriority.
 const (
 	SourceWatchPriorityP0 SourceWatchPriority = "P0"
@@ -15856,7 +15874,7 @@ type SourceCheck struct {
 	// CheckedBy The person who recorded an act.
 	CheckedBy *EvidenceActor `json:"checkedBy,omitempty"`
 
-	// FoundText The text of a page around what differs. Shortened when it is very long. Show it as text, never as HTML.
+	// FoundText The text of a page around what differs, absent for a PDF. Shortened when it is very long. Show it as text, never as HTML.
 	FoundText *SourcePageText `json:"foundText,omitempty"`
 	ID        SourceCheckID   `json:"id"`
 
@@ -15870,7 +15888,7 @@ type SourceCheck struct {
 	// ReceivedSha256 A document's SHA-256, lowercase hex. The document itself is not stored.
 	ReceivedSha256 *Sha256Hex `json:"receivedSha256,omitempty"`
 
-	// SavedText The text of a page around what differs. Shortened when it is very long. Show it as text, never as HTML.
+	// SavedText The text of a page around what differs, absent for a PDF. Shortened when it is very long. Show it as text, never as HTML.
 	SavedText *SourcePageText `json:"savedText,omitempty"`
 
 	// SourceID A watched source's id, as the watch list names it.
@@ -15899,7 +15917,7 @@ type SourceCheckRequest struct {
 	// anything else, which is a failed check.
 	Found SourceCheckFound `json:"found"`
 
-	// Page The page as found, base64. Given exactly when `found` is `PAGE`.
+	// Page The page or PDF as found, base64. Given exactly when `found` is `PAGE`.
 	Page []byte `json:"page,omitempty"`
 }
 
@@ -15922,10 +15940,14 @@ type SourceComponent struct {
 	Code LegacyCode `json:"code"`
 }
 
+// SourceFormat What a source is: a web page, whose words are compared, or a PDF, which
+// is compared as a file.
+type SourceFormat string
+
 // SourceLineRef The billing or ERP line a document line came from (ZTAX-FIN-REQ-0020).
 type SourceLineRef = string
 
-// SourcePageText The text of a page around what differs. Shortened when it is very long. Show it as text, never as HTML.
+// SourcePageText The text of a page around what differs, absent for a PDF. Shortened when it is very long. Show it as text, never as HTML.
 type SourcePageText = string
 
 // SourcePause The last time a person paused the source or resumed it.
@@ -16931,6 +16953,10 @@ type WatchedSource struct {
 	// ExpectedText A name, citation, reference or note of the watch list, or the fixed words a check ends with.
 	ExpectedText SourceWatchText `json:"expectedText"`
 
+	// Format What a source is: a web page, whose words are compared, or a PDF, which
+	// is compared as a file.
+	Format SourceFormat `json:"format"`
+
 	// GraceDays How many days after that the source is `DEGRADED` before it is `STALE`.
 	GraceDays int32 `json:"graceDays"`
 
@@ -17013,7 +17039,7 @@ type WatchedSourceList struct {
 	Pack    *SourceWatchText `json:"pack,omitempty"`
 	Sources []WatchedSource  `json:"sources"`
 
-	// TrialEveryMinutes During a trial, the limit in minutes used for every source in place of its everyDays and graceDays.
+	// TrialEveryMinutes During a trial, how often in minutes the cell looks at every source, due or not. A look is recorded only when it finds something the last check did not.
 	TrialEveryMinutes *int32 `json:"trialEveryMinutes,omitempty"`
 }
 

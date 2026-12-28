@@ -16,6 +16,7 @@ import (
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/identity"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/security"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/watch"
+	"github.com/zoikogroup/zoikotax/backend/internal/platform/idgen"
 	"github.com/zoikogroup/zoikotax/backend/internal/port"
 )
 
@@ -26,9 +27,13 @@ type fakeSite struct {
 	reads []string
 	// during runs while the New York page is being read.
 	during func()
+	// down is why the whole site does not answer, nil when it does.
+	down error
 }
 
-func (f *fakeSite) Read(_ context.Context, source string) watch.Reading {
+func (f *fakeSite) Reachable(context.Context) error { return f.down }
+
+func (f *fakeSite) Read(_ context.Context, source string, _ watch.Format) watch.Reading {
 	f.reads = append(f.reads, source)
 	if source != watchedNY {
 		return watch.Reading{Status: 404}
@@ -211,25 +216,121 @@ func TestAPersonComesBeforeACheckUnderWay(t *testing.T) {
 	}
 }
 
-func TestATrialScheduleReplacesEveryLimit(t *testing.T) {
-	b := newAutoBench(t, samplePage(t, "ny-186-e.sample.html"))
-	b.svc.WithAutomatic(app.AutomaticWatch{Tenants: []id.TenantID{b.tenant.ID}, Poll: 10 * time.Second, TrialEvery: 3 * time.Minute})
-	b.work()
-	at := b.clock.t
-	if s := b.ny(); !s.NextCheck.Equal(at.Add(160*time.Second)) || s.Limit.Every != 7*24*time.Hour {
-		t.Fatalf("next %v, limit shown %v", s.NextCheck, s.Limit.Every)
+// A trial looks at every source each few minutes and records only what is new, so
+// that leaving it on does not fill the database. The limits stay the list's own.
+func TestATrialRecordsOnlyWhatIsNew(t *testing.T) {
+	page := samplePage(t, "ny-186-e.sample.html")
+	b := newAutoBench(t, page)
+	b.svc.WithAutomatic(app.AutomaticWatch{Tenants: []id.TenantID{b.tenant.ID}, Poll: 10 * time.Second, TrialEvery: time.Minute})
+	w := app.NewSourceWatcher(b.svc, oneTenant{t: b.tenant}, b.site, "here")
+	// minutes lets the trial run, and returns what it recorded.
+	minutes := func(n int) app.WatchPass {
+		t.Helper()
+		all := app.WatchPass{}
+		for range n * 6 {
+			b.clock.t = b.clock.t.Add(10 * time.Second)
+			pass, err := w.Work(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			for o, n := range pass {
+				all[o] += n
+			}
+		}
+		return all
 	}
-	for after, want := range map[time.Duration]watch.State{3 * time.Minute: watch.Healthy, 4 * time.Minute: watch.Degraded, 7 * time.Minute: watch.Stale} {
-		b.clock.t = at.Add(after)
-		if s := b.ny(); s.State != want || s.Overdue != (want != watch.Healthy) {
-			t.Errorf("after %v: %s, overdue %v", after, s.State, s.Overdue)
+	recorded := func(what string, got app.WatchPass, want watch.Outcome) {
+		t.Helper()
+		if len(got) != 1 || got[want] != 1 {
+			t.Fatalf("%s: recorded %v, want one %s", what, got, want)
 		}
 	}
-	// Another tenant keeps the list's own limits.
-	other, err := b.svc.Sources(b.as(security.RoleAnalyst))
-	if err != nil || other.Automatic || other.TrialEvery != 0 || !other.Sources[0].NextCheck.IsZero() || other.Sources[0].State != watch.Healthy {
-		t.Errorf("another tenant: %+v, %v", other.Sources[0], err)
+	if got := minutes(1); got[watch.FirstCopy] != 1 || got[watch.Removed] != 2 || len(b.store.checks) != 3 {
+		t.Fatalf("first = %v", got)
 	}
+	first := b.nyChecks()[0].CheckedAt
+	b.site.reads = nil
+	if got := minutes(60); len(got) != 0 {
+		t.Fatalf("an hour with nothing new recorded %v", got)
+	}
+	if n := len(b.site.reads); n != 3*60 {
+		t.Errorf("the site was asked %d times in an hour, want 180", n)
+	}
+
+	b.site.ny.Body = b.changedPage()
+	recorded("a change", minutes(60), watch.PossibleChange)
+	b.site.ny = watch.Reading{Problem: "the website did not answer"}
+	recorded("a failure", minutes(60), watch.CheckFailed)
+	if s := b.ny(); s.State != watch.Degraded || s.OpenAlert.IsZero() {
+		t.Errorf("after a failure: %s, alert %v", s.State, s.OpenAlert)
+	}
+	b.site.ny = watch.Reading{Status: 200, Body: page}
+	recorded("back as it was", minutes(60), watch.Unchanged)
+	a, err := b.svc.Alert(b.ctx, b.ny().OpenAlert)
+	if err != nil || len(a.History) != 3 {
+		t.Fatalf("the alert has %d checks, %v", len(a.History), err)
+	}
+
+	// The whole site is down. That says nothing about any source, and is not
+	// recorded against all of them.
+	b.site.down = errors.New("connection refused")
+	for range 100 {
+		b.clock.t = b.clock.t.Add(time.Minute)
+		if pass, err := w.Work(context.Background()); !errors.Is(err, b.site.down) || len(pass) != 0 {
+			t.Fatalf("site down: %v, %v", pass, err)
+		}
+	}
+	b.site.down = nil
+
+	// The limits are the list's own, and a source that is due is recorded even
+	// when nothing is new: that is what says it was read in time.
+	s := b.ny()
+	if want := s.History.LastCheckAt.Add(7*24*time.Hour - 20*time.Second); !s.NextCheck.Equal(want) || s.State != watch.Healthy || !s.History.LastGoodAt.After(first) {
+		t.Fatalf("next %v, want %v, state %s", s.NextCheck, want, s.State)
+	}
+	b.clock.t = s.NextCheck
+	if pass, err := w.Work(context.Background()); err != nil || pass[watch.Unchanged] != 1 {
+		t.Fatalf("when due = %v, %v", pass, err)
+	}
+
+	// A paused source is not looked at.
+	if _, _, err := b.svc.Suspend(b.ctx, watchedNY, app.SuspensionInput{Suspended: true, Reason: "moving"}); err != nil {
+		t.Fatal(err)
+	}
+	b.site.reads = nil
+	minutes(5)
+	if slices.Contains(b.site.reads, watchedNY) || len(b.site.reads) == 0 {
+		t.Errorf("read while paused: %v", b.site.reads)
+	}
+	if v, err := b.svc.Sources(b.as(security.RoleAnalyst)); err != nil || v.Automatic || v.TrialEvery != 0 {
+		t.Errorf("another tenant: %+v, %v", v, err)
+	}
+}
+
+// Every source is asked for as the kind of file it is.
+func TestEverySourceOfTheListIsReadAsItsKind(t *testing.T) {
+	b := newAutoBench(t, nil)
+	list := wholeWatchList(t)
+	site := kindSite{}
+	svc := app.NewSourceWatchService(list, b.store, b.changes, noTx{}, b.clock, &idgen.Sequential{}).
+		WithAutomatic(app.AutomaticWatch{Tenants: []id.TenantID{b.tenant.ID}, Poll: time.Minute})
+	if pass, err := app.NewSourceWatcher(svc, oneTenant{t: b.tenant}, site, "here").Work(context.Background()); err != nil || pass[watch.Removed] != len(list.Sources) {
+		t.Fatalf("%v, %v", pass, err)
+	}
+	for _, s := range list.Sources {
+		if site[s.ID] != s.Format {
+			t.Errorf("%s was read as %q", s.ID, site[s.ID])
+		}
+	}
+}
+
+type kindSite map[string]watch.Format
+
+func (kindSite) Reachable(context.Context) error { return nil }
+
+func (k kindSite) Read(_ context.Context, source string, format watch.Format) watch.Reading {
+	k[source] = format
+	return watch.Reading{Status: 404}
 }
 
 func TestPausingASource(t *testing.T) {

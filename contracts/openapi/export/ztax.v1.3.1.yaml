@@ -18290,6 +18290,7 @@ paths:
                         citation: N.Y. Tax Law §186-e
                         jurisdiction: US-NY
                         url: https://www.nysenate.gov/legislation/laws/TAX/186-E
+                        format: HTML
                         expectedText: 186-e
                         rules:
                           - us-ny.excise-186e
@@ -18378,9 +18379,14 @@ paths:
         altogether is `CHECK_FAILED`, which is never "no change". While a source
         has an open alert, every later check is added to it.
 
-        Only the sample pages written for testing are accepted, up to 700,000
-        bytes; any other page is `400` and nothing is recorded, because copies of
-        official pages may not be kept until Legal agrees.
+        A source whose `format` is `PDF` is compared as a file: one that differs
+        at all is `POSSIBLE_CHANGE`, and a person has to open it. A file that is
+        empty, cut off, locked or not a PDF, or that does not show the expected
+        text, is `CHECK_FAILED`.
+
+        Only the sample pages and PDFs written for testing are accepted, up to
+        2 MB (2,097,152 bytes); any other is `400` and nothing is recorded,
+        because copies of official pages may not be kept until Legal agrees.
 
         **Idempotent on the `Idempotency-Key`**: the same key and request return
         the check with `200`; the same key with a different request is
@@ -18466,6 +18472,7 @@ paths:
                     citation: N.Y. Tax Law §186-e
                     jurisdiction: US-NY
                     url: https://www.nysenate.gov/legislation/laws/TAX/186-E
+                    format: HTML
                     expectedText: 186-e
                     rules:
                       - us-ny.excise-186e
@@ -37553,7 +37560,7 @@ components:
       type: string
       title: SourcePageText
       maxLength: 8000
-      description: The text of a page around what differs. Shortened when it is very long. Show it as text, never as HTML.
+      description: The text of a page around what differs, absent for a PDF. Shortened when it is very long. Show it as text, never as HTML.
       example: Mobile telecommunication service 2.9%
     SourceWatchState:
       x-ztax-privacy:
@@ -37572,6 +37579,17 @@ components:
         - STALE
         - UNKNOWN
         - SUSPENDED
+    SourceFormat:
+      x-ztax-privacy:
+        class: P0
+      type: string
+      title: SourceFormat
+      description: |
+        What a source is: a web page, whose words are compared, or a PDF, which
+        is compared as a file.
+      enum:
+        - HTML
+        - PDF
     SourceCheckOutcome:
       x-ztax-privacy:
         class: P0
@@ -37646,6 +37664,7 @@ components:
         - citation
         - jurisdiction
         - url
+        - format
         - expectedText
         - rules
         - priority
@@ -37668,6 +37687,8 @@ components:
           $ref: "#/components/schemas/EvidenceJurisdiction"
         url:
           $ref: "#/components/schemas/RegulatoryChangeSourceUrl"
+        format:
+          $ref: "#/components/schemas/SourceFormat"
         expectedText:
           $ref: "#/components/schemas/SourceWatchText"
         rules:
@@ -37798,7 +37819,7 @@ components:
           type: integer
           format: int32
           minimum: 1
-          description: During a trial, the limit in minutes used for every source in place of its everyDays and graceDays.
+          description: During a trial, how often in minutes the cell looks at every source, due or not. A look is recorded only when it finds something the last check did not.
         sources:
           type: array
           items:
@@ -37817,8 +37838,8 @@ components:
             class: P0
           type: string
           format: byte
-          maxLength: 933336
-          description: The page as found, base64. Given exactly when `found` is `PAGE`.
+          maxLength: 2796204
+          description: The page or PDF as found, base64. Given exactly when `found` is `PAGE`.
     SourceCheck:
       type: object
       title: SourceCheck

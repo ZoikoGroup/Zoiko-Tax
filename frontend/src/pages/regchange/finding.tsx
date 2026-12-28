@@ -20,6 +20,7 @@ export const CheckFinding = ({ check: c }: { check: SourceCheck }) => {
           <dt>In the new page</dt><dd style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{texts[1]}</dd>
         </dl>
       )}
+      {c.outcome === 'POSSIBLE_CHANGE' && texts === null ? <p className="ztax-note">No words are shown, because a PDF is compared only as a file.</p> : null}
     </>
   )
 }

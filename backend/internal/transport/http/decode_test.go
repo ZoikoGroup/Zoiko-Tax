@@ -1,11 +1,15 @@
 package http
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/zoikogroup/zoikotax/backend/internal/app"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/errs"
 	"github.com/zoikogroup/zoikotax/backend/internal/transport/http/gen"
 )
@@ -49,5 +53,29 @@ func TestDecodeAcceptsExactlyTheContract(t *testing.T) {
 	}
 	if dst.DisplayName != "A" || len(dst.Roles) != 1 || dst.Password == nil {
 		t.Fatalf("decodeJSON decoded %+v", dst)
+	}
+}
+
+// The largest page a check takes fits its request, and every other route keeps
+// the smaller limit.
+func TestALargePageFitsACheckAndNoOtherRequest(t *testing.T) {
+	page := bytes.Repeat([]byte{0xff}, app.WatchPageLimit)
+	body, err := json.Marshal(gen.SourceCheckRequest{Found: "PAGE", Page: page})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dst gen.SourceCheckRequest
+	if err := decodeJSON(httptest.NewRequest("POST", "/", bytes.NewReader(body)), &dst); err == nil {
+		t.Error("a request of nearly 3 MB was taken where 1 MB is the limit")
+	}
+	start := time.Now()
+	if err := decodeJSONWithin(httptest.NewRequest("POST", "/", bytes.NewReader(body)), &dst, maxCheckBody); err != nil || !bytes.Equal(dst.Page, page) {
+		t.Errorf("the largest page was refused: %v", err)
+	}
+	if took := time.Since(start); took > 5*time.Second {
+		t.Errorf("reading it took %v", took)
+	}
+	if err := decodeJSONWithin(httptest.NewRequest("POST", "/", strings.NewReader(strings.Repeat(" ", maxCheckBody+1))), &dst, maxCheckBody); err == nil {
+		t.Error("a request over the limit was taken")
 	}
 }

@@ -5776,9 +5776,14 @@ export interface paths {
          *     altogether is `CHECK_FAILED`, which is never "no change". While a source
          *     has an open alert, every later check is added to it.
          *
-         *     Only the sample pages written for testing are accepted, up to 700,000
-         *     bytes; any other page is `400` and nothing is recorded, because copies of
-         *     official pages may not be kept until Legal agrees.
+         *     A source whose `format` is `PDF` is compared as a file: one that differs
+         *     at all is `POSSIBLE_CHANGE`, and a person has to open it. A file that is
+         *     empty, cut off, locked or not a PDF, or that does not show the expected
+         *     text, is `CHECK_FAILED`.
+         *
+         *     Only the sample pages and PDFs written for testing are accepted, up to
+         *     2 MB (2,097,152 bytes); any other is `400` and nothing is recorded,
+         *     because copies of official pages may not be kept until Legal agrees.
          *
          *     **Idempotent on the `Idempotency-Key`**: the same key and request return
          *     the check with `200`; the same key with a different request is
@@ -13391,7 +13396,7 @@ export interface components {
         SourceWatchText: string;
         /**
          * SourcePageText
-         * @description The text of a page around what differs. Shortened when it is very long. Show it as text, never as HTML.
+         * @description The text of a page around what differs, absent for a PDF. Shortened when it is very long. Show it as text, never as HTML.
          * @example Mobile telecommunication service 2.9%
          */
         SourcePageText: string;
@@ -13405,6 +13410,13 @@ export interface components {
          * @enum {string}
          */
         SourceWatchState: "HEALTHY" | "DEGRADED" | "STALE" | "UNKNOWN" | "SUSPENDED";
+        /**
+         * SourceFormat
+         * @description What a source is: a web page, whose words are compared, or a PDF, which
+         *     is compared as a file.
+         * @enum {string}
+         */
+        SourceFormat: "HTML" | "PDF";
         /**
          * SourceCheckOutcome
          * @description What a check found. `CHECK_FAILED` means the page was not read, and is
@@ -13449,6 +13461,7 @@ export interface components {
             citation: components["schemas"]["SourceWatchText"];
             jurisdiction: components["schemas"]["EvidenceJurisdiction"];
             url: components["schemas"]["RegulatoryChangeSourceUrl"];
+            format: components["schemas"]["SourceFormat"];
             expectedText: components["schemas"]["SourceWatchText"];
             /** @description The rules of the content pack that rest on the page. */
             rules: components["schemas"]["SourceWatchText"][];
@@ -13513,7 +13526,7 @@ export interface components {
             automatic: boolean;
             /**
              * Format: int32
-             * @description During a trial, the limit in minutes used for every source in place of its everyDays and graceDays.
+             * @description During a trial, how often in minutes the cell looks at every source, due or not. A look is recorded only when it finds something the last check did not.
              */
             trialEveryMinutes?: number;
             sources: components["schemas"]["WatchedSource"][];
@@ -13523,7 +13536,7 @@ export interface components {
             found: components["schemas"]["SourceCheckFound"];
             /**
              * Format: byte
-             * @description The page as found, base64. Given exactly when `found` is `PAGE`.
+             * @description The page or PDF as found, base64. Given exactly when `found` is `PAGE`.
              */
             page?: string;
         };

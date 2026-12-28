@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/zoikogroup/zoikotax/backend/internal/domain/watch"
 )
 
 func TestOnlyATestSiteIsAccepted(t *testing.T) {
@@ -110,7 +112,7 @@ func TestReadingSaysWhatWentWrong(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got := r.Read(context.Background(), "us-ny")
+			got := r.Read(context.Background(), "us-ny", watch.HTML)
 			if got.Status != tc.status || (tc.problem == "") != (got.Problem == "") || !strings.Contains(got.Problem, tc.problem) ||
 				(got.Status == 200) != (len(got.Body) > 0) {
 				t.Errorf("status %d, problem %q, %d bytes", got.Status, got.Problem, len(got.Body))
@@ -123,7 +125,55 @@ func TestReadingSaysWhatWentWrong(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := r.Read(context.Background(), "us-ny"); got.Problem != "the website did not answer" {
+	if got := r.Read(context.Background(), "us-ny", watch.HTML); got.Problem != "the website did not answer" {
 		t.Errorf("a site that is down: %+v", got)
+	}
+}
+
+// A PDF is asked for by its own name, and only an answer that says it is one is
+// taken for one.
+func TestReadingAPDF(t *testing.T) {
+	media := "application/pdf"
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/us-ut.pdf" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", media)
+		_, _ = io.WriteString(w, "%PDF-1.4")
+	}))
+	defer site.Close()
+	r, err := New(site.URL, 2<<20, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := r.Read(context.Background(), "us-ut", watch.PDF); got.Status != 200 || string(got.Body) != "%PDF-1.4" || got.Problem != "" {
+		t.Errorf("a PDF: %+v", got)
+	}
+	if got := r.Read(context.Background(), "us-ut", watch.HTML); got.Status != 404 {
+		t.Errorf("asked for as a web page: %+v", got)
+	}
+	if got := r.Read(context.Background(), "us-ut", ""); got.Problem == "" {
+		t.Errorf("of no known kind: %+v", got)
+	}
+	media = "text/html"
+	if got := r.Read(context.Background(), "us-ut", watch.PDF); !strings.Contains(got.Problem, "not a PDF") {
+		t.Errorf("a web page in its place: %+v", got)
+	}
+	// The site answers, whatever it says; one that is gone does not.
+	if err := r.Reachable(context.Background()); err != nil {
+		t.Error(err)
+	}
+	site.Close()
+	if err := r.Reachable(context.Background()); err == nil {
+		t.Error("a site that is down was reachable")
+	}
+}
+
+func TestTheLimitIsNamedInWords(t *testing.T) {
+	for bytes, want := range map[int64]string{100: "100 bytes", 2 << 20: "2 MB", 2<<20 + 1: "2097153 bytes"} {
+		if got := size(bytes); got != want {
+			t.Errorf("%d = %q", bytes, got)
+		}
 	}
 }

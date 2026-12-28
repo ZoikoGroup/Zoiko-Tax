@@ -1,4 +1,4 @@
-// Package testsite reads the pages of a test website on the developer's own
+// Package testsite reads the sample pages and PDFs of a test website on the developer's own
 // machine, for the automatic source watch.
 //
 // It cannot reach a real website. The site is one of a few names that mean this
@@ -82,15 +82,39 @@ func onlyLocal(address string) error {
 	return nil
 }
 
-// Read reads the test site's page for a source.
-func (r *Reader) Read(ctx context.Context, source string) watch.Reading {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.site+"/"+url.PathEscape(source)+".html", nil)
+// kinds is how the site serves each format: the end of the name, the type it
+// answers with, and what a reason calls it.
+var kinds = map[watch.Format]struct{ ending, media, name string }{
+	watch.HTML: {".html", "text/html", "a web page"},
+	watch.PDF:  {".pdf", "application/pdf", "a PDF"},
+}
+
+func (r *Reader) get(ctx context.Context, path, accept string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.site+"/"+path, nil)
 	if err != nil {
-		return problem("the address of the page is not valid")
+		return nil, err
 	}
-	req.Header.Set("Accept", "text/html")
+	req.Header.Set("Accept", accept)
 	req.Header.Set("User-Agent", "ZoikoTax-SourceWatch-Trial/1")
-	resp, err := r.client.Do(req)
+	return r.client.Do(req)
+}
+
+// Reachable reports whether the test site answers at all, with anything.
+func (r *Reader) Reachable(ctx context.Context) error {
+	resp, err := r.get(ctx, "", "*/*")
+	if err != nil {
+		return err
+	}
+	return resp.Body.Close()
+}
+
+// Read reads the test site's sample of a source.
+func (r *Reader) Read(ctx context.Context, source string, format watch.Format) watch.Reading {
+	kind, ok := kinds[format]
+	if !ok {
+		return problem("the test website has no sources of this kind")
+	}
+	resp, err := r.get(ctx, url.PathEscape(source)+kind.ending, kind.media)
 	if err != nil {
 		return noAnswer(err, "the website did not answer")
 	}
@@ -103,19 +127,27 @@ func (r *Reader) Read(ctx context.Context, source string) watch.Reading {
 	case s != http.StatusOK:
 		return problem(fmt.Sprintf("the website answered with error %d", s))
 	}
-	if kind, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type")); err != nil || kind != "text/html" {
-		return problem("the website answered with something that is not a web page")
+	if got, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type")); err != nil || got != kind.media {
+		return problem("the website answered with something that is not " + kind.name)
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, r.limit+1))
 	switch {
 	case err != nil:
 		return noAnswer(err, "the page stopped before its end")
 	case int64(len(body)) > r.limit:
-		return problem(fmt.Sprintf("the page is larger than %d bytes", r.limit))
+		return problem("the page is larger than " + size(r.limit))
 	case len(body) == 0:
 		return problem("the page is empty")
 	}
 	return watch.Reading{Status: resp.StatusCode, Body: body}
+}
+
+// size is a limit in words.
+func size(bytes int64) string {
+	if bytes >= 1<<20 && bytes%(1<<20) == 0 {
+		return fmt.Sprintf("%d MB", bytes>>20)
+	}
+	return fmt.Sprintf("%d bytes", bytes)
 }
 
 func problem(text string) watch.Reading { return watch.Reading{Problem: text} }

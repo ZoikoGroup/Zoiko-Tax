@@ -25,12 +25,16 @@ func (rt *Router) sourceWatchUnavailable(w http.ResponseWriter, r *http.Request)
 	return true
 }
 
+// maxCheckBody holds the largest page a check takes, in base64, and the rest of
+// the request.
+const maxCheckBody = app.WatchPageLimit/3*4 + 64<<10
+
 func wholeDays(d time.Duration) int32 { return saturate32(int(d / (24 * time.Hour))) }
 
 func toWatchedSource(s app.WatchedSource) gen.WatchedSource {
 	out := gen.WatchedSource{
 		ID: s.ID, Title: s.Title, Authority: s.Authority, Citation: s.Citation, Jurisdiction: s.Jurisdiction, URL: s.URL,
-		ExpectedText: s.MustContain, Rules: append([]string{}, s.Rules...), Priority: gen.SourceWatchPriority(s.Priority),
+		Format: gen.SourceFormat(s.Format), ExpectedText: s.MustContain, Rules: append([]string{}, s.Rules...), Priority: gen.SourceWatchPriority(s.Priority),
 		Owner: s.Owner, EveryDays: wholeDays(s.Limit.Every), GraceDays: wholeDays(s.Limit.Grace), State: gen.SourceWatchState(s.State),
 		LastCheckAt: optTime(s.History.LastCheckAt), LastGoodCheckAt: optTime(s.History.LastGoodAt),
 		Overdue: s.Overdue, NextCheckAt: optTime(s.NextCheck), PauseVersion: saturate32(s.History.Suspension.Seq),
@@ -55,7 +59,8 @@ func toSourceCheck(c watch.Check) gen.SourceCheck {
 		ReceivedSha256: optStr(c.ReceivedSHA256), CheckedAt: canonical.FormatTime(c.CheckedAt),
 		BySystem: c.CheckedBy.IsZero(), CheckedBy: optUserOut(c.CheckedBy),
 	}
-	if c.Outcome == watch.PossibleChange {
+	// A PDF is compared as a file, so there are no words to show.
+	if c.Outcome == watch.PossibleChange && c.Old+c.New != "" {
 		out.SavedText, out.FoundText = &c.Old, &c.New
 	}
 	return out
@@ -141,7 +146,7 @@ func (rt *Router) handleRecordSourceCheck(w http.ResponseWriter, r *http.Request
 		return
 	}
 	var req gen.SourceCheckRequest
-	if err := decodeJSON(r, &req); err != nil {
+	if err := decodeJSONWithin(r, &req, maxCheckBody); err != nil {
 		writeProblem(w, r, rt.log, err)
 		return
 	}

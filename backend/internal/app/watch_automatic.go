@@ -33,8 +33,10 @@ type AutomaticWatch struct {
 	Tenants []id.TenantID
 	// Poll is how often the cell looks for a source that is due.
 	Poll time.Duration
-	// TrialEvery replaces every limit and its grace, so that a trial does not
-	// take days. Zero keeps the watch list's own.
+	// TrialEvery is how often, during a trial, the cell looks at a source that is
+	// not due, so that a trial does not take days. A look is recorded only when it
+	// finds something the last check did not, so a trial does not fill the
+	// database. Every limit stays the watch list's own. Zero is no trial.
 	TrialEvery time.Duration
 }
 
@@ -49,32 +51,33 @@ func (s *SourceWatchService) WithAutomatic(a AutomaticWatch) *SourceWatchService
 	return s
 }
 
-func (s *SourceWatchService) limit(t id.TenantID, src watch.Source) watch.Limit {
-	if s.auto.TrialEvery > 0 && s.auto.covers(t) {
-		return watch.Limit{Every: s.auto.TrialEvery, Grace: s.auto.TrialEvery}
-	}
-	return s.list.Limits[src.Priority]
-}
-
 // SourceWatcher checks the sources that are due.
 type SourceWatcher struct {
 	watch   *SourceWatchService
 	tenants port.TenantRepository
 	reader  port.SourceReader
 	cell    string
+	// looked is when each source was last read during a trial.
+	looked map[look]time.Time
+}
+
+type look struct {
+	tenant id.TenantID
+	source string
 }
 
 // NewSourceWatcher wires the watcher for the tenants the service was given
 // (WithAutomatic).
 func NewSourceWatcher(svc *SourceWatchService, tenants port.TenantRepository, reader port.SourceReader, cell string) *SourceWatcher {
-	return &SourceWatcher{watch: svc, tenants: tenants, reader: reader, cell: cell}
+	return &SourceWatcher{watch: svc, tenants: tenants, reader: reader, cell: cell, looked: map[look]time.Time{}}
 }
 
 // WatchPass is what one pass did: how many checks ended in each outcome.
 type WatchPass map[watch.Outcome]int
 
-// Work checks every source that is due, once. A tenant that is not active here is
-// passed over. What goes wrong with one source is reported and does not stop the
+// Work checks every source that is due, once, and during a trial looks at the
+// others. A tenant that is not active here is passed over. When the test website
+// itself does not answer nothing is checked: that says nothing about any source. What goes wrong with one source is reported and does not stop the
 // others; it stays due, and overdue once its limit passes.
 func (w *SourceWatcher) Work(ctx context.Context) (WatchPass, error) {
 	pass, problems := WatchPass{}, []error(nil)
@@ -88,15 +91,23 @@ func (w *SourceWatcher) Work(ctx context.Context) (WatchPass, error) {
 			continue
 		}
 		tctx := security.Into(ctx, security.System(tenant))
-		due, err := w.watch.due(tctx, w.watch.list.Sources...)
+		wanted, err := w.wanted(tctx, tenant)
 		if err != nil {
 			problems = append(problems, err)
 			continue
 		}
-		for _, src := range due {
+		if len(wanted) == 0 {
+			continue
+		}
+		if err := w.reader.Reachable(ctx); err != nil {
+			problems = append(problems, fmt.Errorf("the test website did not answer, so no source was checked: %w", err))
+			continue
+		}
+		for _, src := range wanted {
 			if ctx.Err() != nil {
 				return pass, ctx.Err()
 			}
+			w.looked[look{tenant, src.ID}] = w.watch.now()
 			c, checked, err := w.watch.checkItself(tctx, src, w.reader)
 			if err != nil {
 				problems = append(problems, fmt.Errorf("source %s: %w", src.ID, err))
@@ -108,24 +119,45 @@ func (w *SourceWatcher) Work(ctx context.Context) (WatchPass, error) {
 	return pass, errors.Join(problems...)
 }
 
-// due returns the ones of these sources the cell reads now.
-func (s *SourceWatchService) due(ctx context.Context, sources ...watch.Source) ([]watch.Source, error) {
-	tenant, _ := security.MustTenant(ctx)
-	histories, err := s.histories(ctx, sources...)
+// wanted returns the sources to read on this pass: the ones that are due, and
+// during a trial the ones not looked at for a while.
+func (w *SourceWatcher) wanted(ctx context.Context, tenant id.TenantID) ([]watch.Source, error) {
+	s := w.watch
+	histories, err := s.histories(ctx, s.list.Sources...)
 	if err != nil {
 		return nil, err
 	}
 	var out []watch.Source
-	for _, src := range sources {
-		if at, reads := histories[src.ID].NextCheck(s.limit(tenant, src), s.auto.early()); reads && !at.After(s.now()) {
+	for _, src := range s.list.Sources {
+		due, reads := s.due(histories[src.ID], src)
+		trial := s.auto.TrialEvery > 0 && s.now().Sub(w.looked[look{tenant, src.ID}]) >= s.auto.TrialEvery
+		if reads && (due || trial) {
 			out = append(out, src)
 		}
 	}
 	return out, nil
 }
 
+// due reports whether a source with this history is due, and whether the cell
+// reads it at all.
+func (s *SourceWatchService) due(h watch.History, src watch.Source) (due, reads bool) {
+	at, reads := h.NextCheck(s.list.Limits[src.Priority], s.auto.early())
+	return reads && !at.After(s.now()), reads
+}
+
+// dueNow is due with the history as it is now. Outside a trial a source that is
+// not due is not read.
+func (s *SourceWatchService) dueNow(ctx context.Context, src watch.Source) (due, reads bool, err error) {
+	histories, err := s.histories(ctx, src)
+	if err != nil {
+		return false, false, err
+	}
+	due, reads = s.due(histories[src.ID], src)
+	return due, reads && (due || s.auto.TrialEvery > 0), nil
+}
+
 // checkItself reads one source and records the check. checked is false when there
-// was nothing to do after all.
+// was nothing to do after all, or a trial's look found nothing new.
 //
 // The transaction is held while the page is read, under a lock only this method
 // takes, so two servers do not read one source at once; the one that comes second
@@ -146,10 +178,10 @@ func (s *SourceWatchService) checkItself(ctx context.Context, src watch.Source, 
 		if free, err := s.store.TryLock(ctx, "automatic/"+s.list.Pack+"/"+src.ID); err != nil || !free {
 			return err
 		}
-		if due, err := s.due(ctx, src); err != nil || len(due) == 0 {
+		if _, reads, err := s.dueNow(ctx, src); err != nil || !reads {
 			return err
 		}
-		latest := captured(reader.Read(ctx, src.ID))
+		latest := captured(reader.Read(ctx, src.ID, src.Format))
 		if err := ctx.Err(); err != nil {
 			// The cell is stopping. The page was not read because of that, which
 			// says nothing about the source.
@@ -158,7 +190,8 @@ func (s *SourceWatchService) checkItself(ctx context.Context, src watch.Source, 
 		if err := s.store.Lock(ctx, "source/"+s.list.Pack+"/"+src.ID); err != nil {
 			return err
 		}
-		if due, err := s.due(ctx, src); err != nil || len(due) == 0 {
+		due, reads, err := s.dueNow(ctx, src)
+		if err != nil || !reads {
 			return err
 		}
 		key, err := idgen.WatchCheckID(s.ids)
@@ -168,8 +201,10 @@ func (s *SourceWatchService) checkItself(ctx context.Context, src watch.Source, 
 		if c, err = s.newCheck(sc, src, automaticKey+key.String(), "AUTOMATIC", latest.Body); err != nil {
 			return err
 		}
-		checked = true
-		return s.check(ctx, &c, latest, src.MustContain)
+		// A source that is due is recorded whatever is found: that is what says it
+		// was read in time.
+		checked, err = s.check(ctx, &c, latest, src, !due)
+		return err
 	})
 	return c, checked && err == nil, err
 }
@@ -182,7 +217,7 @@ func captured(r watch.Reading) sourcewatch.Capture {
 	if c.Problem == "" && c.Status == http.StatusOK {
 		switch {
 		case len(c.Body) > WatchPageLimit:
-			c.Problem = "the page is larger than 700,000 bytes"
+			c.Problem = "the page is larger than 2 MB"
 		case !bytes.Contains(c.Body, []byte(sampleMark)):
 			c.Problem = "the page is not one of the sample pages written for testing"
 		}

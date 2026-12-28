@@ -24,14 +24,15 @@ export interface Meaning {
 export const NOT_APPROVED =
   'This watch list is not approved. Its priorities and time limits are placeholders until the Tax Lead approves them.'
 export const SAMPLES_ONLY =
-  'Sample pages only. Here you upload the page yourself. Copies of real official pages are refused until Legal agrees that they may be kept.'
+  'Sample pages and PDFs only. Here you upload the file yourself. Copies of real official pages are refused until Legal agrees that they may be kept.'
 
 /** Whether the system checks the sources itself, and what it reads. */
 export function automaticText(list: Pick<WatchedSourceList, 'automatic' | 'trialEveryMinutes'>): string {
   if (!list.automatic) return 'Automatic checks are off. A source is checked only when a person checks it.'
   const every = list.trialEveryMinutes
-  return `Automatic checks are on. The system reads a test website with sample pages, never the official links shown here.${
-    every === undefined ? '' : ` This is a trial: every source is checked about every ${every} ${every === 1 ? 'minute' : 'minutes'}, not on its listed time limit.`}`
+  return `Automatic checks are on. The system reads a test website with sample pages and PDFs, never the official links shown here.${
+    every === undefined ? '' : ` This is a trial: the system also looks at every source about every ${every === 1 ? 'minute' : `${every} minutes`}. `
+      + 'It records a check only when it finds something new, or when the source is due.'}`
 }
 
 const STATES: Partial<Record<string, Meaning>> = {
@@ -49,7 +50,7 @@ const OUTCOMES: Partial<Record<string, Meaning>> = {
   FIRST_COPY: { label: 'First copy saved', tone: 'neutral', text: 'There was nothing to compare this page with. Later pages are compared with it.' },
   UNCHANGED: { label: 'No change', tone: 'ok', text: 'The page is identical to the saved copy.' },
   LAYOUT_ONLY: { label: 'Only the layout differs', tone: 'ok', text: 'The words are the same. Only spacing or plain formatting differs.' },
-  POSSIBLE_CHANGE: { label: 'Possible change', tone: 'warn', text: 'The words differ from the saved copy. A person has to read it.' },
+  POSSIBLE_CHANGE: { label: 'Possible change', tone: 'warn', text: 'It differs from the saved copy. A person has to open it and read it.' },
   REMOVED: { label: 'Page not there', tone: 'bad', text: 'The server says the page is not there. A person has to look.' },
   CHECK_FAILED: { label: 'Check failed', tone: 'bad', text: 'The page was not read, so this check says nothing about whether it changed.' },
 }
@@ -64,7 +65,7 @@ export const ALERT_STATUS: Record<SourceAlert['status'], Meaning> = {
 }
 
 export const FOUND: readonly { value: Found; label: string }[] = [
-  { value: 'PAGE', label: 'The page opened: I will upload it' },
+  { value: 'PAGE', label: 'The page or PDF opened: I will upload it' },
   { value: 'NOT_THERE', label: 'The server said the page is not there' },
   { value: 'COULD_NOT_READ', label: 'I could not open or read the page' },
 ]
@@ -92,6 +93,30 @@ export const when = (at: string | undefined) => (at === undefined ? 'Never' : `$
 export const overdueText = (s: WatchedSource) => (s.lastGoodCheckAt === undefined ? 'It has never been read.'
   : `It was last read on ${when(s.lastGoodCheckAt)}.${s.lastCheckAt === s.lastGoodCheckAt ? '' : ' Later checks did not read the page.'}`)
 
+export interface SourceFilter {
+  readonly search: string
+  /** A jurisdiction, or '' for every place. */
+  readonly place: string
+}
+export const NO_FILTER: SourceFilter = { search: '', place: '' }
+
+/** The places of a list, each once, in order. */
+export const placesOf = (sources: readonly WatchedSource[]): string[] => [...new Set(sources.map((s) => s.jurisdiction))].sort()
+
+const plain = (text: string) => text.toLowerCase().replace(/\s+/g, ' ').trim()
+
+/**
+ * The sources that match: every word of the search, in any order, somewhere in
+ * what the source says about itself, and the place.
+ */
+export function filterSources(sources: readonly WatchedSource[], { search, place }: SourceFilter): WatchedSource[] {
+  const words = plain(search).split(' ')
+  return sources.filter((s) => {
+    const says = plain([s.title, s.authority, s.citation, s.jurisdiction, s.format, s.url, s.id, ...s.rules].join(' '))
+    return (place === '' || s.jurisdiction === place) && words.every((w) => says.includes(w))
+  })
+}
+
 const DAY = 24 * 60 * 60 * 1000
 
 /** True for an open alert raised in the last day. */
@@ -103,8 +128,8 @@ export function pauseBody(s: WatchedSource, reason: string): S['SourcePauseReque
   return text === '' ? { invalid: 'Give the reason.' } : { expectedVersion: s.pauseVersion, paused: s.state !== 'SUSPENDED', reason: text }
 }
 
-/** The largest page the cell takes, in bytes. */
-export const PAGE_LIMIT = 700_000
+/** The largest page or PDF the cell takes, in bytes: 2 MB. */
+export const PAGE_LIMIT = 2 * 1024 * 1024
 
 /** Bytes as base64. In pieces, because one call takes only so many arguments. */
 export function base64(bytes: Uint8Array): string {
@@ -118,7 +143,7 @@ export function checkBody(found: Found, page: Uint8Array | null): S['SourceCheck
   if (found !== 'PAGE') return { found }
   if (page === null) return { invalid: 'Choose the page you saved.' }
   if (page.length === 0) return { invalid: 'That file is empty.' }
-  if (page.length > PAGE_LIMIT) return { invalid: 'That file is larger than 700,000 bytes.' }
+  if (page.length > PAGE_LIMIT) return { invalid: 'That file is larger than 2 MB.' }
   return { found, page: base64(page) }
 }
 

@@ -1,7 +1,11 @@
 package watch_test
 
 import (
+	"bytes"
+	"encoding/csv"
 	"encoding/json"
+	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -46,7 +50,7 @@ func TestThePlaceholderListSaysItIsNotApproved(t *testing.T) {
 	if l.Approved || !strings.Contains(l.Note, "NOT APPROVED BY THE TAX LEAD") {
 		t.Fatalf("approved = %v, note = %q", l.Approved, l.Note)
 	}
-	if l.Pack != "global-telecom" || len(l.Sources) != 3 {
+	if l.Pack != "global-telecom" || len(l.Sources) < 3 {
 		t.Fatalf("pack %q with %d sources", l.Pack, len(l.Sources))
 	}
 	const day = 24 * time.Hour
@@ -62,7 +66,12 @@ func TestThePlaceholderListSaysItIsNotApproved(t *testing.T) {
 // cannot drift from the content it watches for.
 func TestEverySourceIsCitedByTheRulesItNames(t *testing.T) {
 	raw := goldentest.ReadFile(t, contentDir+"packs/global-telecom/taxation.json")
+	type cited struct {
+		ID       string `json:"id"`
+		Citation string `json:"citation"`
+	}
 	var pack struct {
+		Regimes    []cited `json:"regimes"`
 		Components []struct {
 			ID       string `json:"id"`
 			Versions []struct {
@@ -74,18 +83,84 @@ func TestEverySourceIsCitedByTheRulesItNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	cites := map[string]string{}
+	for _, r := range pack.Regimes {
+		cites[r.ID] = r.Citation + "\n"
+	}
 	for _, c := range pack.Components {
 		for _, v := range c.Versions {
 			cites[c.ID] += v.Citation + "\n"
 		}
 	}
-	for _, s := range list(t).Sources {
-		for _, r := range s.Rules {
-			if !strings.Contains(cites[r], s.URL) {
-				t.Errorf("%s: rule %s does not cite %s", s.ID, r, s.URL)
+	links := map[string][]string{}
+	for r, text := range cites {
+		for _, word := range strings.Fields(text) {
+			if !strings.HasPrefix(word, "http") {
+				continue
+			}
+			link := strings.TrimRight(word, ".,;")
+			if strings.Count(link, ")") > strings.Count(link, "(") {
+				link = strings.TrimSuffix(link, ")")
+			}
+			if !slices.Contains(links[link], r) {
+				links[link] = append(links[link], r)
 			}
 		}
 	}
+	watched := map[string]bool{}
+	for i, s := range list(t).Sources {
+		watched[s.URL] = true
+		if got, want := slices.Sorted(slices.Values(s.Rules)), slices.Sorted(slices.Values(links[s.URL])); !slices.Equal(got, want) {
+			t.Errorf("%s names the rules %v, and %v cite its page", s.ID, got, want)
+		}
+		if i < 3 {
+			continue // written by hand before the others
+		}
+		// Nothing about the others is made up: the words are the rules' own, the
+		// site is the link's, and the expected text is a number of the document
+		// that is in the link too.
+		u, err := url.Parse(s.URL)
+		if err != nil || s.Authority != u.Host {
+			t.Errorf("%s: the authority %q is not the site of the link", s.ID, s.Authority)
+		}
+		if !slices.ContainsFunc(s.Rules, func(r string) bool { return strings.Contains(cites[r], s.Citation) }) {
+			t.Errorf("%s: no rule says %q", s.ID, s.Citation)
+		}
+		if !strings.HasSuffix(s.Title, ": "+s.Citation) || !strings.Contains(s.Citation, s.MustContain) || len(s.MustContain) < 4 ||
+			!strings.Contains(digits(s.URL), digits(s.MustContain)) || digits(s.MustContain) == "" {
+			t.Errorf("%s: %q, expecting %q", s.ID, s.Title, s.MustContain)
+		}
+		if s.Owner != "NOT ASSIGNED" || s.Priority != watch.P1 {
+			t.Errorf("%s: owner %q, priority %s", s.ID, s.Owner, s.Priority)
+		}
+	}
+
+	// Every other link is on the list of those left out, with the reason.
+	left, err := csv.NewReader(bytes.NewReader(goldentest.ReadFile(t, contentDir+"watch/global-telecom.left-out.csv"))).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range left[1:] {
+		if watched[row[0]] || links[row[0]] == nil || row[2] == "" {
+			t.Errorf("left out, and watched, not cited or with no reason: %v", row)
+		}
+		watched[row[0]] = true
+	}
+	for link := range links {
+		if !watched[link] {
+			t.Errorf("%s is cited, and neither watched nor listed as left out", link)
+		}
+	}
+}
+
+// digits are the digits of a text but for the zeros, which links add and drop:
+// 42-5064 is /42/05064.htm.
+func digits(s string) string {
+	return strings.Map(func(c rune) rune {
+		if c < '1' || c > '9' {
+			return -1
+		}
+		return c
+	}, s)
 }
 
 func TestAListThatIsNotUnderstoodIsRefused(t *testing.T) {
@@ -101,6 +176,9 @@ func TestAListThatIsNotUnderstoodIsRefused(t *testing.T) {
 		"twice":                {`"id": "us-fl-stat-203-01"`, `"id": "us-ny-tax-186-e"`},
 		"plain http":           {`"url": "https://www.fl`, `"url": "http://www.fl`},
 		"no expected text":     {`"mustContain": "203.01"`, `"mustContain": " "`},
+		"no format":            {"203.01\",\n      \"format\": \"HTML\",", "203.01\","},
+		"a PDF called a page":  {"tf2025-37-1.pdf\",\n      \"format\": \"PDF\"", "tf2025-37-1.pdf\",\n      \"format\": \"HTML\""},
+		"unknown format":       {"1585.html\",\n      \"format\": \"HTML\"", "1585.html\",\n      \"format\": \"DOC\""},
 		"no rules":             {`["us-ca.telecom-untaxed"]`, `[]`},
 		"unknown priority":     {"\"rules\": [\"us-ca.telecom-untaxed\"],\n      \"priority\": \"P1\"", "\"rules\": [\"us-ca.telecom-untaxed\"],\n      \"priority\": \"P9\""},
 		"more after it":        {"  ]\n}\n", "  ]\n}\n{}"},

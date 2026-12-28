@@ -194,3 +194,97 @@ func TestIntegrationServersDoNotCheckASourceTwice(t *testing.T) {
 		t.Fatalf("another tenant sees %+v, %v", v.Sources[0], err)
 	}
 }
+
+// A page and a PDF of the largest size are stored and read back by PostgreSQL,
+// and an hour of a trial with nothing new adds no row.
+func TestIntegrationLargeSourcesAndAQuietTrial(t *testing.T) {
+	dsn := os.Getenv("ZTAX_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("ZTAX_TEST_DATABASE_URL is not set")
+	}
+	base, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	p, err := postgres.Open(base, postgres.DefaultConfig(dsn))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	store, clk := postgres.NewStore(p), &settableClock{t: time.Now().UTC().Truncate(time.Microsecond)}
+	tenant := id.NewTenantID(uuid.Must(uuid.NewV7()))
+	if err := store.Tenants().Create(base, identity.Tenant{ID: tenant, Slug: "large-" + strings.ReplaceAll(tenant.String(), "-", ""),
+		DisplayName: "Large source integration", ResidencyRegion: "local", HomeCell: "local-dev", Status: identity.TenantActive,
+		CreatedAt: clk.t}); err != nil {
+		t.Fatal(err)
+	}
+
+	whole := wholeWatchList(t)
+	list := whole
+	list.Sources = nil
+	for _, name := range []string{watchedNY, watchedUtah} {
+		src, ok := whole.Source(name)
+		if !ok {
+			t.Fatalf("%s is not watched", name)
+		}
+		list.Sources = append(list.Sources, src)
+	}
+	page := string(samplePage(t, "ny-186-e.sample.html"))
+	page = strings.Replace(page, "</body>", strings.Repeat("x", app.WatchPageLimit-len(page))+"</body>", 1)
+	// Spacing after its end is allowed in a PDF.
+	file := string(samplePage(t, "ut-59-12-103.sample.pdf"))
+	file += strings.Repeat("\n", app.WatchPageLimit-len(file))
+	var changed atomic.Bool
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/" + watchedNY + ".html":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = io.WriteString(w, page)
+		case "/" + watchedUtah + ".pdf":
+			w.Header().Set("Content-Type", "application/pdf")
+			if changed.Load() {
+				_, _ = io.WriteString(w, strings.Replace(file, "1 May 2015", "1 May 2027", 1))
+				return
+			}
+			_, _ = io.WriteString(w, file)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer site.Close()
+	reader, err := testsite.New(site.URL, app.WatchPageLimit, testsite.Timeout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := app.NewSourceWatchService(list, store.SourceWatch(), nil, store, clk, idgen.V7{}).
+		WithAutomatic(app.AutomaticWatch{Tenants: []id.TenantID{tenant}, Poll: 10 * time.Second, TrialEvery: time.Minute})
+	w := app.NewSourceWatcher(svc, store.Tenants(), reader, "local-dev")
+	work := func() app.WatchPass {
+		t.Helper()
+		clk.t = clk.t.Add(time.Minute)
+		pass, err := w.Work(base)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return pass
+	}
+	if got := work(); got[watch.FirstCopy] != 2 || len(got) != 1 {
+		t.Fatalf("first = %v", got)
+	}
+	for range 60 {
+		if got := work(); len(got) != 0 {
+			t.Fatalf("nothing new was recorded as %v", got)
+		}
+	}
+	changed.Store(true)
+	if got := work(); got[watch.PossibleChange] != 1 || len(got) != 1 {
+		t.Fatalf("changed = %v", got)
+	}
+	ctx := security.Into(base, security.New(tenant, id.NewUserID(uuid.Must(uuid.NewV7())), id.NewSessionID(uuid.Must(uuid.NewV7())),
+		[]security.Role{security.RoleAnalyst}, clk.t))
+	checks, err := svc.Checks(ctx, watchedUtah, 10)
+	if err != nil || len(checks) != 2 || checks[0].Outcome != watch.PossibleChange || checks[0].Old+checks[0].New != "" {
+		t.Fatalf("checks = %+v, %v", checks, err)
+	}
+	if ny, err := svc.Checks(ctx, watchedNY, 10); err != nil || len(ny) != 1 {
+		t.Fatalf("the page has %d checks, %v", len(ny), err)
+	}
+}

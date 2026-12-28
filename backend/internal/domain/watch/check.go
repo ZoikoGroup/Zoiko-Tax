@@ -75,6 +75,17 @@ type Check struct {
 	IntakeHash canonical.Digest
 }
 
+// SaysTheSameAs reports whether a check would tell a reader nothing that an
+// earlier check of the source did not: the same page of the same address with the
+// same finding, or the same failure. A page that is still its own first copy says
+// the same.
+func (c Check) SaysTheSameAs(earlier Check) bool {
+	if c.Source != earlier.Source || c.URL != earlier.URL || c.ReceivedSHA256 != earlier.ReceivedSHA256 {
+		return false
+	}
+	return c.Outcome == earlier.Outcome && c.Reason == earlier.Reason || c.Outcome == Unchanged && earlier.Outcome == FirstCopy
+}
+
 // Copy is the saved page later checks are compared with. Each source has a
 // numbered series of them and the last one counts.
 type Copy struct {

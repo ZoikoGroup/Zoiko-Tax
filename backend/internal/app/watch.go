@@ -80,7 +80,7 @@ type WatchView struct {
 	Sources  []WatchedSource
 	// Automatic reports whether the cell checks these sources itself.
 	Automatic bool
-	// TrialEvery replaces every limit during a trial, zero for none.
+	// TrialEvery is how often a trial looks at every source, zero for no trial.
 	TrialEvery time.Duration
 }
 
@@ -110,8 +110,8 @@ func (s *SourceWatchService) Sources(ctx context.Context) (WatchView, error) {
 		alerts[a.Source] = a.ID
 	}
 	for _, src := range s.list.Sources {
-		h, limit := histories[src.ID], s.limit(sc.Tenant(), src)
-		w := WatchedSource{Source: src, Limit: s.list.Limits[src.Priority], History: h, State: h.StateAt(limit, out.At),
+		h, limit := histories[src.ID], s.list.Limits[src.Priority]
+		w := WatchedSource{Source: src, Limit: limit, History: h, State: h.StateAt(limit, out.At),
 			Overdue: h.Overdue(limit, out.At), OpenAlert: alerts[src.ID]}
 		if next, reads := h.NextCheck(limit, s.auto.early()); out.Automatic && reads {
 			// One that is due already is read on the next pass, so about now.
@@ -150,9 +150,9 @@ const (
 	FoundFailure Found = "COULD_NOT_READ"
 )
 
-// WatchPageLimit is the largest page a check takes, in bytes. In base64 it fits
-// a request body.
-const WatchPageLimit = 700_000
+// WatchPageLimit is the largest page or PDF a check takes, in bytes: 2 MB,
+// whoever read it.
+const WatchPageLimit = sourcewatch.MaxBytes
 
 // sampleMark is written on the sample pages made for testing. Until Legal agrees
 // that copies of official pages may be kept, a check takes no other page.
@@ -181,7 +181,7 @@ func (in CheckInput) capture() (sourcewatch.Capture, error) {
 		case len(in.Page) == 0:
 			return sourcewatch.Capture{}, errs.Invalid("page", errs.ReasonInvalidValue, "The page is empty. Nothing was recorded.")
 		case len(in.Page) > WatchPageLimit:
-			return sourcewatch.Capture{}, errs.Invalid("page", errs.ReasonInvalidValue, "The page is larger than 700,000 bytes. Nothing was recorded.")
+			return sourcewatch.Capture{}, errs.Invalid("page", errs.ReasonInvalidValue, "The page is larger than 2 MB. Nothing was recorded.")
 		case !bytes.Contains(in.Page, []byte(sampleMark)):
 			return sourcewatch.Capture{}, errs.Invalid("page", errs.ReasonInvalidValue,
 				"Only the sample pages written for testing are accepted. Copies of official pages may not be kept until Legal agrees. Nothing was recorded.")
@@ -251,7 +251,8 @@ func (s *SourceWatchService) RecordCheck(ctx context.Context, in CheckInput) (Ch
 			return err
 		}
 		created = true
-		return s.check(ctx, &c, latest, src.MustContain)
+		_, err := s.check(ctx, &c, latest, src, false)
+		return err
 	})
 	if err != nil {
 		return CheckView{}, false, err
@@ -280,20 +281,23 @@ func (s *SourceWatchService) newCheck(sc security.Context, src watch.Source, key
 	return c, nil
 }
 
-// check compares, and writes the check with the copy or alert that follows.
-func (s *SourceWatchService) check(ctx context.Context, c *watch.Check, latest sourcewatch.Capture, mustContain string) error {
+// check compares, and writes the check with the copy or alert that follows. With
+// onlyNews it writes nothing, and returns false, when the last check found the
+// same.
+func (s *SourceWatchService) check(ctx context.Context, c *watch.Check, latest sourcewatch.Capture, src watch.Source, onlyNews bool) (bool, error) {
 	_, saved, hasCopy, err := s.store.Copy(ctx, c.Pack, c.Source)
 	if err != nil {
-		return err
+		return false, err
 	}
+	format := sourcewatch.Format(src.Format)
 	var got sourcewatch.Result
 	if hasCopy {
-		got = sourcewatch.Compare(saved, latest, mustContain)
+		got = sourcewatch.Compare(saved, latest, format, src.MustContain)
 	} else {
-		got = sourcewatch.First(latest, mustContain)
+		got = sourcewatch.First(latest, format, src.MustContain)
 	}
 	if c.ID, err = idgen.WatchCheckID(s.ids); err != nil {
-		return internal(err, "The check could not be recorded.")
+		return false, internal(err, "The check could not be recorded.")
 	}
 	c.Outcome, c.Reason, c.CheckedAt = watch.Outcome(got.Outcome), got.Reason, s.now()
 	// The last check is the latest by time, and the servers' clocks differ a
@@ -301,7 +305,10 @@ func (s *SourceWatchService) check(ctx context.Context, c *watch.Check, latest s
 	// and the source would still read as healthy.
 	last, err := s.store.Checks(ctx, c.Pack, c.Source, 1)
 	if err != nil {
-		return err
+		return false, err
+	}
+	if onlyNews && len(last) > 0 && c.SaysTheSameAs(last[0]) {
+		return false, nil
 	}
 	if len(last) > 0 && !c.CheckedAt.After(last[0].CheckedAt) {
 		c.CheckedAt = last[0].CheckedAt.Add(time.Microsecond)
@@ -314,15 +321,20 @@ func (s *SourceWatchService) check(ctx context.Context, c *watch.Check, latest s
 		c.PageSHA256, page = c.ReceivedSHA256, latest.Body
 	}
 	if err := s.store.SaveCheck(ctx, *c, page); err != nil {
-		return err
+		return false, err
 	}
 	if c.Outcome == watch.FirstCopy {
 		if err := s.store.SaveCopy(ctx, watch.Copy{Pack: c.Pack, Source: c.Source, Seq: 1, SHA256: c.PageSHA256,
 			SavedAt: c.CheckedAt, SavedBy: c.CheckedBy}); err != nil {
-			return err
+			return false, err
 		}
 	}
+	return true, s.alert(ctx, *c)
+}
 
+// alert raises an alert on a check that needs one, or adds the check to the
+// source's open alert.
+func (s *SourceWatchService) alert(ctx context.Context, c watch.Check) error {
 	// An open alert is told of every later check, whatever it found, so that
 	// nobody closes it on less than was known. Only a person closes it: a page
 	// that went back to what it was does not.

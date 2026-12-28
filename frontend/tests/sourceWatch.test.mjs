@@ -6,9 +6,9 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { AlertDetail, DismissForm, RecordChangeForm } from '../src/pages/regchange/AlertDetail.tsx'
-import { ApprovalNote, Attention, CheckAnswer, PauseForm, SourcesTable } from '../src/pages/regchange/SourceWatch.tsx'
+import { ApprovalNote, Attention, CheckAnswer, PauseForm, SourceList, SourcesTable } from '../src/pages/regchange/SourceWatch.tsx'
 import {
-  alertChangeBody, alertEntries, automaticText, base64, checkBody, dismissalBody, EMPTY_ALERT_CHANGE, isNew, latestCheckWarning, outcomeMeaning, PAGE_LIMIT, pauseBody, readable,
+  alertChangeBody, alertEntries, automaticText, base64, checkBody, dismissalBody, EMPTY_ALERT_CHANGE, filterSources, isNew, latestCheckWarning, outcomeMeaning, PAGE_LIMIT, pauseBody, placesOf, readable,
   stateMeaning, wentBack, when,
 } from '../src/pages/regchange/sources.ts'
 
@@ -16,7 +16,7 @@ const html = (component, props) => renderToStaticMarkup(createElement(component,
 const AT = '2026-12-26T09:00:00.000000Z'
 const SOURCE = {
   id: 'us-ny-tax-186-e', title: 'New York Tax Law section 186-e', authority: 'New York', citation: '186-e', jurisdiction: 'US-NY',
-  url: 'https://example.invalid/186-e', expectedText: '186-e', rules: ['us-ny.excise-186e'], priority: 'P1', owner: 'NOT ASSIGNED',
+  url: 'https://example.invalid/186-e', format: 'HTML', expectedText: '186-e', rules: ['us-ny.excise-186e'], priority: 'P1', owner: 'NOT ASSIGNED',
   everyDays: 7, graceDays: 7, state: 'UNKNOWN', overdue: true, pauseVersion: 0,
 }
 const check = (outcome, over = {}) => ({ id: 'c1', sourceId: SOURCE.id, outcome, reason: 'the reason given', checkedAt: AT, bySystem: false, checkedBy: 'u1', ...over })
@@ -87,6 +87,40 @@ describe('source watch', () => {
     assert.deepEqual(readable('<td> 2.9% </td>', '<td> <s> 2.9% </s> </td>'), ['2.9%', '<s> 2.9% </s>'])
   })
 
+  test('a PDF that differs says that a person must open it, and shows no words', () => {
+    const c = check('POSSIBLE_CHANGE', { reason: 'the PDF differs from the saved one' })
+    const shown = html(CheckAnswer, { result: { check: c, alert: alertOf(c) } })
+    for (const text of ['Possible change', 'A person has to open it', 'a PDF is compared only as a file']) assert.ok(shown.includes(text), text)
+    assert.doesNotMatch(shown, NO_CHANGE)
+    assert.doesNotMatch(shown, /In the saved copy/)
+  })
+
+  test('the list is searched by words in any order and filtered by place', () => {
+    const sources = [
+      SOURCE,
+      { ...SOURCE, id: 'us-ut-code-59-12-103', title: 'Utah: Utah Code 59-12-103', citation: 'Utah Code 59-12-103', jurisdiction: 'US-UT', format: 'PDF', authority: 'le.utah.gov', rules: ['us-ut.sales-telecom'] },
+      { ...SOURCE, id: 'gb-vat-notice-741a', title: 'United Kingdom: Notice 741A', citation: 'Notice 741A', jurisdiction: 'GB', authority: 'www.gov.uk', rules: ['regime:gb-vat'] },
+    ]
+    const found = (search, place = '') => filterSources(sources, { search, place }).map((s) => s.jurisdiction)
+    assert.deepEqual(found(''), ['US-NY', 'US-UT', 'GB'])
+    assert.deepEqual(found('  '), ['US-NY', 'US-UT', 'GB'])
+    assert.deepEqual(found('103  UTAH'), ['US-UT'])
+    assert.deepEqual(found('pdf'), ['US-UT'])
+    assert.deepEqual(found('gov.uk'), ['GB'])
+    assert.deepEqual(found('sales-telecom'), ['US-UT'])
+    assert.deepEqual(found('', 'GB'), ['GB'])
+    assert.deepEqual(found('utah', 'GB'), [])
+    assert.deepEqual(found('(.*'), [])
+    assert.deepEqual(placesOf([...sources, SOURCE]), ['GB', 'US-NY', 'US-UT'])
+
+    const list = (initial) => html(SourceList, { sources, selected: null, onSelect: () => {}, initial })
+    for (const text of ['Search the sources', 'All places', 'Showing 3 of 3 sources', '· PDF']) assert.ok(list().includes(text), text)
+    assert.doesNotMatch(list(), />Clear</)
+    const one = list({ search: 'utah', place: '' })
+    assert.ok(one.includes('Showing 1 of 3 sources') && one.includes('>Clear<') && !one.includes('Notice 741A'))
+    assert.match(list({ search: 'nothing like it', place: '' }), /Showing 0 of 3 sources.*No source matches/)
+  })
+
   test('an alert lists every check with who made it', () => {
     const shown = detail(alertOf(check('CHECK_FAILED'), check('UNCHANGED')))
     for (const text of ['Raised 2026-12-26 09:00 UTC', 'Checked again', 'Test Reviewer', 'changes no tax rule and no rate']) assert.ok(shown.includes(text), text)
@@ -125,7 +159,7 @@ describe('source watch', () => {
   test('the screen says whether the system checks, and what it reads', () => {
     assert.match(automaticText({ automatic: false }), /are off/)
     assert.match(automaticText({ automatic: true }), /are on\. The system reads a test website.*never the official links/)
-    assert.match(automaticText({ automatic: true, trialEveryMinutes: 3 }), /trial: every source is checked about every 3 minutes/)
+    assert.match(automaticText({ automatic: true, trialEveryMinutes: 3 }), /trial: the system also looks at every source about every 3 minutes\. It records a check only when it finds something new/)
     const row = html(SourcesTable, { sources: [{ ...SOURCE, nextCheckAt: '2026-12-26T09:03:00.000000Z' }], selected: null, onSelect: () => {} })
     assert.ok(row.includes('2026-12-26 09:03 UTC'))
   })

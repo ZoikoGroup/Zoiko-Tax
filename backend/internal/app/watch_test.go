@@ -22,7 +22,15 @@ import (
 	"github.com/zoikogroup/zoikotax/backend/internal/sourcewatch"
 )
 
+// watchList is the first three sources of the watch list, which are web pages.
 func watchList(t *testing.T) watch.List {
+	t.Helper()
+	l := wholeWatchList(t)
+	l.Sources = l.Sources[:3]
+	return l
+}
+
+func wholeWatchList(t *testing.T) watch.List {
 	t.Helper()
 	raw, err := os.ReadFile("../../../content/watch/global-telecom.json")
 	if err != nil {
@@ -705,5 +713,60 @@ func TestClosingIsRefused(t *testing.T) {
 	got, err := b.svc.Alert(b.ctx, a.ID)
 	if err != nil || got.Status != watch.AlertOpen || got.Version() != 2 || len(b.regs.changes) != 0 || len(b.store.copies[watchedNY]) != 1 {
 		t.Errorf("a refusal left something behind: %+v, %d changes, %v", got.Alert, len(b.regs.changes), err)
+	}
+}
+
+const watchedUtah = "us-ut-code-59-12-103" // a PDF
+
+// A PDF that differs is a possible change with no words shown, and closing the
+// alert on it works as for a page.
+func TestAPDFSourceIsCheckedAsAFile(t *testing.T) {
+	b, file := newWatchBench(t), samplePage(t, "ut-59-12-103.sample.pdf")
+	b.svc = app.NewSourceWatchService(wholeWatchList(t), b.store, b.changes, noTx{}, b.clock, &idgen.Sequential{})
+	b.ctx = b.as(security.RoleAnalyst)
+	check := func(key string, page []byte) app.CheckView {
+		t.Helper()
+		b.clock.t = b.clock.t.Add(time.Hour)
+		v, _, err := b.svc.RecordCheck(b.ctx, app.CheckInput{IntakeKey: key, Source: watchedUtah, Found: app.FoundPage, Page: page})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	if v := check("1", file); v.Outcome != watch.FirstCopy {
+		t.Fatalf("first = %s (%s)", v.Outcome, v.Reason)
+	}
+	if v := check("2", file); v.Outcome != watch.Unchanged || v.Alert != nil {
+		t.Fatalf("same = %s (%s)", v.Outcome, v.Reason)
+	}
+	for key, bad := range map[string][]byte{"cut": file[:len(file)-40], "page": samplePage(t, "ny-186-e.sample.html")} {
+		if v := check(key, bad); v.Outcome != watch.CheckFailed || v.Alert == nil {
+			t.Fatalf("%s = %s", key, v.Outcome)
+		}
+	}
+	v := check("3", append(slices.Clone(file), '\n'))
+	if v.Outcome != watch.PossibleChange || v.Old+v.New != "" || !strings.Contains(v.Reason, "a person must open it") {
+		t.Fatalf("changed = %+v", v.Check)
+	}
+	if done, _, err := b.svc.DismissAlert(b.ctx, v.Alert.ID, "sample", app.AlertClosing{Version: v.Alert.Version(), ReplaceCopy: true}); err != nil || !done.CopyReplaced {
+		t.Fatalf("closed = %+v, %v", done.Status, err)
+	}
+}
+
+// A sample of exactly the largest size is taken, by a person and by the cell.
+func TestAPageOfTheLargestSizeIsTaken(t *testing.T) {
+	page := samplePage(t, "ny-186-e.sample.html")
+	head, tail, _ := strings.Cut(string(page), "</body>")
+	big := []byte(head + strings.Repeat("x", app.WatchPageLimit-len(page)) + "</body>" + tail)
+	if len(big) != 2<<20 {
+		t.Fatalf("%d bytes", len(big))
+	}
+	if v := newWatchBench(t).look(app.FoundPage, big); v.Outcome != watch.FirstCopy {
+		t.Errorf("by a person: %s (%s)", v.Outcome, v.Reason)
+	}
+	a := newAutoBench(t, big)
+	a.work()
+	if c := a.nyChecks()[0]; c.Outcome != watch.FirstCopy {
+		t.Errorf("by the cell: %s (%s)", c.Outcome, c.Reason)
 	}
 }

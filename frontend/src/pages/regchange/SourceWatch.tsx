@@ -8,8 +8,8 @@ import { CheckFinding, Tag } from './finding'
 import { reasonOf } from './model'
 import { By, Who, type Names } from './people'
 import {
-  ALERT_STATUS, automaticText, checkBody, FOUND, isFound, isNew, mainCheck, NOT_APPROVED, outcomeMeaning, overdueText, pauseBody, SAMPLES_ONLY,
-  stateMeaning, when, type Found, type SourceAlert, type SourceCheckResult, type WatchedSource, type WatchedSourceList,
+  ALERT_STATUS, automaticText, checkBody, filterSources, FOUND, isFound, isNew, mainCheck, NO_FILTER, NOT_APPROVED, outcomeMeaning, overdueText, pauseBody,
+  placesOf, SAMPLES_ONLY, stateMeaning, when, type Found, type SourceAlert, type SourceCheckResult, type SourceFilter, type WatchedSource, type WatchedSourceList,
 } from './sources'
 
 // The source watch (ZTAX-CONT-REQ-0018, -0019): the official pages behind the tax
@@ -87,7 +87,7 @@ export const SourcesTable = ({ sources, selected, onSelect }: {
       <tbody>
         {sources.map((s) => (
           <tr key={s.id} className={s.id === selected ? 'ztax-row-selected' : undefined}>
-            <td>{s.title}</td>
+            <td>{s.title}{s.format === 'PDF' ? <span className="muted"> · PDF</span> : null}</td>
             <td>{s.jurisdiction}</td>
             <td>{s.priority} <span className="muted">· every {s.everyDays} {s.everyDays === 1 ? 'day' : 'days'}</span></td>
             <td><Tag meaning={stateMeaning(s.state)} />{s.overdue ? <> <Tag meaning={OVERDUE} /></> : null}</td>
@@ -106,6 +106,34 @@ export const SourcesTable = ({ sources, selected, onSelect }: {
     </table>
   </div>
 )
+
+/** The sources, with a search box and a place filter over them. */
+export const SourceList = ({ sources, selected, onSelect, initial = NO_FILTER }: {
+  sources: readonly WatchedSource[]
+  selected: string | null
+  onSelect: (id: string) => void
+  initial?: SourceFilter
+}) => {
+  const [filter, setFilter] = useState(initial)
+  const shown = filterSources(sources, filter)
+  const filtered = filter.search.trim() !== '' || filter.place !== ''
+  return (
+    <>
+      <div className="ztax-filter-bar" role="search" aria-label="Find a source">
+        <input type="search" aria-label="Search the sources" placeholder="Search by name, citation, website or rule" style={{ flex: '1 1 18rem' }}
+          value={filter.search} onChange={(e) => { setFilter({ ...filter, search: e.target.value }) }} />
+        <select aria-label="Place" value={filter.place} onChange={(e) => { setFilter({ ...filter, place: e.target.value }) }}>
+          <option value="">All places</option>
+          {placesOf(sources).map((p) => <option key={p} value={p}>{p}</option>)}
+        </select>
+        {filtered ? <button type="button" className="ztax-btn-quiet" onClick={() => { setFilter(NO_FILTER) }}>Clear</button> : null}
+      </div>
+      <p className="ztax-note" role="status">Showing {shown.length} of {sources.length} sources.</p>
+      {shown.length === 0 ? <Empty>No source matches. Try fewer words, or all places.</Empty>
+        : <SourcesTable sources={shown} selected={selected} onSelect={onSelect} />}
+    </>
+  )
+}
 
 /** The answer to a check just recorded. */
 export const CheckAnswer = ({ result }: { result: SourceCheckResult }) => (
@@ -164,11 +192,12 @@ const CheckForm = ({ source, onChecked }: { source: WatchedSource; onChecked: ()
           </select>
         </Field>
         {found === 'PAGE' ? (
-          <Field label="Sample page" help="An .html file written for testing, up to 700,000 bytes.">
-            <input key={picked} type="file" accept=".html,.htm,text/html" onChange={(e) => { void pick(e.target.files?.[0]) }} />
+          <Field label={source.format === 'PDF' ? 'Sample PDF' : 'Sample page'}
+            help={`${source.format === 'PDF' ? 'A .pdf' : 'An .html'} file written for testing, up to 2 MB.`}>
+            <input key={picked} type="file" accept={source.format === 'PDF' ? '.pdf,application/pdf' : '.html,.htm,text/html'} onChange={(e) => { void pick(e.target.files?.[0]) }} />
           </Field>
         ) : null}
-        <div className="ztax-form-actions"><Submit busy={action.busy}>{found === 'PAGE' ? 'Check this page' : 'Record this check'}</Submit></div>
+        <div className="ztax-form-actions"><Submit busy={action.busy}>{found !== 'PAGE' ? 'Record this check' : source.format === 'PDF' ? 'Check this PDF' : 'Check this page'}</Submit></div>
       </form>
       {invalid === null ? null : <p className="ztax-error-note" role="alert">{invalid}</p>}
       <Outcome error={action.error} done={action.done === null || action.busy ? null : <CheckAnswer result={action.done} />} />
@@ -231,6 +260,7 @@ const SourceDetail = ({ source: s, roles, names, onChecked, onClose }: {
         <dt>Authority</dt><dd>{s.authority}</dd>
         <dt>Citation</dt><dd>{s.citation} · {s.jurisdiction}</dd>
         <dt>Official link</dt><dd style={{ overflowWrap: 'anywhere' }}><a href={s.url} target="_blank" rel="noreferrer noopener">{s.url}</a></dd>
+        <dt>Kind</dt><dd>{s.format === 'PDF' ? 'PDF. Only the file is compared: if it differs, a person must open it.' : 'Web page. Its words are compared.'}</dd>
         <dt>Must show the text</dt><dd>{s.expectedText}</dd>
         <dt>Tax rules that rest on it</dt><dd className="mono">{s.rules.join(', ')}</dd>
         <dt>Owner</dt><dd>{s.owner}</dd>
@@ -332,7 +362,7 @@ export const SourceWatch = ({ roles, names, onOpenChange }: {
             ]} />
             <Card title="Watched sources" aside={<button type="button" className="ztax-btn-quiet" onClick={refresh}>Refresh</button>}>
               {list.pack === undefined ? <Empty>This cell loads no watch list, so no source is being watched.</Empty>
-                : <SourcesTable sources={list.sources} selected={selected} onSelect={setSelected} />}
+                : <SourceList sources={list.sources} selected={selected} onSelect={(id) => { setSelected(id); scrollTo('source-detail') }} />}
             </Card>
             <div id="source-detail" />
             {source === undefined ? null : (

@@ -16,8 +16,8 @@ import (
 // an error. In particular every element that has an end tag in this subset must
 // be closed, which is what makes a cut-off page unreadable.
 
-// maxPageBytes bounds what is read.
-const maxPageBytes = 2 << 20
+// MaxBytes is the largest page or file that is read: 2 MB.
+const MaxBytes = 2 << 20
 
 // token is one piece of a page's content: a tag or a run of text. The flag keeps
 // text that spells a tag apart from the tag.
@@ -27,9 +27,10 @@ type token struct {
 }
 
 type page struct {
-	// tokens is the content compared. Two pages with equal tokens say the same.
+	// tokens is the content compared. Two pages with equal tokens say the same. A
+	// PDF has none: its file is compared.
 	tokens []token
-	// visible is the text of the body, spacing collapsed.
+	// visible is the text shown, spacing collapsed.
 	visible         string
 	asksForPassword bool
 }
@@ -82,7 +83,7 @@ func readPage(body []byte) (page, error) {
 	switch {
 	case len(body) == 0:
 		return page{}, errors.New("it is empty")
-	case len(body) > maxPageBytes:
+	case len(body) > MaxBytes:
 		return page{}, errors.New("it is too large")
 	case !utf8.Valid(body) || slices.Contains(body, 0):
 		return page{}, errors.New("it is not text")
