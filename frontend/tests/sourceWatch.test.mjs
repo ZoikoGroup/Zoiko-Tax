@@ -114,7 +114,7 @@ describe('source watch', () => {
     assert.deepEqual(placesOf([...sources, SOURCE]), ['GB', 'US-NY', 'US-UT'])
 
     const list = (initial) => html(SourceList, { sources, selected: null, onSelect: () => {}, initial })
-    for (const text of ['Search the sources', 'All places', 'Showing 3 of 3 sources', '· PDF']) assert.ok(list().includes(text), text)
+    for (const text of ['class="field ztax-field"><span>Search</span>', '<span>Place</span>', 'Showing 3 of 3 sources', '· PDF']) assert.ok(list().includes(text), text)
     assert.doesNotMatch(list(), />Clear</)
     const one = list({ search: 'utah', place: '' })
     assert.ok(one.includes('Showing 1 of 3 sources') && one.includes('>Clear<') && !one.includes('Notice 741A'))

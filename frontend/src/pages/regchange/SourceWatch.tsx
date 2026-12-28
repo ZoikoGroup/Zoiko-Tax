@@ -123,12 +123,15 @@ export const SourceList = ({ sources, selected, onSelect, initial = NO_FILTER }:
   return (
     <>
       <div className="ztax-filter-bar" role="search" aria-label="Find a source">
-        <input type="search" aria-label="Search the sources" placeholder="Search by name, citation, website or rule" style={{ flex: '1 1 18rem' }}
-          value={filter.search} onChange={(e) => { setFilter({ ...filter, search: e.target.value }) }} />
-        <select aria-label="Place" value={filter.place} onChange={(e) => { setFilter({ ...filter, place: e.target.value }) }}>
-          <option value="">All places</option>
-          {placesOf(sources).map((p) => <option key={p} value={p}>{p}</option>)}
-        </select>
+        <Field label="Search">
+          <input type="search" value={filter.search} placeholder="name, law or website" onChange={(e) => { setFilter({ ...filter, search: e.target.value }) }} />
+        </Field>
+        <Field label="Place">
+          <select value={filter.place} onChange={(e) => { setFilter({ ...filter, place: e.target.value }) }}>
+            <option value="">All</option>
+            {placesOf(sources).map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+        </Field>
         {filtered ? <button type="button" className="ztax-btn-quiet" onClick={() => { setFilter(NO_FILTER) }}>Clear</button> : null}
       </div>
       <p className="ztax-note" role="status">Showing {shown.length} of {sources.length} sources.</p>
