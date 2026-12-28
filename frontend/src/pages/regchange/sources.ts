@@ -128,6 +128,36 @@ export function checkBody(found: Found, page: Uint8Array | null): S['SourceCheck
 
 const checksOf = (a: SourceAlert): SourceCheck[] => a.history.flatMap((e) => (e.check === undefined ? [] : [e.check]))
 
+export interface AlertEntry {
+  /** The first event of the run. */
+  readonly event: SourceAlert['history'][number]
+  /** How many later checks in a row found exactly the same. */
+  readonly more: number
+  /** When the last of them was made. */
+  readonly lastAt?: string
+}
+
+/** Everything a check says except its own id and time. */
+const finding = (c: SourceCheck) => JSON.stringify(Object.entries(c).filter(([k, v]) => k !== 'id' && k !== 'checkedAt' && v !== undefined).sort())
+
+/**
+ * An alert's history with checks in a row that found exactly the same, by the
+ * same checker, as one entry. A run never joins checks the person has read with
+ * ones recorded after, so a new check stays marked.
+ */
+export function alertEntries(history: SourceAlert['history'], read: number): AlertEntry[] {
+  const entries: AlertEntry[] = []
+  for (const e of history) {
+    const last = entries.at(-1)
+    const first = last?.event
+    if (last !== undefined && first?.check !== undefined && e.check !== undefined && e.kind === 'CHECKED'
+      && (first.seq > read) === (e.seq > read) && finding(first.check) === finding(e.check)) {
+      entries[entries.length - 1] = { event: first, more: last.more + 1, lastAt: e.recordedAt }
+    } else entries.push({ event: e, more: 0 })
+  }
+  return entries
+}
+
 /** The check of an alert with this id. */
 export const pageOf = (a: SourceAlert, checkId: string | undefined): SourceCheck | undefined =>
   checkId === undefined ? undefined : checksOf(a).find((c) => c.id === checkId)

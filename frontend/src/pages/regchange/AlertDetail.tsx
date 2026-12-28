@@ -7,8 +7,8 @@ import { CheckFinding, Tag } from './finding'
 import { isKind, KINDS, reasonOf, refusalText } from './model'
 import { By, type Names } from './people'
 import {
-  alertChangeBody, ALERT_STATUS, dismissalBody, EMPTY_ALERT_CHANGE, latestCheckWarning, pageOf, wentBack, when,
-  type AlertChangeForm, type SourceAlert, type WatchedSource,
+  alertChangeBody, ALERT_STATUS, alertEntries, dismissalBody, EMPTY_ALERT_CHANGE, latestCheckWarning, pageOf, wentBack, when,
+  type AlertChangeForm, type AlertEntry, type SourceAlert, type WatchedSource,
 } from './sources'
 
 // One source alert: what its checks found, and closing it. A person records a
@@ -36,13 +36,14 @@ export const AlertDetail = ({ alert: a, source, title, roles, names, onReload, o
   const [read, setRead] = useState(a.version)
   const open = a.status === 'OPEN'
   const unread = open && a.version > read
-  const event = (e: SourceAlert['history'][number]) => (
+  const entry = ({ event: e, more, lastAt }: AlertEntry) => (
     <div key={e.seq}>
       <p className="muted">
         {unread && e.seq > read ? <><Tag meaning={{ label: 'New', tone: 'bad', text: 'Recorded after you opened this alert.' }} /> </> : null}
         {e.kind === 'OPENED' ? 'Raised' : e.kind === 'CHECKED' ? 'Checked again' : ALERT_STATUS[a.status].label} {when(e.recordedAt)} by <By bySystem={e.bySystem} id={e.recordedBy} names={names} />
       </p>
       {e.check === undefined ? null : <CheckFinding check={e.check} />}
+      {more === 0 ? null : <p className="ztax-note">The same was found {more} more {more === 1 ? 'time' : 'times'} in a row, last on {when(lastAt)}.</p>}
       {e.reason === undefined ? null : <p>Reason: {e.reason}</p>}
       {e.changeId === undefined ? null : (
         <p>
@@ -61,7 +62,7 @@ export const AlertDetail = ({ alert: a, source, title, roles, names, onReload, o
           This alert is closed. {a.savedCopyReplaced ? 'The last page that was read became the saved copy.' : 'The saved copy was left as it was.'}
         </p>
       )}
-      {a.history.map(event)}
+      {alertEntries(a.history, open ? read : a.version).map(entry)}
       {unread ? (
         <div className="ztax-error-note" role="alert">
           <p>A new check came in after you opened this alert, so it was not closed. The check is marked New above. Read it before you decide.</p>

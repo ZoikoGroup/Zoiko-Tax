@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { AlertDetail, DismissForm, RecordChangeForm } from '../src/pages/regchange/AlertDetail.tsx'
 import { ApprovalNote, Attention, CheckAnswer, PauseForm, SourcesTable } from '../src/pages/regchange/SourceWatch.tsx'
 import {
-  alertChangeBody, automaticText, base64, checkBody, dismissalBody, EMPTY_ALERT_CHANGE, isNew, latestCheckWarning, outcomeMeaning, PAGE_LIMIT, pauseBody, readable,
+  alertChangeBody, alertEntries, automaticText, base64, checkBody, dismissalBody, EMPTY_ALERT_CHANGE, isNew, latestCheckWarning, outcomeMeaning, PAGE_LIMIT, pauseBody, readable,
   stateMeaning, wentBack, when,
 } from '../src/pages/regchange/sources.ts'
 
@@ -145,6 +145,41 @@ const LATER = '2026-12-27T10:30:00.000000Z'
 const differs = check('POSSIBLE_CHANGE', { id: 'c-differs', savedText: '2.9%', foundText: '3.1%', receivedSha256: 'ab'.repeat(32) })
 const failed = check('CHECK_FAILED', { id: 'c-failed', checkedAt: LATER })
 const OFFERED = { changeCheckId: 'c-differs', replacementCheckId: 'c-differs' }
+
+describe('repeated checks in an alert', () => {
+  const at = (n) => `2026-12-26T09:0${n}:00.000000Z`
+  const bySystem = { bySystem: true, checkedBy: undefined }
+  const down = (n, over = {}) => check('CHECK_FAILED', { id: `c${n}`, checkedAt: at(n), ...bySystem, ...over })
+  const alert = (...checks) => {
+    const a = alertOf(...checks)
+    return { ...a, history: a.history.map((e) => ({ ...e, recordedAt: e.check.checkedAt })) }
+  }
+  const counts = (a, read = a.version) => alertEntries(a.history, read).map((e) => [e.event.seq, e.more])
+
+  test('checks in a row that found the same are one entry with a count and the last time', () => {
+    const a = alert(down(1), down(2), down(3))
+    assert.deepEqual(counts(a), [[1, 2]])
+    const shown = detail(a)
+    assert.equal((shown.match(/the reason given/g) ?? []).length, 1)
+    assert.match(shown, /Raised 2026-12-26 09:01 UTC.*found 2 more times in a row, last on 2026-12-26 09:03 UTC/)
+    assert.match(detail(alert(down(1), down(2))), /found 1 more time in a row/)
+    assert.doesNotMatch(detail(alert(down(1))), /more time/)
+  })
+
+  test('a check that differs in anything, or by another checker, is never folded away', () => {
+    for (const over of [
+      { outcome: 'REMOVED' }, { reason: 'another reason' }, { receivedSha256: 'cd'.repeat(32) }, { savedText: 'a' }, { foundText: 'b' },
+      { bySystem: false, checkedBy: 'u1' },
+    ]) assert.deepEqual(counts(alert(down(1), down(2, over), down(3))), [[1, 0], [2, 0], [3, 0]], JSON.stringify(over))
+    const person = { bySystem: false, checkedBy: 'u1' }
+    assert.deepEqual(counts(alert(down(1, person), down(2, { ...person, checkedBy: 'u2' }))), [[1, 0], [2, 0]])
+  })
+
+  test('new checks are not folded into the ones already read', () => {
+    assert.deepEqual(counts(alert(down(1), down(2), down(3), down(4)), 2), [[1, 1], [3, 1]])
+    assert.deepEqual(counts(alert(down(1), down(2)), 1), [[1, 0], [2, 0]])
+  })
+})
 
 describe('closing a source alert', () => {
   const RECORD = 'Record a regulatory change<'
