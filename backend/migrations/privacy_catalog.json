@@ -282,6 +282,10 @@
       },
       "recorded_at": {
         "class": "P0"
+      },
+      "decision_postable": {
+        "class": "P0",
+        "note": "Always true; with its foreign key, binds the row to a decision that may post (ZTAX-EXC-2026-0010)."
       }
     },
     "credential_token": {
@@ -1501,6 +1505,10 @@
       },
       "result_digest": {
         "class": "P0"
+      },
+      "postable": {
+        "class": "P0",
+        "note": "Derived from outcome: whether the decision may carry a fiscal effect (ZTAX-EXC-2026-0010)."
       }
     },
     "tcsl_journal": {
@@ -1590,6 +1598,10 @@
       },
       "obligation_id": {
         "class": "P0"
+      },
+      "decision_postable": {
+        "class": "P0",
+        "note": "Always true; with its foreign key, binds the row to a decision that may post (ZTAX-EXC-2026-0010)."
       }
     },
     "tenant": {
@@ -1697,6 +1709,10 @@
       },
       "comparison": {
         "class": "P0"
+      },
+      "decision_postable": {
+        "class": "P0",
+        "note": "Always true; with its foreign key, binds the row to a decision that may post (ZTAX-EXC-2026-0010)."
       }
     },
     "user_role": {
@@ -1750,6 +1766,10 @@
       },
       "recorded_at": {
         "class": "P0"
+      },
+      "decision_postable": {
+        "class": "P0",
+        "note": "Always true; with its foreign key, binds the row to a decision that may post (ZTAX-EXC-2026-0010)."
       }
     },
     "refund": {
@@ -1817,6 +1837,10 @@
         "redaction": "NONE",
         "aiAllowed": "NONE",
         "note": "The user who requested the refund; NULL for system work."
+      },
+      "decision_postable": {
+        "class": "P0",
+        "note": "Always true; with its foreign key, binds the row to a decision that may post (ZTAX-EXC-2026-0010)."
       }
     },
     "refund_event": {
@@ -2193,6 +2217,10 @@
         "redaction": "REDACT",
         "evidencePolicy": "RAW_REQUIRED",
         "aiAllowed": "NONE"
+      },
+      "decision_postable": {
+        "class": "P0",
+        "note": "Always true; with its foreign key, binds the row to a decision that may post (ZTAX-EXC-2026-0010)."
       }
     },
     "fiscal_document_status": {
@@ -2707,6 +2735,10 @@
       },
       "recorded_at": {
         "class": "P0"
+      },
+      "decision_postable": {
+        "class": "P0",
+        "note": "Always true; with its foreign key, binds the row to a decision that may post (ZTAX-EXC-2026-0010)."
       }
     },
     "customer_authorization": {

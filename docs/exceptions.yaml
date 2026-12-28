@@ -273,10 +273,20 @@ exceptions:
       the lineage whose effects stand (effectivePrior), so a refused correction leaves the corrected decision
       standing and is never double-counted later. Verified by
       TestIntegrationARefusedCommitHasNoFiscalEffect, which fails with the guard removed (the refusal
-      contributes 0.11 of levy), and TestEffectivePriorSkipsRefusalsInTheLineage. Caveat for the deciders:
-      refused decisions recorded before the fix may already carry effects; a development cell should be
-      checked or reset. Still open: per-class HTTP tests (ZTAX-EXC-2026-0009) and crash/retry injection
-      (ZTAX-EXC-2026-0017).
+      contributes 0.11 of levy), and TestEffectivePriorSkipsRefusalsInTheLineage. Second and third walls,
+      per ZTAX-US-CI-001 Part 3: levy responsibility is not recorded for a refused decision
+      (app/responsibility.go), a fiscal document cannot bill tax from one (app/documents.go decidedTax), and
+      migration 000045 makes the database refuse it: tax_decision.postable is an allowlist (AUTHORITATIVE,
+      ADVISORY), and contribution_event, threshold_crossing, obligation_contribution, tcsl_journal_line,
+      levy_responsibility, fiscal_line_tax and refund each carry a foreign key that only a postable decision
+      satisfies. Verified by TestIntegrationTheDatabaseRefusesEffectsOfARefusedDecision (direct inserts
+      refused, decision_postable=false refused), TestIntegrationTheDatabaseAcceptsEffectsOfAPostableDecision
+      (the control, and a decision with effects cannot be turned into a refusal),
+      TestIntegrationADocumentCannotBillARefusedDecision and TestARefusedDocumentDecidesNoResponsibility. The
+      keys are NOT VALID; docs/tools/refused_decision_effects.sql lists rows that predate them (the local
+      development cell, 2026-12-28: 4 refused of 53 decisions, 0 rows with effects), and a later migration
+      validates them once any such rows are reversed. No decision event is consumed inside the cell; webhook
+      subscribers receive the outcome. Still open: per-class HTTP tests (ZTAX-EXC-2026-0009).
     target_date: "2026-12-28"
     decision_authority: "Head of Determination + Head of Finance Systems"
     status: OPEN
