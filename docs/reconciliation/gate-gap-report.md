@@ -13,7 +13,7 @@ Answers the "Report required" table of US-08 (Repository Governance Restoration,
 | Releases made in the gap | Every push to `main` deploys to the VM (`deploy.yml`, on push since `786457a`, 2026-11-04 12:40; before that it ran after CI). So each of the 51 first-parent commits from `786457a` on is a release, 34 of them made while the governance gate was off. **Which deploy runs succeeded needs the Actions run record.** |
 | Refused decisions that posted: count and value | 0 on the local development cell (2026-12-28: 4 refused decisions of 53, no rows with effects; `docs/tools/refused_decision_effects.sql`). **The deployed VM's database has not been checked.** |
 | Keys shared across sellers: count | Not yet checked. |
-| Secrets found and rotated | Not yet checked: the history-wide scan of US-08 Part 5 is the next step. |
+| Secrets found and rotated | None found, so none rotated. Every branch, tag and pull request head was scanned with no allowlist, merges included (2026-12-28): 12 distinct findings, all published examples, development placeholders or test fixtures. No signing key or portal credential was ever committed. See `secret-history-scan.md`. |
 
 ## Failures
 
