@@ -187,11 +187,28 @@ export function alertEntries(history: SourceAlert['history'], read: number): Ale
 export const pageOf = (a: SourceAlert, checkId: string | undefined): SourceCheck | undefined =>
   checkId === undefined ? undefined : checksOf(a).find((c) => c.id === checkId)
 
+const RAISED_BY: Partial<Record<string, string>> = {
+  POSSIBLE_CHANGE: 'a possible change', REMOVED: 'a page that was not there', CHECK_FAILED: 'a failed check',
+}
+
 /**
- * The check that says most about an alert: the last page that differs, whatever
- * failed before or after it, and otherwise the latest check.
+ * What raised an alert, and what its latest check found: the two are never
+ * mixed. A page that differs is named too when it came in between, so that
+ * neither a failed check nor a later "no change" hides it.
  */
-export const mainCheck = (a: SourceAlert): SourceCheck | undefined => pageOf(a, a.changeCheckId) ?? checksOf(a).at(-1)
+export function alertStory(a: SourceAlert): { raisedBy: string; since: string | null; latest: string } | null {
+  const checks = checksOf(a)
+  const [first, latest] = [checks[0], checks.at(-1)]
+  if (first === undefined || latest === undefined) return null
+  const differs = pageOf(a, a.changeCheckId)
+  const label = outcomeMeaning(latest.outcome).label.toLowerCase()
+  return {
+    raisedBy: RAISED_BY[first.outcome] ?? `a result this app does not know (${first.outcome})`,
+    since: differs === undefined || differs === first || differs === latest || first.outcome === 'POSSIBLE_CHANGE' ? null
+      : `A possible change was found on ${when(differs.checkedAt)}.`,
+    latest: checks.length === 1 ? 'There has been no check since.' : `The latest check, on ${when(latest.checkedAt)}, found: ${label}.`,
+  }
+}
 
 const readThePage = (c: SourceCheck) => ['FIRST_COPY', 'UNCHANGED', 'LAYOUT_ONLY', 'POSSIBLE_CHANGE'].includes(c.outcome)
 

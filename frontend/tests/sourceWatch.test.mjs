@@ -145,12 +145,19 @@ describe('source watch', () => {
     const c = check('CHECK_FAILED', { bySystem: true, checkedBy: undefined })
     const show = (sources, alerts = []) => html(Attention, { list: list(sources), alerts, onOpenAlert: () => {}, onOpenSource: () => {} })
     const shown = show([{ ...SOURCE, openAlertId: 'a1' }, { ...SOURCE, id: 'b', title: 'Florida', lastGoodCheckAt: AT, lastCheckAt: '2026-12-26T09:30:00.000000Z' }], [alertOf(c)])
-    for (const text of ['1 open alert needs a person', '>New</span>', '<strong>check failed</strong>, raised 2026-12-26 09:00 UTC by the system', '2 sources are overdue',
+    for (const text of ['1 open alert needs a person', '>New</span>', 'raised by <strong>a failed check</strong> on 2026-12-26 09:00 UTC, found by the system.', 'There has been no check since.', '2 sources are overdue',
       'It has never been read.', 'Florida: It was last read on 2026-12-26 09:00 UTC. Later checks did not read the page.']) assert.ok(shown.includes(text), text)
     assert.match(show([{ ...SOURCE, overdue: false }]), /No open alert and no overdue source/)
     // A change is not hidden behind a check that failed before or after it.
     const mixed = { ...alertOf(c, check('POSSIBLE_CHANGE', { id: 'c-differs' }), check('CHECK_FAILED')), changeCheckId: 'c-differs' }
-    assert.match(show([{ ...SOURCE, openAlertId: 'a1' }], [mixed]), /<strong>possible change<\/strong>/)
+    const story = (alert) => show([{ ...SOURCE, openAlertId: 'a1' }], [alert]).replace(/<[^>]*>/g, '')
+    assert.match(story(mixed), /raised by a failed check on .*A possible change was found on 2026-12-26 09:00 UTC\. The latest check, on .*, found: check failed\./)
+    // "No change" is only ever what the latest check found, never what the alert is.
+    assert.match(story(alertOf(c, check('UNCHANGED'))), /raised by a failed check on .* The latest check, on 2026-12-26 09:00 UTC, found: no change\./)
+    assert.match(story(alertOf(check('REMOVED'), check('UNCHANGED'))), /raised by a page that was not there on/)
+    const differs = check('POSSIBLE_CHANGE', { id: 'c-differs' })
+    assert.match(story({ ...alertOf(differs, check('UNCHANGED')), changeCheckId: 'c-differs' }), /raised by a possible change on .*\. The latest check, on .*found: no change/)
+    assert.match(story(alertOf(check('SOMETHING_NEW'))), /raised by a result this app does not know \(SOMETHING_NEW\)/)
     // An alert is named even when the alerts themselves could not be read.
     assert.match(show([{ ...SOURCE, overdue: false, openAlertId: 'a1' }]), /1 open alert needs a person/)
     assert.ok(isNew(alertOf(c), AT) && !isNew(alertOf(c), '2026-12-28T09:00:00.000000Z') && !isNew({ ...alertOf(c), status: 'DISMISSED' }, AT))

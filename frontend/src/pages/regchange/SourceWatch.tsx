@@ -8,7 +8,7 @@ import { CheckFinding, Tag } from './finding'
 import { reasonOf } from './model'
 import { By, Who, type Names } from './people'
 import {
-  ALERT_STATUS, automaticText, checkBody, filterSources, FOUND, isFound, isNew, mainCheck, NO_FILTER, NOT_APPROVED, outcomeMeaning, overdueText, pauseBody,
+  ALERT_STATUS, automaticText, checkBody, filterSources, FOUND, isFound, isNew, alertStory, NO_FILTER, NOT_APPROVED, outcomeMeaning, overdueText, pauseBody,
   placesOf, SAMPLES_ONLY, stateMeaning, when, type Found, type SourceAlert, type SourceCheckResult, type SourceFilter, type WatchedSource, type WatchedSourceList,
 } from './sources'
 
@@ -45,12 +45,15 @@ export const Attention = ({ list, alerts, onOpenAlert, onOpenSource }: {
           <ul>
             {alerted.map((s) => {
               const a = alerts.find((x) => x.id === s.openAlertId)
-              const main = a === undefined ? undefined : mainCheck(a)
+              const story = a === undefined ? null : alertStory(a)
               return (
                 <li key={s.id}>
                   {a !== undefined && isNew(a, list.asOf) ? <><Tag meaning={NEW} /> </> : null}
                   {s.title}
-                  {a === undefined || main === undefined ? null : <>: <strong>{outcomeMeaning(main.outcome).label.toLowerCase()}</strong>, raised {when(a.openedAt)}{a.history[0]?.bySystem === true ? ' by the system' : ''}</>}{' '}
+                  {a === undefined || story === null ? null : (
+                    <>: raised by <strong>{story.raisedBy}</strong> on {when(a.openedAt)}{a.history[0]?.bySystem === true ? ', found by the system' : ''}.
+                      {story.since === null ? '' : ` ${story.since}`} {story.latest}</>
+                  )}{' '}
                   <button type="button" className="ztax-btn-quiet" onClick={() => { if (s.openAlertId !== undefined) onOpenAlert(s.openAlertId) }}>Open the alert</button>
                 </li>
               )
