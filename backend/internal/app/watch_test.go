@@ -98,6 +98,9 @@ type memWatch struct {
 	copies map[string][]watch.Copy
 	pages  map[string][]byte
 	alerts []watch.Alert
+	pauses []watch.Suspension
+	// busy is a source another server is reading.
+	busy bool
 }
 
 func newMemWatch() *memWatch {
@@ -105,6 +108,17 @@ func newMemWatch() *memWatch {
 }
 
 func (m *memWatch) Lock(context.Context, string) error { return nil }
+
+func (m *memWatch) TryLock(context.Context, string) (bool, error) { return !m.busy, nil }
+
+func (m *memWatch) Suspensions(_ context.Context, _, source string) ([]watch.Suspension, error) {
+	return slices.DeleteFunc(slices.Clone(m.pauses), func(s watch.Suspension) bool { return s.Source != source }), nil
+}
+
+func (m *memWatch) AppendSuspension(_ context.Context, s watch.Suspension) error {
+	m.pauses = append(m.pauses, s)
+	return nil
+}
 
 func (m *memWatch) Histories(_ context.Context, _ string, urls map[string]string) (map[string]watch.History, error) {
 	out := map[string]watch.History{}
@@ -118,6 +132,11 @@ func (m *memWatch) Histories(_ context.Context, _ string, urls map[string]string
 			h.LastGoodAt = c.CheckedAt
 		}
 		out[c.Source] = h
+	}
+	for _, s := range m.pauses {
+		h := out[s.Source]
+		h.Suspension = s
+		out[s.Source] = h
 	}
 	return out, nil
 }

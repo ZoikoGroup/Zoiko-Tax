@@ -236,7 +236,7 @@ const FOLDERS = [
       "assessRegulatoryChange", "listImpactAssessments", "getImpactAssessment", "draftReviewRecommendation",
       "listReviewRecommendations", "getReviewRecommendation", "reviseReviewRecommendation",
       "recommendReviewRecommendation", "reviewReviewRecommendation", "withdrawReviewRecommendation",
-      "listWatchedSources", "recordSourceCheck", "listSourceChecks", "listSourceAlerts", "getSourceAlert",
+      "listWatchedSources", "setSourcePause", "recordSourceCheck", "listSourceChecks", "listSourceAlerts", "getSourceAlert",
       "recordSourceAlertChange", "dismissSourceAlert",
       "createERPBridge", "listERPBridges", "recordERPMapping", "prepareERPExport", "listERPExports", "getERPExport",
       "dispatchERPExport", "recordERPResponse", "withdrawERPExport", "recordGLSnapshot", "listGLSnapshots",

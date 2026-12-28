@@ -147,7 +147,7 @@ func TestStateOfASource(t *testing.T) {
 		{"may have changed", failedAfter(watch.PossibleChange, 0), weekly, watch.Healthy},
 		{"good check from the future", watch.History{LastOutcome: watch.Unchanged, LastGoodAt: now.Add(time.Hour)}, weekly, watch.Unknown},
 		{"no limit", good(0), watch.Limit{}, watch.Unknown},
-		{"suspended while fresh", watch.History{Suspended: true, LastOutcome: watch.Unchanged, LastGoodAt: now}, weekly, watch.Suspended},
+		{"suspended while fresh", watch.History{Suspension: watch.Suspension{Suspended: true}, LastOutcome: watch.Unchanged, LastGoodAt: now}, weekly, watch.Suspended},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if got := c.h.StateAt(c.limit, now); got != c.want {
@@ -214,5 +214,44 @@ func TestAlertHistory(t *testing.T) {
 				t.Errorf("version = %d", a.Version())
 			}
 		})
+	}
+}
+
+func TestWhenASourceIsOverdueAndNextRead(t *testing.T) {
+	const day = 24 * time.Hour
+	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	weekly := watch.Limit{Every: 7 * day, Grace: 7 * day}
+	ago := func(d time.Duration) time.Time { return now.Add(-d) }
+	paused := watch.Suspension{Seq: 1, Suspended: true}
+	for name, tc := range map[string]struct {
+		h       watch.History
+		l       watch.Limit
+		overdue bool
+		reads   bool
+		next    time.Time
+	}{
+		"never read":             {watch.History{}, weekly, true, true, time.Time{}},
+		"read in time":           {watch.History{LastCheckAt: ago(day), LastOutcome: watch.Unchanged, LastGoodAt: ago(day)}, weekly, false, true, now.Add(6*day - time.Hour)},
+		"at its limit":           {watch.History{LastCheckAt: ago(7 * day), LastOutcome: watch.LayoutOnly, LastGoodAt: ago(7 * day)}, weekly, false, true, now.Add(-time.Hour)},
+		"past its limit":         {watch.History{LastCheckAt: ago(8 * day), LastOutcome: watch.Unchanged, LastGoodAt: ago(8 * day)}, weekly, true, true, now.Add(-day - time.Hour)},
+		"failed, read recently":  {watch.History{LastCheckAt: now, LastOutcome: watch.CheckFailed, LastGoodAt: ago(day)}, weekly, false, true, now.Add(day)},
+		"failing for long":       {watch.History{LastCheckAt: now, LastOutcome: watch.CheckFailed, LastGoodAt: ago(8 * day)}, weekly, true, true, now.Add(day)},
+		"gone, daily":            {watch.History{LastCheckAt: now, LastOutcome: watch.Removed}, watch.Limit{Every: day}, true, true, now.Add(12 * time.Hour)},
+		"outcome not known":      {watch.History{LastCheckAt: now, LastOutcome: "NEW", LastGoodAt: now}, weekly, false, true, now.Add(day)},
+		"read in the future":     {watch.History{LastCheckAt: now.Add(day), LastOutcome: watch.Unchanged, LastGoodAt: now.Add(day)}, weekly, true, true, now.Add(8*day - time.Hour)},
+		"paused and long unread": {watch.History{Suspension: paused, LastCheckAt: ago(80 * day), LastOutcome: watch.Unchanged, LastGoodAt: ago(80 * day)}, weekly, false, false, time.Time{}},
+		"with no limit":          {watch.History{LastCheckAt: now, LastOutcome: watch.Unchanged, LastGoodAt: now}, watch.Limit{}, true, false, time.Time{}},
+	} {
+		if got := tc.h.Overdue(tc.l, now); got != tc.overdue {
+			t.Errorf("%s: overdue = %v", name, got)
+		}
+		if next, reads := tc.h.NextCheck(tc.l, time.Hour); reads != tc.reads || !next.Equal(tc.next) {
+			t.Errorf("%s: next = %v, %v, want %v, %v", name, next, reads, tc.next, tc.reads)
+		}
+	}
+	// However early it is told to be, a source is not read all the time.
+	h := watch.History{LastCheckAt: now, LastOutcome: watch.Unchanged, LastGoodAt: now}
+	if next, _ := h.NextCheck(watch.Limit{Every: 4 * time.Minute}, time.Hour); !next.Equal(now.Add(3 * time.Minute)) {
+		t.Errorf("next = %v", next)
 	}
 }

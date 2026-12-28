@@ -5,7 +5,7 @@ import { ErrorNote, errorText, Field, newKey, Submit, useAction } from '../../ui
 import { hasRole } from '../workspace'
 import { CheckFinding, Tag } from './finding'
 import { isKind, KINDS, reasonOf, refusalText } from './model'
-import { Who, type Names } from './people'
+import { By, type Names } from './people'
 import {
   alertChangeBody, ALERT_STATUS, dismissalBody, EMPTY_ALERT_CHANGE, latestCheckWarning, pageOf, wentBack, when,
   type AlertChangeForm, type SourceAlert, type WatchedSource,
@@ -40,7 +40,7 @@ export const AlertDetail = ({ alert: a, source, title, roles, names, onReload, o
     <div key={e.seq}>
       <p className="muted">
         {unread && e.seq > read ? <><Tag meaning={{ label: 'New', tone: 'bad', text: 'Recorded after you opened this alert.' }} /> </> : null}
-        {e.kind === 'OPENED' ? 'Raised' : e.kind === 'CHECKED' ? 'Checked again' : ALERT_STATUS[a.status].label} {when(e.recordedAt)} by <Who id={e.recordedBy} names={names} />
+        {e.kind === 'OPENED' ? 'Raised' : e.kind === 'CHECKED' ? 'Checked again' : ALERT_STATUS[a.status].label} {when(e.recordedAt)} by <By bySystem={e.bySystem} id={e.recordedBy} names={names} />
       </p>
       {e.check === undefined ? null : <CheckFinding check={e.check} />}
       {e.reason === undefined ? null : <p>Reason: {e.reason}</p>}

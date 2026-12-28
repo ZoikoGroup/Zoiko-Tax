@@ -1,10 +1,11 @@
-// Package watch is the manual watch over the official pages behind the tax
-// rules: what is watched, how fresh each source is, and the alerts a check
-// raises.
+// Package watch is the watch over the official pages behind the tax rules: what
+// is watched, how fresh each source is, when it is next due, and the alerts a
+// check raises.
 //
-// A person looks at a source and records what they found; nothing here reads a
-// website or runs on a timer. A check changes no rule, rate or tax result. The
-// most it does is raise an alert for a person to close.
+// A person looks at a source and records what they found, or the cell reads its
+// page itself; nothing here makes a request or runs on a timer. A check changes
+// no rule, rate or tax result. The most it does is raise an alert for a person to
+// close.
 package watch
 
 import (

@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "cb905e88-84e9-5651-855b-29c48a58fd33",
     "name": "ZoikoTax API (v1)",
-    "description": "**Generated from `contracts/openapi/ztax.v1.yaml` — do not edit.**\n\nRun `npm run postman` in `contracts/` after changing the contract or the overlay. A hand edit fails CI (ADR-0010 §2.1): a hand-maintained collection is a second, kinder statement of what the API is.\n\nContract digest: `sha256:22eda7c59832792324c9fd5a985ad5fe459207d2abb7fcf7d150b329d6ad7845`\n\nImport and run; there is no environment to select. `baseUrl` defaults to the local cell and every other value rides along as a collection variable.\n\n## Before you run it\n\nBring the stack up (`docker compose up --build`), which bootstraps the `acme` tenant and its administrator. Then run the whole collection: `02 · Sign in` opens the session everything below depends on.\n\nFolders `05`, `07` and `90` are the ones worth reading. Each request there sends something a well-behaved client would never send, and each asserts a control from the ADRs against an endpoint that exists today.\n\nFolders `06` and `07` exercise the determination surface and are skipped unless `runDetermination` is `true`: they need a cell with a content bundle and a session holding `OPERATOR`, which the local stack's bootstrap administrator does not have. `98 · Destructive` is skipped unless `runDestructive` is `true`.",
+    "description": "**Generated from `contracts/openapi/ztax.v1.yaml` — do not edit.**\n\nRun `npm run postman` in `contracts/` after changing the contract or the overlay. A hand edit fails CI (ADR-0010 §2.1): a hand-maintained collection is a second, kinder statement of what the API is.\n\nContract digest: `sha256:7c733a12203d5f62a6ced053cff844a2ef304c5f6abb26e1f85ca65ab130c510`\n\nImport and run; there is no environment to select. `baseUrl` defaults to the local cell and every other value rides along as a collection variable.\n\n## Before you run it\n\nBring the stack up (`docker compose up --build`), which bootstraps the `acme` tenant and its administrator. Then run the whole collection: `02 · Sign in` opens the session everything below depends on.\n\nFolders `05`, `07` and `90` are the ones worth reading. Each request there sends something a well-behaved client would never send, and each asserts a control from the ADRs against an endpoint that exists today.\n\nFolders `06` and `07` exercise the determination surface and are skipped unless `runDetermination` is `true`: they need a cell with a content bundle and a session holding `OPERATOR`, which the local stack's bootstrap administrator does not have. `98 · Destructive` is skipped unless `runDestructive` is `true`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -12363,7 +12363,7 @@
                 "watched-sources"
               ]
             },
-            "description": "The watched sources with their states\n\n`OPERATOR`, `ANALYST` or `AUDITOR`.\n\nThe official pages this cell's watch list names, each with its state\nnow, its last check, its last good check and its open alert. `approved`\nis `false` while the list's priorities and limits are placeholders the\nTax Lead has not approved, and `note` says so. A cell that loads no watch\nlist answers an empty list with no `pack`: it watches nothing."
+            "description": "The watched sources with their states\n\n`OPERATOR`, `ANALYST` or `AUDITOR`.\n\nThe official pages this cell's watch list names, each with its state\nnow, its last check, its last good check and its open alert. `approved`\nis `false` while the list's priorities and limits are placeholders the\nTax Lead has not approved, and `note` says so. A cell that loads no watch\nlist answers an empty list with no `pack`: it watches nothing.\n\n`overdue` is a source without a good check for longer than its limit; a\nfailed check does not count, and a paused source is not overdue.\n`automatic` is `true` when the cell checks the sources itself, each at its\n`nextCheckAt`."
           },
           "response": [
             {
@@ -12390,7 +12390,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"pack\": \"global-telecom\",\n  \"approved\": false,\n  \"note\": \"PLACEHOLDER, NOT APPROVED BY THE TAX LEAD.\",\n  \"asOf\": \"2026-12-26T09:05:00.000000Z\",\n  \"sources\": [\n    {\n      \"id\": \"us-ny-tax-186-e\",\n      \"title\": \"New York Tax Law section 186-e\",\n      \"authority\": \"New York State Senate, Consolidated Laws\",\n      \"citation\": \"N.Y. Tax Law §186-e\",\n      \"jurisdiction\": \"US-NY\",\n      \"url\": \"https://www.nysenate.gov/legislation/laws/TAX/186-E\",\n      \"expectedText\": \"186-e\",\n      \"rules\": [\n        \"us-ny.excise-186e\",\n        \"us-ny.excise-186e-mobile\"\n      ],\n      \"priority\": \"P1\",\n      \"owner\": \"NOT ASSIGNED\",\n      \"everyDays\": 7,\n      \"graceDays\": 7,\n      \"state\": \"HEALTHY\",\n      \"lastCheckAt\": \"2026-12-26T09:00:00.000000Z\",\n      \"lastOutcome\": \"POSSIBLE_CHANGE\",\n      \"lastGoodCheckAt\": \"2026-12-26T09:00:00.000000Z\",\n      \"openAlertId\": \"01920e50-1a2b-7c3d-8e4f-5a6b7c8d9e01\"\n    }\n  ]\n}"
+              "body": "{\n  \"pack\": \"global-telecom\",\n  \"approved\": false,\n  \"note\": \"PLACEHOLDER, NOT APPROVED BY THE TAX LEAD.\",\n  \"asOf\": \"2026-12-26T09:05:00.000000Z\",\n  \"automatic\": false,\n  \"sources\": [\n    {\n      \"id\": \"us-ny-tax-186-e\",\n      \"title\": \"New York Tax Law section 186-e\",\n      \"authority\": \"New York State Senate, Consolidated Laws\",\n      \"citation\": \"N.Y. Tax Law §186-e\",\n      \"jurisdiction\": \"US-NY\",\n      \"url\": \"https://www.nysenate.gov/legislation/laws/TAX/186-E\",\n      \"expectedText\": \"186-e\",\n      \"rules\": [\n        \"us-ny.excise-186e\",\n        \"us-ny.excise-186e-mobile\"\n      ],\n      \"priority\": \"P1\",\n      \"owner\": \"NOT ASSIGNED\",\n      \"everyDays\": 7,\n      \"graceDays\": 7,\n      \"state\": \"HEALTHY\",\n      \"overdue\": false,\n      \"pauseVersion\": 0,\n      \"lastCheckAt\": \"2026-12-26T09:00:00.000000Z\",\n      \"lastOutcome\": \"POSSIBLE_CHANGE\",\n      \"lastGoodCheckAt\": \"2026-12-26T09:00:00.000000Z\",\n      \"openAlertId\": \"01920e50-1a2b-7c3d-8e4f-5a6b7c8d9e01\"\n    }\n  ]\n}"
             }
           ],
           "event": [
@@ -12400,6 +12400,87 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('listWatchedSources returns a status the contract declares', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /v1/watched-sources/{sourceId}/pause — Pause a watched source, or resume it",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/problem+json, application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": 0,\n  \"paused\": true,\n  \"reason\": \"The authority is moving its website this week.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/watched-sources/{{sourceId}}/pause",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "watched-sources",
+                "{{sourceId}}",
+                "pause"
+              ]
+            },
+            "description": "Pause a watched source, or resume it\n\n`ANALYST`, signed in as themselves, with a reason.\n\nThe cell does not read a paused source, and its state is `SUSPENDED`. A\npause closes no alert, and a person may still record a check.\n`expectedVersion` is the source's `pauseVersion` the person read. When\nsomebody paused or resumed it since, or it already is as asked, the\nanswer is `409 VERSION_CONFLICT` and nothing is recorded. The same request\nby the same person, sent again, returns the source with `200`."
+          },
+          "response": [
+            {
+              "name": "200 · A paused source",
+              "originalRequest": {
+                "method": "POST",
+                "url": {
+                  "raw": "{{baseUrl}}/v1/watched-sources/{{sourceId}}/pause",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "watched-sources",
+                    "{{sourceId}}",
+                    "pause"
+                  ]
+                }
+              },
+              "status": "200",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"us-ny-tax-186-e\",\n  \"title\": \"New York Tax Law section 186-e\",\n  \"authority\": \"New York State Senate, Consolidated Laws\",\n  \"citation\": \"N.Y. Tax Law §186-e\",\n  \"jurisdiction\": \"US-NY\",\n  \"url\": \"https://www.nysenate.gov/legislation/laws/TAX/186-E\",\n  \"expectedText\": \"186-e\",\n  \"rules\": [\n    \"us-ny.excise-186e\"\n  ],\n  \"priority\": \"P1\",\n  \"owner\": \"NOT ASSIGNED\",\n  \"everyDays\": 7,\n  \"graceDays\": 7,\n  \"state\": \"SUSPENDED\",\n  \"overdue\": false,\n  \"pauseVersion\": 1,\n  \"lastPause\": {\n    \"paused\": true,\n    \"reason\": \"The authority is moving its website this week.\",\n    \"recordedAt\": \"2026-12-26T09:00:00.000000Z\",\n    \"recordedBy\": \"01920a4c-0000-7000-8000-0000000000a1\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('setSourcePause returns a status the contract declares', function () {",
                   "  pm.expect(pm.response.code).to.be.oneOf([200]);",
                   "});"
                 ]
@@ -12447,7 +12528,7 @@
                 "checks"
               ]
             },
-            "description": "Record what a person found at a watched source\n\n`OPERATOR` or `ANALYST`, signed in as themselves.\n\nCompares the page the person supplies with the source's saved copy and\nrecords the outcome. The cell fetches nothing itself. The first page read\nin full is `FIRST_COPY` and becomes the saved copy; no later check\nreplaces it. `UNCHANGED` is a page identical byte for byte and\n`LAYOUT_ONLY` one that differs only in ways that cannot change what it\nsays. `POSSIBLE_CHANGE`, `REMOVED` and `CHECK_FAILED` raise an alert. A\npage that is cut off, unreadable, a sign-in page or another page\naltogether is `CHECK_FAILED`, which is never \"no change\". While a source\nhas an open alert, every later check is added to it.\n\nOnly the sample pages written for testing are accepted, up to 700,000\nbytes; any other page is `400` and nothing is recorded, because copies of\nofficial pages may not be kept until Legal agrees.\n\n**Idempotent on the `Idempotency-Key`**: the same key and request return\nthe check with `200`; the same key with a different request is\n`409 IDEMPOTENCY_KEY_REUSE`."
+            "description": "Record what a person found at a watched source\n\n`OPERATOR` or `ANALYST`, signed in as themselves.\n\nCompares the page the person supplies with the source's saved copy and\nrecords the outcome. This request makes the cell fetch nothing. The first page read\nin full is `FIRST_COPY` and becomes the saved copy; no later check\nreplaces it. `UNCHANGED` is a page identical byte for byte and\n`LAYOUT_ONLY` one that differs only in ways that cannot change what it\nsays. `POSSIBLE_CHANGE`, `REMOVED` and `CHECK_FAILED` raise an alert. A\npage that is cut off, unreadable, a sign-in page or another page\naltogether is `CHECK_FAILED`, which is never \"no change\". While a source\nhas an open alert, every later check is added to it.\n\nOnly the sample pages written for testing are accepted, up to 700,000\nbytes; any other page is `400` and nothing is recorded, because copies of\nofficial pages may not be kept until Legal agrees.\n\n**Idempotent on the `Idempotency-Key`**: the same key and request return\nthe check with `200`; the same key with a different request is\n`409 IDEMPOTENCY_KEY_REUSE`. A key that starts with `automatic/` is `400`:\nthose are the cell's own checks."
           },
           "response": [],
           "event": [
@@ -12500,7 +12581,7 @@
                 }
               ]
             },
-            "description": "The checks recorded for a watched source\n\n`OPERATOR`, `ANALYST` or `AUDITOR`.\n\nThe checks people recorded for the source, newest first, the failed ones\nincluded."
+            "description": "The checks recorded for a watched source\n\n`OPERATOR`, `ANALYST` or `AUDITOR`.\n\nThe checks recorded for the source, newest first, the failed ones\nincluded. One with `bySystem` was made by the cell itself, and has no\n`checkedBy`."
           },
           "response": [
             {
@@ -12529,7 +12610,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"checks\": [\n    {\n      \"id\": \"01920e40-1a2b-7c3d-8e4f-5a6b7c8d9e01\",\n      \"sourceId\": \"us-ny-tax-186-e\",\n      \"outcome\": \"CHECK_FAILED\",\n      \"reason\": \"the latest page asks for a password\",\n      \"receivedSha256\": \"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\n      \"checkedAt\": \"2026-12-26T09:00:00.000000Z\",\n      \"checkedBy\": \"01920a4c-0000-7000-8000-0000000000a1\"\n    }\n  ]\n}"
+              "body": "{\n  \"checks\": [\n    {\n      \"id\": \"01920e40-1a2b-7c3d-8e4f-5a6b7c8d9e01\",\n      \"sourceId\": \"us-ny-tax-186-e\",\n      \"outcome\": \"CHECK_FAILED\",\n      \"reason\": \"the latest page asks for a password\",\n      \"receivedSha256\": \"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\n      \"checkedAt\": \"2026-12-26T09:00:00.000000Z\",\n      \"bySystem\": false,\n      \"checkedBy\": \"01920a4c-0000-7000-8000-0000000000a1\"\n    }\n  ]\n}"
             }
           ],
           "event": [
@@ -19719,7 +19800,7 @@
     },
     {
       "key": "contractDigest",
-      "value": "sha256:22eda7c59832792324c9fd5a985ad5fe459207d2abb7fcf7d150b329d6ad7845",
+      "value": "sha256:7c733a12203d5f62a6ced053cff844a2ef304c5f6abb26e1f85ca65ab130c510",
       "type": "string"
     }
   ]

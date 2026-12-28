@@ -1306,7 +1306,7 @@ export class ZoikoTaxClient {
     return this.#send<S<"ReviewRecommendation">>("POST", `/v1/review-recommendations/${encodeURIComponent(recommendationId)}/withdrawal`, body, signal);
   }
 
-  // --- manual source watch ---------------------------------------------------
+  // --- source watch ----------------------------------------------------------
   /** The watched official sources with their states. `GET /v1/watched-sources`. */
   listWatchedSources(signal?: AbortSignal): Promise<Result<S<"WatchedSourceList">>> {
     return this.#send<S<"WatchedSourceList">>("GET", `/v1/watched-sources`, undefined, signal);
@@ -1324,6 +1324,14 @@ export class ZoikoTaxClient {
    */
   recordSourceCheck(sourceId: string, idempotencyKey: string, body: S<"SourceCheckRequest">, signal?: AbortSignal): Promise<Result<S<"SourceCheckResult">>> {
     return this.#send<S<"SourceCheckResult">>("POST", `/v1/watched-sources/${encodeURIComponent(sourceId)}/checks`, body, signal, { "Idempotency-Key": idempotencyKey });
+  }
+
+  /**
+   * Pause a watched source or resume it, with a reason. `expectedVersion` is the
+   * source's `pauseVersion`. `POST /v1/watched-sources/{sourceId}/pause`.
+   */
+  setSourcePause(sourceId: string, body: S<"SourcePauseRequest">, signal?: AbortSignal): Promise<Result<S<"WatchedSource">>> {
+    return this.#send<S<"WatchedSource">>("POST", `/v1/watched-sources/${encodeURIComponent(sourceId)}/pause`, body, signal);
   }
 
   /** The alerts checks raised, newest first. `GET /v1/source-alerts`. */

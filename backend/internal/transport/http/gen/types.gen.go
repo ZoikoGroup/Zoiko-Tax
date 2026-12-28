@@ -14015,7 +14015,7 @@ type RegulatoryChange struct {
 	// CurrentSeverity How much an impacted item, or a whole assessment, matters. Advisory triage, never an amount.
 	CurrentSeverity *ImpactSeverity `json:"currentSeverity,omitempty"`
 
-	// DetectedBy Human legal intake, or a watcher's alert a person recorded. No watcher is connected to this cell.
+	// DetectedBy Human legal intake, or a source watch alert a person recorded.
 	DetectedBy RegulatoryChangeDetector `json:"detectedBy"`
 
 	// DiscoveredAt RFC 3339 UTC with exactly six fractional digits and a literal `Z`
@@ -14096,7 +14096,7 @@ type RegulatoryChange struct {
 // RegulatoryChangeCode A tax type code, as the content packs name them.
 type RegulatoryChangeCode = string
 
-// RegulatoryChangeDetector Human legal intake, or a watcher's alert a person recorded. No watcher is connected to this cell.
+// RegulatoryChangeDetector Human legal intake, or a source watch alert a person recorded.
 type RegulatoryChangeDetector string
 
 // RegulatoryChangeDisposition The decision every change ends with (Doc 03 WF-05).
@@ -14154,7 +14154,7 @@ type RegulatoryChangePriority string
 
 // RegulatoryChangeRequest defines model for RegulatoryChangeRequest.
 type RegulatoryChangeRequest struct {
-	// DetectedBy Human legal intake, or a watcher's alert a person recorded. No watcher is connected to this cell.
+	// DetectedBy Human legal intake, or a source watch alert a person recorded.
 	DetectedBy RegulatoryChangeDetector `json:"detectedBy"`
 
 	// DiscoveredAt RFC 3339 UTC with exactly six fractional digits and a literal `Z`
@@ -15800,10 +15800,13 @@ type SourceAlertDismissalRequest struct {
 
 // SourceAlertEvent defines model for SourceAlertEvent.
 type SourceAlertEvent struct {
+	// BySystem Whether it follows from a check the cell made itself. If so there is no recordedBy.
+	BySystem bool `json:"bySystem"`
+
 	// ChangeID A recorded regulatory change. A later rule-approval workflow may reference it.
 	ChangeID *RegulatoryChangeID `json:"changeId,omitempty"`
 
-	// Check One look at a watched source by a person, and what it found.
+	// Check One look at a watched source, by a person or by the cell itself, and what it found.
 	Check *SourceCheck `json:"check,omitempty"`
 
 	// Kind `CHECKED` is a later check made while the alert was open.
@@ -15818,8 +15821,8 @@ type SourceAlertEvent struct {
 	RecordedAt Timestamp `json:"recordedAt"`
 
 	// RecordedBy The person who recorded an act.
-	RecordedBy EvidenceActor `json:"recordedBy"`
-	Seq        int32         `json:"seq"`
+	RecordedBy *EvidenceActor `json:"recordedBy,omitempty"`
+	Seq        int32          `json:"seq"`
 }
 
 // SourceAlertEventKind `CHECKED` is a later check made while the alert was open.
@@ -15840,15 +15843,18 @@ type SourceAlertStatus string
 // SourceAuthorityClass CONT-001 §4's source authority class. Only A0 and A1 ground a production rule by themselves.
 type SourceAuthorityClass string
 
-// SourceCheck One look at a watched source by a person, and what it found.
+// SourceCheck One look at a watched source, by a person or by the cell itself, and what it found.
 type SourceCheck struct {
+	// BySystem Whether the cell made the check itself. If so there is no checkedBy.
+	BySystem bool `json:"bySystem"`
+
 	// CheckedAt RFC 3339 UTC with exactly six fractional digits and a literal `Z`
 	// (ADR-0011 §2.1 P2). No offsets and no variable precision, because two
 	// encodings of one instant must not produce two digests.
 	CheckedAt Timestamp `json:"checkedAt"`
 
 	// CheckedBy The person who recorded an act.
-	CheckedBy EvidenceActor `json:"checkedBy"`
+	CheckedBy *EvidenceActor `json:"checkedBy,omitempty"`
 
 	// FoundText The text of a page around what differs. Shortened when it is very long. Show it as text, never as HTML.
 	FoundText *SourcePageText `json:"foundText,omitempty"`
@@ -15903,7 +15909,7 @@ type SourceCheckResult struct {
 	// is gone or could not be read; it is not a confirmed change of law.
 	Alert *SourceAlert `json:"alert,omitempty"`
 
-	// Check One look at a watched source by a person, and what it found.
+	// Check One look at a watched source, by a person or by the cell itself, and what it found.
 	Check SourceCheck `json:"check"`
 }
 
@@ -15921,6 +15927,35 @@ type SourceLineRef = string
 
 // SourcePageText The text of a page around what differs. Shortened when it is very long. Show it as text, never as HTML.
 type SourcePageText = string
+
+// SourcePause The last time a person paused the source or resumed it.
+type SourcePause struct {
+	// Paused Whether it was paused, rather than resumed.
+	Paused bool `json:"paused"`
+
+	// Reason A reason, rationale or note from the person recording an act.
+	Reason EvidenceText `json:"reason"`
+
+	// RecordedAt RFC 3339 UTC with exactly six fractional digits and a literal `Z`
+	// (ADR-0011 §2.1 P2). No offsets and no variable precision, because two
+	// encodings of one instant must not produce two digests.
+	RecordedAt Timestamp `json:"recordedAt"`
+
+	// RecordedBy The person who recorded an act.
+	RecordedBy EvidenceActor `json:"recordedBy"`
+}
+
+// SourcePauseRequest defines model for SourcePauseRequest.
+type SourcePauseRequest struct {
+	// ExpectedVersion The source's pauseVersion read.
+	ExpectedVersion int32 `json:"expectedVersion"`
+
+	// Paused Whether to pause the source, rather than resume it.
+	Paused bool `json:"paused"`
+
+	// Reason A reason, rationale or note from the person recording an act.
+	Reason EvidenceText `json:"reason"`
+}
 
 // SourceValue A value exactly as the source gave it; validated by the conversion, not by the API, so that a bad value becomes an exception rather than a refusal.
 type SourceValue = string
@@ -16918,10 +16953,22 @@ type WatchedSource struct {
 	// LastOutcome What a check found. `CHECK_FAILED` means the page was not read, and is
 	// never "no change".
 	LastOutcome *SourceCheckOutcome `json:"lastOutcome,omitempty"`
-	OpenAlertID *SourceAlertID      `json:"openAlertId,omitempty"`
+
+	// LastPause The last time a person paused the source or resumed it.
+	LastPause *SourcePause `json:"lastPause,omitempty"`
+
+	// NextCheckAt When the cell reads the source next. Absent when it does not.
+	NextCheckAt *Timestamp     `json:"nextCheckAt,omitempty"`
+	OpenAlertID *SourceAlertID `json:"openAlertId,omitempty"`
+
+	// Overdue Whether the source went longer than its limit without a good check, or was never read.
+	Overdue bool `json:"overdue"`
 
 	// Owner A name, citation, reference or note of the watch list, or the fixed words a check ends with.
 	Owner SourceWatchText `json:"owner"`
+
+	// PauseVersion How many times the source was paused or resumed. The next request names it.
+	PauseVersion int32 `json:"pauseVersion"`
 
 	// Priority How closely a source is watched, `P0` the most.
 	Priority SourceWatchPriority `json:"priority"`
@@ -16956,12 +17003,18 @@ type WatchedSourceList struct {
 	// encodings of one instant must not produce two digests.
 	AsOf Timestamp `json:"asOf"`
 
+	// Automatic Whether the cell checks these sources itself. It reads a test website, never an official one.
+	Automatic bool `json:"automatic"`
+
 	// Note A name, citation, reference or note of the watch list, or the fixed words a check ends with.
 	Note *SourceWatchText `json:"note,omitempty"`
 
 	// Pack A name, citation, reference or note of the watch list, or the fixed words a check ends with.
 	Pack    *SourceWatchText `json:"pack,omitempty"`
 	Sources []WatchedSource  `json:"sources"`
+
+	// TrialEveryMinutes During a trial, the limit in minutes used for every source in place of its everyDays and graceDays.
+	TrialEveryMinutes *int32 `json:"trialEveryMinutes,omitempty"`
 }
 
 // Webhook defines model for Webhook.
@@ -19142,6 +19195,9 @@ type RefundTransactionJSONRequestBody = RefundRequest
 
 // RecordSourceCheckJSONRequestBody defines body for RecordSourceCheck for application/json ContentType.
 type RecordSourceCheckJSONRequestBody = SourceCheckRequest
+
+// SetSourcePauseJSONRequestBody defines body for SetSourcePause for application/json ContentType.
+type SetSourcePauseJSONRequestBody = SourcePauseRequest
 
 // CreateWebhookJSONRequestBody defines body for CreateWebhook for application/json ContentType.
 type CreateWebhookJSONRequestBody = WebhookCreateRequest

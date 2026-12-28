@@ -6,9 +6,9 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { AlertDetail, DismissForm, RecordChangeForm } from '../src/pages/regchange/AlertDetail.tsx'
-import { ApprovalNote, CheckAnswer, SourcesTable } from '../src/pages/regchange/SourceWatch.tsx'
+import { ApprovalNote, Attention, CheckAnswer, PauseForm, SourcesTable } from '../src/pages/regchange/SourceWatch.tsx'
 import {
-  alertChangeBody, base64, checkBody, dismissalBody, EMPTY_ALERT_CHANGE, latestCheckWarning, needsCheck, outcomeMeaning, PAGE_LIMIT, readable,
+  alertChangeBody, automaticText, base64, checkBody, dismissalBody, EMPTY_ALERT_CHANGE, isNew, latestCheckWarning, outcomeMeaning, PAGE_LIMIT, pauseBody, readable,
   stateMeaning, wentBack, when,
 } from '../src/pages/regchange/sources.ts'
 
@@ -17,12 +17,12 @@ const AT = '2026-12-26T09:00:00.000000Z'
 const SOURCE = {
   id: 'us-ny-tax-186-e', title: 'New York Tax Law section 186-e', authority: 'New York', citation: '186-e', jurisdiction: 'US-NY',
   url: 'https://example.invalid/186-e', expectedText: '186-e', rules: ['us-ny.excise-186e'], priority: 'P1', owner: 'NOT ASSIGNED',
-  everyDays: 7, graceDays: 7, state: 'UNKNOWN',
+  everyDays: 7, graceDays: 7, state: 'UNKNOWN', overdue: true, pauseVersion: 0,
 }
-const check = (outcome, over = {}) => ({ id: 'c1', sourceId: SOURCE.id, outcome, reason: 'the reason given', checkedAt: AT, checkedBy: 'u1', ...over })
+const check = (outcome, over = {}) => ({ id: 'c1', sourceId: SOURCE.id, outcome, reason: 'the reason given', checkedAt: AT, bySystem: false, checkedBy: 'u1', ...over })
 const alertOf = (...checks) => ({
   id: 'a1', sourceId: SOURCE.id, status: 'OPEN', version: checks.length, openedAt: AT, savedCopyReplaced: false,
-  history: checks.map((c, i) => ({ seq: i + 1, kind: i === 0 ? 'OPENED' : 'CHECKED', check: c, recordedAt: AT, recordedBy: 'u1' })),
+  history: checks.map((c, i) => ({ seq: i + 1, kind: i === 0 ? 'OPENED' : 'CHECKED', check: c, recordedAt: AT, bySystem: c.bySystem, recordedBy: c.checkedBy })),
 })
 const detail = (alert, over = {}) => html(AlertDetail, {
   alert, source: SOURCE, title: SOURCE.title, roles: ['ANALYST'], names: new Map([['u1', 'Test Reviewer']]), onReload: () => {}, onOpenChange: () => {}, onClose: () => {}, ...over,
@@ -64,7 +64,7 @@ describe('source watch', () => {
   test('the table shows the state, the last good check, the last check and an open alert', () => {
     const row = (over) => html(SourcesTable, { sources: [{ ...SOURCE, ...over }], selected: null, onSelect: () => {} })
     const never = row({})
-    for (const text of ['Unknown', '<td>Never</td>', 'Never checked', '<td>None</td>', 'every 7 days']) assert.ok(never.includes(text), text)
+    for (const text of ['Unknown', '<td>Never</td>', 'Never checked', '<td>No alert</td>', 'every 7 days', 'Overdue']) assert.ok(never.includes(text), text)
     const failed = row({ state: 'DEGRADED', lastGoodCheckAt: AT, lastCheckAt: '2026-12-27T10:30:00.000000Z', lastOutcome: 'CHECK_FAILED', openAlertId: 'a1' })
     for (const text of ['Degraded', '2026-12-26 09:00 UTC', 'Check failed', '2026-12-27 10:30 UTC', '>Open</span>']) assert.ok(failed.includes(text), text)
   })
@@ -100,8 +100,43 @@ describe('source watch', () => {
     for (const page of [null, new Uint8Array(0), new Uint8Array(PAGE_LIMIT + 1)]) assert.ok('invalid' in checkBody('PAGE', page))
   })
 
-  test('sources that were never read, are overdue or failed need a check', () => {
-    assert.deepEqual(['HEALTHY', 'DEGRADED', 'STALE', 'UNKNOWN', 'SUSPENDED'].filter((state) => needsCheck({ ...SOURCE, state })), ['DEGRADED', 'STALE', 'UNKNOWN'])
+  test('a check the system made is shown as the system\'s', () => {
+    const c = check('POSSIBLE_CHANGE', { bySystem: true, checkedBy: undefined, savedText: '2.9%', foundText: '3.1%' })
+    assert.match(detail(alertOf(c)), /Raised 2026-12-26 09:00 UTC by <span[^>]*>System<\/span>/)
+    assert.doesNotMatch(detail(alertOf(check('CHECK_FAILED'))), />System</)
+  })
+
+  test('open alerts and overdue sources are named at the top', () => {
+    const list = (sources) => ({ pack: 'p', approved: true, automatic: true, asOf: '2026-12-26T10:00:00.000000Z', sources })
+    const c = check('CHECK_FAILED', { bySystem: true, checkedBy: undefined })
+    const show = (sources, alerts = []) => html(Attention, { list: list(sources), alerts, onOpenAlert: () => {}, onOpenSource: () => {} })
+    const shown = show([{ ...SOURCE, openAlertId: 'a1' }, { ...SOURCE, id: 'b', title: 'Florida', lastGoodCheckAt: AT, lastCheckAt: '2026-12-26T09:30:00.000000Z' }], [alertOf(c)])
+    for (const text of ['1 open alert needs a person', '>New</span>', '<strong>check failed</strong>, raised 2026-12-26 09:00 UTC by the system', '2 sources are overdue',
+      'It has never been read.', 'Florida: It was last read on 2026-12-26 09:00 UTC. Later checks did not read the page.']) assert.ok(shown.includes(text), text)
+    assert.match(show([{ ...SOURCE, overdue: false }]), /No open alert and no overdue source/)
+    // A change is not hidden behind a check that failed before or after it.
+    const mixed = { ...alertOf(c, check('POSSIBLE_CHANGE', { id: 'c-differs' }), check('CHECK_FAILED')), changeCheckId: 'c-differs' }
+    assert.match(show([{ ...SOURCE, openAlertId: 'a1' }], [mixed]), /<strong>possible change<\/strong>/)
+    // An alert is named even when the alerts themselves could not be read.
+    assert.match(show([{ ...SOURCE, overdue: false, openAlertId: 'a1' }]), /1 open alert needs a person/)
+    assert.ok(isNew(alertOf(c), AT) && !isNew(alertOf(c), '2026-12-28T09:00:00.000000Z') && !isNew({ ...alertOf(c), status: 'DISMISSED' }, AT))
+  })
+
+  test('the screen says whether the system checks, and what it reads', () => {
+    assert.match(automaticText({ automatic: false }), /are off/)
+    assert.match(automaticText({ automatic: true }), /are on\. The system reads a test website.*never the official links/)
+    assert.match(automaticText({ automatic: true, trialEveryMinutes: 3 }), /trial: every source is checked about every 3 minutes/)
+    const row = html(SourcesTable, { sources: [{ ...SOURCE, nextCheckAt: '2026-12-26T09:03:00.000000Z' }], selected: null, onSelect: () => {} })
+    assert.ok(row.includes('2026-12-26 09:03 UTC'))
+  })
+
+  test('pausing and resuming ask for a reason and name the version read', () => {
+    assert.ok('invalid' in pauseBody(SOURCE, '  '))
+    assert.deepEqual(pauseBody(SOURCE, ' moving '), { expectedVersion: 0, paused: true, reason: 'moving' })
+    assert.deepEqual(pauseBody({ ...SOURCE, state: 'SUSPENDED', pauseVersion: 1 }, 'back'), { expectedVersion: 1, paused: false, reason: 'back' })
+    assert.match(html(PauseForm, { source: SOURCE, onDone: () => {} }), /Pause this source/)
+    assert.match(html(PauseForm, { source: { ...SOURCE, state: 'SUSPENDED' }, onDone: () => {} }), /Resume this source/)
+    assert.equal(stateMeaning('SUSPENDED').label, 'Paused')
     assert.equal(when(undefined), 'Never')
   })
 })

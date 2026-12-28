@@ -22,6 +22,11 @@ export function namesOf(people: readonly Person[]): Names {
   return new Map([...byId.values()].map((p) => [p.id, same(p) ? `${p.displayName.trim()} (${p.email})` : p.displayName.trim()]))
 }
 
+/** Who made a check: a person by name, or the system itself. */
+export const By = ({ bySystem, id, names }: { bySystem: boolean; id: string | undefined; names: Names }) =>
+  bySystem ? <span className="ztax-status ztax-status--neutral" title="The system made this check itself, on its schedule.">System</span>
+    : id === undefined ? <>Not recorded</> : <Who id={id} names={names} />
+
 export const Who = ({ id, names }: { id: string; names: Names }) => {
   const name = names.get(id)
   return name === undefined ? <Id value={id} /> : <span title={id}>{name}</span>

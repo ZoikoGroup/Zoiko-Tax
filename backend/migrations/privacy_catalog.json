@@ -6357,7 +6357,7 @@
       },
       "body": {
         "class": "P0",
-        "note": "A page of an official source as a person supplied it. Law and guidance, not a record about a person. Kept only after it was read in full, so a sign-in page is not kept."
+        "note": "A page of an official source as a person supplied it or the cell read it. Law and guidance, not a record about a person. Kept only after it was read in full, so a sign-in page is not kept."
       },
       "stored_at": {
         "class": "P0"
@@ -6415,7 +6415,7 @@
         "retention": "RET-EVIDENCE",
         "redaction": "NONE",
         "aiAllowed": "NONE",
-        "note": "The person who checked the source."
+        "note": "The person who checked the source. NULL when the cell read it itself."
       },
       "intake_key": {
         "class": "P0",
@@ -6486,7 +6486,7 @@
         "retention": "RET-EVIDENCE",
         "redaction": "NONE",
         "aiAllowed": "NONE",
-        "note": "The person who checked the source or closed the alert."
+        "note": "The person who checked the source or closed the alert. NULL for a check the cell made itself."
       }
     },
     "source_watch_copy": {
@@ -6521,7 +6521,7 @@
         "retention": "RET-EVIDENCE",
         "redaction": "NONE",
         "aiAllowed": "NONE",
-        "note": "The person whose check or decision saved the copy."
+        "note": "The person whose check or decision saved the copy. NULL for a first copy the cell read itself."
       }
     },
     "source_watch_suspension_event": {

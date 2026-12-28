@@ -591,6 +591,7 @@ test("the source watch calls send a check and a change under an Idempotency-Key 
 
   await client.recordSourceCheck("us-ny-tax-186-e", "k-check", { found: "NOT_THERE" });
   await client.listWatchedSources();
+  await client.setSourcePause("us-ny-tax-186-e", { expectedVersion: 0, paused: true, reason: "site moving" });
   await client.listSourceChecks("us-ny-tax-186-e", { limit: 20 });
   await client.listSourceAlerts({ limit: 5 });
   await client.getSourceAlert(alert);
@@ -602,6 +603,7 @@ test("the source watch calls send a check and a change under an Idempotency-Key 
   assert.deepEqual(calls.map((c) => `${c.init.method} ${c.url}`), [
     "POST /api/v1/watched-sources/us-ny-tax-186-e/checks",
     "GET /api/v1/watched-sources",
+    "POST /api/v1/watched-sources/us-ny-tax-186-e/pause",
     "GET /api/v1/watched-sources/us-ny-tax-186-e/checks?limit=20",
     "GET /api/v1/source-alerts?limit=5",
     `GET /api/v1/source-alerts/${alert}`,

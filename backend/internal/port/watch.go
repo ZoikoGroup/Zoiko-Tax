@@ -13,6 +13,8 @@ type SourceWatchRepository interface {
 	// Lock serializes the tenant's writes to one key for the rest of the
 	// transaction: a source, or an intake key.
 	Lock(ctx context.Context, key string) error
+	// TryLock is Lock without waiting: false when another transaction holds it.
+	TryLock(ctx context.Context, key string) (bool, error)
 
 	// Histories returns, for each source of a pack, what its state is read
 	// from. urls maps each source id to its address now: checks of an earlier
@@ -59,4 +61,11 @@ type SourceWatchRepository interface {
 	Suspensions(ctx context.Context, pack, source string) ([]watch.Suspension, error)
 	// AppendSuspension writes a source's next suspension event.
 	AppendSuspension(ctx context.Context, s watch.Suspension) error
+}
+
+// SourceReader reads a watched source's page for the cell. It is given the
+// source's id and never its official address: the only site it may contact is the
+// test site it was built for. Whatever goes wrong is the reading's problem.
+type SourceReader interface {
+	Read(ctx context.Context, source string) watch.Reading
 }

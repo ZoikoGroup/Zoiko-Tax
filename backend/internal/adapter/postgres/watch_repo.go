@@ -13,10 +13,12 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// source_watch_* — migration 000045
+// source_watch_* — migrations 000045 and 000046
 // ---------------------------------------------------------------------------
 
 const (
+	sqlWatchTryLock = `SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0))`
+
 	sqlWatchPageInsert = `INSERT INTO ztax.source_watch_page (tenant_id, sha256, body, stored_at)
 		VALUES ($1, $2, $3, $4) ON CONFLICT (tenant_id, sha256) DO NOTHING`
 
@@ -35,7 +37,8 @@ const (
 		  ON now_at.source_id = c.source_id AND now_at.source_url = c.source_url
 		WHERE c.tenant_id = $1 AND c.pack_id = $2
 		ORDER BY c.source_id, c.checked_at DESC, c.check_id DESC`
-	sqlWatchSuspended = `SELECT DISTINCT ON (source_id) source_id, suspended FROM ztax.source_watch_suspension_event
+	sqlWatchSuspended = `SELECT DISTINCT ON (source_id) source_id, seq, suspended, reason, recorded_at, recorded_by
+		FROM ztax.source_watch_suspension_event
 		WHERE tenant_id = $1 AND pack_id = $2 ORDER BY source_id, seq DESC`
 
 	sqlWatchCopyInsert = `INSERT INTO ztax.source_watch_copy (tenant_id, pack_id, source_id, seq, sha256, alert_id, saved_at, saved_by)
@@ -95,6 +98,17 @@ func (r *SourceWatchRepo) Lock(ctx context.Context, key string) error {
 	return mapError(err, "lock source watch")
 }
 
+// TryLock takes one of the tenant's source watch locks if it is free.
+func (r *SourceWatchRepo) TryLock(ctx context.Context, key string) (bool, error) {
+	tenant, err := tenantOf(ctx)
+	if err != nil {
+		return false, err
+	}
+	var got bool
+	err = r.s.db(ctx).QueryRow(ctx, sqlWatchTryLock, tenant.String()+"/watch/"+key).Scan(&got)
+	return got, mapError(err, "try to lock source watch")
+}
+
 // Histories reads what the state of each source is worked out from.
 func (r *SourceWatchRepo) Histories(ctx context.Context, pack string, urls map[string]string) (map[string]watch.History, error) {
 	tenant, err := tenantOf(ctx)
@@ -143,17 +157,16 @@ func (r *SourceWatchRepo) Histories(ctx context.Context, pack string, urls map[s
 	defer rows.Close()
 	for rows.Next() {
 		var (
-			source    string
-			suspended bool
+			s  = watch.Suspension{Pack: pack}
+			by uuid.UUID
 		)
-		if err := rows.Scan(&source, &suspended); err != nil {
+		if err := rows.Scan(&s.Source, &s.Seq, &s.Suspended, &s.Reason, &s.At, &by); err != nil {
 			return nil, mapError(err, "scan source suspension")
 		}
-		if suspended {
-			h := out[source]
-			h.Suspended = true
-			out[source] = h
-		}
+		s.At, s.By = s.At.UTC(), id.NewUserID(by)
+		h := out[s.Source]
+		h.Suspension = s
+		out[s.Source] = h
 	}
 	return out, mapError(rows.Err(), "read source suspensions")
 }
@@ -180,9 +193,19 @@ func (r *SourceWatchRepo) SaveCheck(ctx context.Context, c watch.Check, page []b
 		before, after = &c.Old, &c.New
 	}
 	_, err = r.s.db(ctx).Exec(ctx, sqlWatchCheckInsert, tenant.UUID(), c.ID.UUID(), c.Pack, c.Source, c.URL, string(c.Outcome),
-		c.Reason, optString(c.ReceivedSHA256), optString(c.PageSHA256), before, after, c.CheckedAt.UTC(), c.CheckedBy.UUID(),
+		c.Reason, optString(c.ReceivedSHA256), optString(c.PageSHA256), before, after, c.CheckedAt.UTC(), watchActor(c.CheckedBy),
 		c.IntakeKey, c.IntakeHash.String())
 	return mapError(err, "insert source watch check")
+}
+
+// watchActor is who acted, NULL for the cell itself.
+func watchActor(by id.UserID) *uuid.UUID { return regChangeUUID(by.UUID(), by.IsZero()) }
+
+func watchActorOf(by *uuid.UUID) id.UserID {
+	if by == nil {
+		return id.UserID{}
+	}
+	return id.NewUserID(*by)
 }
 
 // Check returns one check.
@@ -249,7 +272,8 @@ func (r *SourceWatchRepo) readChecks(ctx context.Context, where string, args ...
 	for rows.Next() {
 		var (
 			c                             = watch.Check{TenantID: tenant}
-			cid, by                       uuid.UUID
+			cid                           uuid.UUID
+			by                            *uuid.UUID
 			outcome, hash                 string
 			received, page, before, after *string
 		)
@@ -257,7 +281,7 @@ func (r *SourceWatchRepo) readChecks(ctx context.Context, where string, args ...
 			&c.CheckedAt, &by, &c.IntakeKey, &hash); err != nil {
 			return nil, mapError(err, "scan source watch check")
 		}
-		c.ID, c.CheckedBy, c.Outcome, c.CheckedAt = id.NewWatchCheckID(cid), id.NewUserID(by), watch.Outcome(outcome), c.CheckedAt.UTC()
+		c.ID, c.CheckedBy, c.Outcome, c.CheckedAt = id.NewWatchCheckID(cid), watchActorOf(by), watch.Outcome(outcome), c.CheckedAt.UTC()
 		c.ReceivedSHA256, c.PageSHA256, c.Old, c.New = deref(received), deref(page), deref(before), deref(after)
 		if c.IntakeHash, err = regChangeDigest(hash, "source check intake hash"); err != nil {
 			return nil, err
@@ -284,7 +308,7 @@ func (r *SourceWatchRepo) Copy(ctx context.Context, pack, source string) (watch.
 	var (
 		c     = watch.Copy{Pack: pack, Source: source}
 		alert *uuid.UUID
-		by    uuid.UUID
+		by    *uuid.UUID
 		body  []byte
 	)
 	if err := rows.Scan(&c.Seq, &c.SHA256, &alert, &c.SavedAt, &by, &body); err != nil {
@@ -293,7 +317,7 @@ func (r *SourceWatchRepo) Copy(ctx context.Context, pack, source string) (watch.
 	if alert != nil {
 		c.Alert = id.NewWatchAlertID(*alert)
 	}
-	c.SavedAt, c.SavedBy = c.SavedAt.UTC(), id.NewUserID(by)
+	c.SavedAt, c.SavedBy = c.SavedAt.UTC(), watchActorOf(by)
 	return c, body, true, nil
 }
 
@@ -304,7 +328,7 @@ func (r *SourceWatchRepo) SaveCopy(ctx context.Context, c watch.Copy) error {
 		return err
 	}
 	_, err = r.s.db(ctx).Exec(ctx, sqlWatchCopyInsert, tenant.UUID(), c.Pack, c.Source, c.Seq, c.SHA256,
-		regChangeUUID(c.Alert.UUID(), c.Alert.IsZero()), c.SavedAt.UTC(), c.SavedBy.UUID())
+		regChangeUUID(c.Alert.UUID(), c.Alert.IsZero()), c.SavedAt.UTC(), watchActor(c.SavedBy))
 	return mapError(err, "insert saved copy")
 }
 
@@ -326,13 +350,14 @@ func (r *SourceWatchRepo) CopiesByAlert(ctx context.Context, alertIDs []id.Watch
 	out := map[id.WatchAlertID]watch.Copy{}
 	for rows.Next() {
 		var (
-			c         watch.Copy
-			alert, by uuid.UUID
+			c     watch.Copy
+			alert uuid.UUID
+			by    *uuid.UUID
 		)
 		if err := rows.Scan(&c.Pack, &c.Source, &c.Seq, &c.SHA256, &alert, &c.SavedAt, &by); err != nil {
 			return nil, mapError(err, "scan saved copy of an alert")
 		}
-		c.Alert, c.SavedAt, c.SavedBy = id.NewWatchAlertID(alert), c.SavedAt.UTC(), id.NewUserID(by)
+		c.Alert, c.SavedAt, c.SavedBy = id.NewWatchAlertID(alert), c.SavedAt.UTC(), watchActorOf(by)
 		out[c.Alert] = c
 	}
 	return out, mapError(rows.Err(), "read saved copies of alerts")
@@ -364,7 +389,7 @@ func (r *SourceWatchRepo) AppendAlertEvent(ctx context.Context, alertID id.Watch
 	}
 	_, err = r.s.db(ctx).Exec(ctx, sqlWatchAlertEventInsert, tenant.UUID(), alertID.UUID(), e.Seq, string(e.Kind),
 		regChangeUUID(e.Check.UUID(), e.Check.IsZero()), regChangeUUID(e.Change.UUID(), e.Change.IsZero()), optString(e.Reason),
-		e.At.UTC(), e.By.UUID())
+		e.At.UTC(), watchActor(e.By))
 	return mapError(err, "insert source watch alert event")
 }
 
@@ -438,15 +463,16 @@ func (r *SourceWatchRepo) readAlerts(ctx context.Context, where string, args ...
 	for rows.Next() {
 		var (
 			e             watch.AlertEvent
-			aid, by       uuid.UUID
+			aid           uuid.UUID
 			kind          string
 			check, change *uuid.UUID
+			by            *uuid.UUID
 			reason        *string
 		)
 		if err := rows.Scan(&aid, &e.Seq, &kind, &check, &change, &reason, &e.At, &by); err != nil {
 			return nil, mapError(err, "scan source watch alert event")
 		}
-		e.Kind, e.Reason, e.At, e.By = watch.AlertEventKind(kind), deref(reason), e.At.UTC(), id.NewUserID(by)
+		e.Kind, e.Reason, e.At, e.By = watch.AlertEventKind(kind), deref(reason), e.At.UTC(), watchActorOf(by)
 		if check != nil {
 			e.Check = id.NewWatchCheckID(*check)
 		}

@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -14,6 +15,7 @@ import (
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/id"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/regchange"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/registration"
+	"github.com/zoikogroup/zoikotax/backend/internal/domain/security"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/watch"
 	"github.com/zoikogroup/zoikotax/backend/internal/platform/canonical"
 	"github.com/zoikogroup/zoikotax/backend/internal/platform/clock"
@@ -22,16 +24,16 @@ import (
 	"github.com/zoikogroup/zoikotax/backend/internal/sourcewatch"
 )
 
-// Manual source watch. What is watched comes from content/watch/<pack>.json,
-// read once at startup; what a person's checks found is the tenant's own.
+// Source watch. What is watched comes from content/watch/<pack>.json, read once
+// at startup; what the checks found is the tenant's own.
 //
 // The service writes its own tables, and records a regulatory change through that
 // service. It holds no decision, rule or content writer, so nothing here changes a
-// tax result, and it makes no request to any source: the person who looked
-// supplies the page.
+// tax result. The person who looked supplies the page; a SourceWatcher
+// (watch_automatic.go) reads it for the cell and records it here in the same way.
 //
 // OPERATOR, ANALYST and AUDITOR read it and OPERATOR and ANALYST record a check,
-// as with the regulatory change feed it leads to.
+// as with the regulatory change feed it leads to. ANALYST pauses a source.
 
 // SourceWatchService serves the watched sources, their checks and their alerts.
 type SourceWatchService struct {
@@ -41,6 +43,7 @@ type SourceWatchService struct {
 	tx      port.TxManager
 	clock   clock.Clock
 	ids     idgen.Generator
+	auto    AutomaticWatch
 }
 
 // NewSourceWatchService wires the service. A zero list is a cell that watches
@@ -58,8 +61,12 @@ type WatchedSource struct {
 	Limit   watch.Limit
 	History watch.History
 	State   watch.State
+	// Overdue is a source without a good check for longer than its limit.
+	Overdue bool
 	// OpenAlert is the source's open alert, zero for none.
 	OpenAlert id.WatchAlertID
+	// NextCheck is when the cell reads it next, zero when it does not.
+	NextCheck time.Time
 }
 
 // WatchView is a pack's watched sources at a moment.
@@ -71,22 +78,26 @@ type WatchView struct {
 	Note     string
 	At       time.Time
 	Sources  []WatchedSource
+	// Automatic reports whether the cell checks these sources itself.
+	Automatic bool
+	// TrialEvery replaces every limit during a trial, zero for none.
+	TrialEvery time.Duration
 }
 
 // Sources lists the watched sources with their states, in the list's order.
 func (s *SourceWatchService) Sources(ctx context.Context) (WatchView, error) {
-	if _, err := requireRoleOrSystem(ctx, regChangeReaders...); err != nil {
+	sc, err := requireRoleOrSystem(ctx, regChangeReaders...)
+	if err != nil {
 		return WatchView{}, err
 	}
 	out := WatchView{Pack: s.list.Pack, Approved: s.list.Approved, Note: s.list.Note, At: s.now()}
 	if len(s.list.Sources) == 0 {
 		return out, nil
 	}
-	urls := make(map[string]string, len(s.list.Sources))
-	for _, src := range s.list.Sources {
-		urls[src.ID] = src.URL
+	if out.Automatic = s.auto.covers(sc.Tenant()); out.Automatic {
+		out.TrialEvery = s.auto.TrialEvery
 	}
-	histories, err := s.store.Histories(ctx, s.list.Pack, urls)
+	histories, err := s.histories(ctx, s.list.Sources...)
 	if err != nil {
 		return WatchView{}, err
 	}
@@ -99,11 +110,26 @@ func (s *SourceWatchService) Sources(ctx context.Context) (WatchView, error) {
 		alerts[a.Source] = a.ID
 	}
 	for _, src := range s.list.Sources {
-		h, limit := histories[src.ID], s.list.Limits[src.Priority]
-		out.Sources = append(out.Sources, WatchedSource{Source: src, Limit: limit, History: h, State: h.StateAt(limit, out.At),
-			OpenAlert: alerts[src.ID]})
+		h, limit := histories[src.ID], s.limit(sc.Tenant(), src)
+		w := WatchedSource{Source: src, Limit: s.list.Limits[src.Priority], History: h, State: h.StateAt(limit, out.At),
+			Overdue: h.Overdue(limit, out.At), OpenAlert: alerts[src.ID]}
+		if next, reads := h.NextCheck(limit, s.auto.early()); out.Automatic && reads {
+			// One that is due already is read on the next pass, so about now.
+			if w.NextCheck = next; next.Before(out.At) {
+				w.NextCheck = out.At
+			}
+		}
+		out.Sources = append(out.Sources, w)
 	}
 	return out, nil
+}
+
+func (s *SourceWatchService) histories(ctx context.Context, sources ...watch.Source) (map[string]watch.History, error) {
+	urls := make(map[string]string, len(sources))
+	for _, src := range sources {
+		urls[src.ID] = src.URL
+	}
+	return s.store.Histories(ctx, s.list.Pack, urls)
 }
 
 // ---------------------------------------------------------------------------
@@ -188,6 +214,10 @@ func (s *SourceWatchService) RecordCheck(ctx context.Context, in CheckInput) (Ch
 	if err := checkIntakeKey(key); err != nil {
 		return CheckView{}, false, err
 	}
+	if strings.HasPrefix(key, automaticKey) {
+		return CheckView{}, false, errs.Invalid("Idempotency-Key", errs.ReasonInvalidValue,
+			"An Idempotency-Key that starts with automatic/ is kept for the checks the system makes. Nothing was recorded.")
+	}
 	src, err := s.source(in.Source)
 	if err != nil {
 		return CheckView{}, false, err
@@ -196,18 +226,9 @@ func (s *SourceWatchService) RecordCheck(ctx context.Context, in CheckInput) (Ch
 	if err != nil {
 		return CheckView{}, false, err
 	}
-	c := watch.Check{TenantID: sc.Tenant(), Pack: s.list.Pack, Source: src.ID, URL: src.URL, CheckedBy: sc.Subject(), IntakeKey: key}
-	if len(latest.Body) > 0 {
-		sum := sha256.Sum256(latest.Body)
-		c.ReceivedSHA256 = hex.EncodeToString(sum[:])
-	}
-	if c.IntakeHash, err = canonical.Sum(canonical.Object(
-		canonical.F("pack", canonical.String(c.Pack)),
-		canonical.F("source", canonical.String(c.Source)),
-		canonical.F("found", canonical.String(string(in.Found))),
-		canonical.F("page", canonical.OptString(c.ReceivedSHA256)),
-	)); err != nil {
-		return CheckView{}, false, internal(err, "The check could not be hashed.")
+	c, err := s.newCheck(sc, src, key, string(in.Found), latest.Body)
+	if err != nil {
+		return CheckView{}, false, err
 	}
 
 	var created bool
@@ -237,6 +258,26 @@ func (s *SourceWatchService) RecordCheck(ctx context.Context, in CheckInput) (Ch
 	}
 	v, err := s.checkView(ctx, c)
 	return v, created, err
+}
+
+// newCheck is a check before it is compared. Its subject is the person who
+// looked, and nobody for the cell.
+func (s *SourceWatchService) newCheck(sc security.Context, src watch.Source, key, found string, page []byte) (watch.Check, error) {
+	c := watch.Check{TenantID: sc.Tenant(), Pack: s.list.Pack, Source: src.ID, URL: src.URL, CheckedBy: sc.Subject(), IntakeKey: key}
+	if len(page) > 0 {
+		sum := sha256.Sum256(page)
+		c.ReceivedSHA256 = hex.EncodeToString(sum[:])
+	}
+	var err error
+	if c.IntakeHash, err = canonical.Sum(canonical.Object(
+		canonical.F("pack", canonical.String(c.Pack)),
+		canonical.F("source", canonical.String(c.Source)),
+		canonical.F("found", canonical.String(found)),
+		canonical.F("page", canonical.OptString(c.ReceivedSHA256)),
+	)); err != nil {
+		return watch.Check{}, internal(err, "The check could not be hashed.")
+	}
+	return c, nil
 }
 
 // check compares, and writes the check with the copy or alert that follows.
@@ -367,6 +408,90 @@ func (s *SourceWatchService) Checks(ctx context.Context, sourceID string, limit 
 		return nil, err
 	}
 	return s.store.Checks(ctx, s.list.Pack, src.ID, limit)
+}
+
+// ---------------------------------------------------------------------------
+// pausing a source
+// ---------------------------------------------------------------------------
+
+// maxReason is the longest reason a person gives, in characters.
+const maxReason = 2000
+
+func reasonGiven(reason, missing string) (string, error) {
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		return "", errs.Invalid("reason", errs.ReasonMissingField, missing+" Nothing was recorded.")
+	}
+	if utf8.RuneCountInString(reason) > maxReason {
+		return "", errs.Invalid("reason", errs.ReasonInvalidValue, "A reason is at most 2000 characters. Nothing was recorded.")
+	}
+	return reason, nil
+}
+
+// SuspensionInput pauses a source or resumes it.
+type SuspensionInput struct {
+	Suspended bool
+	Reason    string
+	// Version is how many times the source had been paused or resumed when the
+	// person decided.
+	Version int
+}
+
+// Suspend pauses a source, so that the cell does not read it and it is not
+// overdue, or resumes it. A pause closes no alert. changed is false when the same
+// request had already been recorded.
+func (s *SourceWatchService) Suspend(ctx context.Context, sourceID string, in SuspensionInput) (WatchedSource, bool, error) {
+	sc, err := requirePerson(ctx, regChangeSpecialists...)
+	if err != nil {
+		return WatchedSource{}, false, err
+	}
+	reason, err := reasonGiven(in.Reason, "A source is paused or resumed with a reason.")
+	if err != nil {
+		return WatchedSource{}, false, err
+	}
+	src, err := s.source(sourceID)
+	if err != nil {
+		return WatchedSource{}, false, err
+	}
+	var changed bool
+	err = s.inTx(ctx, func(ctx context.Context) error {
+		// The lock a check takes: once a pause is recorded, no check the cell
+		// had under way is.
+		if err := s.store.Lock(ctx, "source/"+s.list.Pack+"/"+src.ID); err != nil {
+			return err
+		}
+		history, err := s.store.Suspensions(ctx, s.list.Pack, src.ID)
+		if err != nil {
+			return err
+		}
+		var last watch.Suspension
+		if len(history) > 0 {
+			last = history[len(history)-1]
+		}
+		if last.Seq == in.Version+1 && last.By == sc.Subject() && last.Suspended == in.Suspended && last.Reason == reason {
+			return nil
+		}
+		if last.Seq != in.Version || last.Suspended == in.Suspended {
+			now := "in use"
+			if last.Suspended {
+				now = "paused"
+			}
+			return errs.New(errs.CategoryConflict, registration.ReasonVersionConflict, "This source is already "+now+
+				", or someone paused or resumed it after you read it. Nothing was recorded.")
+		}
+		changed = true
+		return s.store.AppendSuspension(ctx, watch.Suspension{Pack: s.list.Pack, Source: src.ID, Seq: last.Seq + 1,
+			Suspended: in.Suspended, Reason: reason, At: s.now(), By: sc.Subject()})
+	})
+	if err != nil {
+		return WatchedSource{}, false, err
+	}
+	v, err := s.Sources(ctx)
+	if err != nil {
+		return WatchedSource{}, false, err
+	}
+	i := slices.IndexFunc(v.Sources, func(w WatchedSource) bool { return w.ID == src.ID })
+	return v.Sources[i], changed, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -546,21 +671,15 @@ func firstSeen(v AlertView, sha256 string) time.Time {
 	return time.Time{}
 }
 
-// maxDismissal is the longest reason, in characters.
-const maxDismissal = 2000
-
 // DismissAlert closes an open alert with a reason and no change. closed is false
 // when the same request had already closed it.
 func (s *SourceWatchService) DismissAlert(ctx context.Context, alertID id.WatchAlertID, reason string, in AlertClosing) (AlertView, bool, error) {
 	if _, err := requirePerson(ctx, regChangeSpecialists...); err != nil {
 		return AlertView{}, false, err
 	}
-	reason = strings.TrimSpace(reason)
-	if reason == "" {
-		return AlertView{}, false, errs.Invalid("reason", errs.ReasonMissingField, "An alert is dismissed with a reason. Nothing was recorded.")
-	}
-	if utf8.RuneCountInString(reason) > maxDismissal {
-		return AlertView{}, false, errs.Invalid("reason", errs.ReasonInvalidValue, "A reason is at most 2000 characters. Nothing was recorded.")
+	reason, err := reasonGiven(reason, "An alert is dismissed with a reason.")
+	if err != nil {
+		return AlertView{}, false, err
 	}
 	return s.closeAlert(ctx, alertID, in, func(context.Context, AlertView) (watch.AlertEvent, error) {
 		return watch.AlertEvent{Kind: watch.AlertDismissal, Reason: reason}, nil

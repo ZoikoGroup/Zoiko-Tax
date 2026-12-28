@@ -41,6 +41,16 @@ func (o Outcome) RaisesAlert() bool { return o != FirstCopy && o != Unchanged &&
 // copy, and a page that may have changed, which an alert is closed on.
 func (o Outcome) KeepsPage() bool { return o == FirstCopy || o == PossibleChange }
 
+// Reading is what the cell met when it read a source itself.
+type Reading struct {
+	// Problem says why the page was not read in full, and is empty when it was.
+	// A reading with a problem is a failed check, whatever else it holds.
+	Problem string
+	// Status is the HTTP status, and Body the whole page of a 200.
+	Status int
+	Body   []byte
+}
+
 // Check is one look at a source. It is never altered.
 type Check struct {
 	ID       id.WatchCheckID
@@ -57,8 +67,9 @@ type Check struct {
 	ReceivedSHA256 string
 	PageSHA256     string
 	// Old and New are the content around the difference of a possible change.
-	Old, New   string
-	CheckedAt  time.Time
+	Old, New  string
+	CheckedAt time.Time
+	// CheckedBy is the person who looked, zero when the cell did.
 	CheckedBy  id.UserID
 	IntakeKey  string
 	IntakeHash canonical.Digest
@@ -74,6 +85,7 @@ type Copy struct {
 	// Alert is the closed alert the copy was accepted on, zero for the first.
 	Alert   id.WatchAlertID
 	SavedAt time.Time
+	// SavedBy is zero for a first copy the cell read.
 	SavedBy id.UserID
 }
 
@@ -97,7 +109,9 @@ const (
 
 // History is what the state of a source is read from.
 type History struct {
-	Suspended   bool
+	// Suspension is the last time a person paused or resumed the source, zero
+	// for never.
+	Suspension  Suspension
 	LastCheckAt time.Time
 	LastOutcome Outcome
 	LastGoodAt  time.Time
@@ -107,7 +121,7 @@ type History struct {
 // with no limit, or with a good check that claims to be from the future, the
 // state is Unknown and never Healthy.
 func (h History) StateAt(l Limit, now time.Time) State {
-	if h.Suspended {
+	if h.Suspension.Suspended {
 		return Suspended
 	}
 	if h.LastGoodAt.IsZero() || h.LastGoodAt.After(now) || l.Every <= 0 {
@@ -121,6 +135,34 @@ func (h History) StateAt(l Limit, now time.Time) State {
 		return Degraded
 	}
 	return Healthy
+}
+
+// Overdue reports whether the source has gone longer than its limit without a
+// good check. A failed check does not count as one, and a source never read is
+// overdue. A suspended source is not: a person said not to check it.
+func (h History) Overdue(l Limit, now time.Time) bool {
+	return !h.Suspension.Suspended &&
+		(h.LastGoodAt.IsZero() || h.LastGoodAt.After(now) || l.Every <= 0 || now.Sub(h.LastGoodAt) > l.Every)
+}
+
+// longestRetry is the longest a failed check waits to be tried again.
+const longestRetry = 24 * time.Hour
+
+// NextCheck is when the cell reads the source itself, and false when it does
+// not. A source never checked is read at once, which is the zero time. After a
+// good check the next is early before the limit, so that a source read on time
+// is never overdue. After a failed one it is half the limit, at most a day: soon
+// enough to matter, and not a site that is down asked again and again.
+func (h History) NextCheck(l Limit, early time.Duration) (time.Time, bool) {
+	switch {
+	case h.Suspension.Suspended || l.Every <= 0:
+		return time.Time{}, false
+	case h.LastCheckAt.IsZero():
+		return time.Time{}, true
+	case !h.LastOutcome.Good():
+		return h.LastCheckAt.Add(min(l.Every/2, longestRetry)), true
+	}
+	return h.LastCheckAt.Add(l.Every - min(early, l.Every/4)), true
 }
 
 // Suspension is a person taking a source out of use, or putting it back.

@@ -305,3 +305,17 @@ func TestAnAwkwardPageIsReadQuickly(t *testing.T) {
 		}
 	}
 }
+
+// Whoever read the page can say it was not read in full. The page that came with
+// it may look right; it is still a failed check.
+func TestACaptureWithAProblemIsAFailedCheck(t *testing.T) {
+	page := []byte("<html><body><p>186-e 2.9%</p></body></html>")
+	latest := sourcewatch.Capture{Problem: "the page stopped before its end", Status: 200, Body: page}
+	for name, got := range map[string]sourcewatch.Result{
+		"compared": sourcewatch.Compare(page, latest, "186-e"), "first": sourcewatch.First(latest, "186-e"),
+	} {
+		if got.Outcome != sourcewatch.CheckFailed || got.Reason != latest.Problem {
+			t.Errorf("%s: %+v", name, got)
+		}
+	}
+}

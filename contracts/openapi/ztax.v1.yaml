@@ -141,7 +141,7 @@ tags:
   - name: regulatory-changes
     description: Regulatory change intelligence (Engineering Doc 03 WF-05, WF-09; Sidebar WF-02) — the change feed with triage and disposition, deterministic tax impact assessment against the active content and the tenant's own records, and review recommendations a specialist recommends and a different person independently reviews. Advisory only — nothing here publishes content or changes a tax result.
   - name: source-watch
-    description: The manual source watch — the official pages behind the tax rules, how recently each was checked, the checks people recorded and the alerts they raised. The cell reads no website and runs no timer; a person supplies the page they found. Nothing here changes content or a tax result.
+    description: The source watch — the official pages behind the tax rules, how recently each was checked, the checks and the alerts they raised. A person supplies the page they found. A development cell may also be set to check on a timer, and then reads a test website only; no cell reads an official website. Nothing here changes content or a tax result.
   - name: erp
     description: The ERP journal bridge — sealed export batches of posted subledger journals, mapped onto the customer's chart of accounts, dispatched through the transactional outbox, with transport receipt kept apart from GL posting — and the subledger-to-GL reconciliation (R6). ZoikoTax is not the customer's general ledger and connects to no real ERP here; the ERP's answers and balances are recorded with their evidence.
   - name: ctc
@@ -15093,6 +15093,11 @@ paths:
         is `false` while the list's priorities and limits are placeholders the
         Tax Lead has not approved, and `note` says so. A cell that loads no watch
         list answers an empty list with no `pack`: it watches nothing.
+
+        `overdue` is a source without a good check for longer than its limit; a
+        failed check does not count, and a paused source is not overdue.
+        `automatic` is `true` when the cell checks the sources itself, each at its
+        `nextCheckAt`.
       responses:
         "200":
           description: The watched sources.
@@ -15107,6 +15112,7 @@ paths:
                     approved: false
                     note: PLACEHOLDER, NOT APPROVED BY THE TAX LEAD.
                     asOf: "2026-12-26T09:05:00.000000Z"
+                    automatic: false
                     sources:
                       - id: us-ny-tax-186-e
                         title: "New York Tax Law section 186-e"
@@ -15121,6 +15127,8 @@ paths:
                         everyDays: 7
                         graceDays: 7
                         state: HEALTHY
+                        overdue: false
+                        pauseVersion: 0
                         lastCheckAt: "2026-12-26T09:00:00.000000Z"
                         lastOutcome: POSSIBLE_CHANGE
                         lastGoodCheckAt: "2026-12-26T09:00:00.000000Z"
@@ -15138,8 +15146,9 @@ paths:
       description: |
         `OPERATOR`, `ANALYST` or `AUDITOR`.
 
-        The checks people recorded for the source, newest first, the failed ones
-        included.
+        The checks recorded for the source, newest first, the failed ones
+        included. One with `bySystem` was made by the cell itself, and has no
+        `checkedBy`.
       parameters:
         - $ref: "#/components/parameters/WatchedSourceId"
         - $ref: "#/components/parameters/Limit"
@@ -15154,7 +15163,7 @@ paths:
                   summary: A failed check
                   value:
                     checks:
-                      - { id: 01920e40-1a2b-7c3d-8e4f-5a6b7c8d9e01, sourceId: us-ny-tax-186-e, outcome: CHECK_FAILED, reason: the latest page asks for a password, receivedSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08, checkedAt: "2026-12-26T09:00:00.000000Z", checkedBy: 01920a4c-0000-7000-8000-0000000000a1 }
+                      - { id: 01920e40-1a2b-7c3d-8e4f-5a6b7c8d9e01, sourceId: us-ny-tax-186-e, outcome: CHECK_FAILED, reason: the latest page asks for a password, receivedSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08, checkedAt: "2026-12-26T09:00:00.000000Z", bySystem: false, checkedBy: 01920a4c-0000-7000-8000-0000000000a1 }
         "400": { $ref: "#/components/responses/Validation" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -15169,7 +15178,7 @@ paths:
         `OPERATOR` or `ANALYST`, signed in as themselves.
 
         Compares the page the person supplies with the source's saved copy and
-        records the outcome. The cell fetches nothing itself. The first page read
+        records the outcome. This request makes the cell fetch nothing. The first page read
         in full is `FIRST_COPY` and becomes the saved copy; no later check
         replaces it. `UNCHANGED` is a page identical byte for byte and
         `LAYOUT_ONLY` one that differs only in ways that cannot change what it
@@ -15184,7 +15193,8 @@ paths:
 
         **Idempotent on the `Idempotency-Key`**: the same key and request return
         the check with `200`; the same key with a different request is
-        `409 IDEMPOTENCY_KEY_REUSE`.
+        `409 IDEMPOTENCY_KEY_REUSE`. A key that starts with `automatic/` is `400`:
+        those are the cell's own checks.
       parameters:
         - $ref: "#/components/parameters/WatchedSourceId"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -15200,6 +15210,72 @@ paths:
       responses:
         "201": { $ref: "#/components/responses/SourceCheckResult" }
         "200": { $ref: "#/components/responses/SourceCheckResult" }
+        "400": { $ref: "#/components/responses/Validation" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/watched-sources/{sourceId}/pause:
+    post:
+      operationId: setSourcePause
+      tags: [source-watch]
+      summary: Pause a watched source, or resume it
+      description: |
+        `ANALYST`, signed in as themselves, with a reason.
+
+        The cell does not read a paused source, and its state is `SUSPENDED`. A
+        pause closes no alert, and a person may still record a check.
+        `expectedVersion` is the source's `pauseVersion` the person read. When
+        somebody paused or resumed it since, or it already is as asked, the
+        answer is `409 VERSION_CONFLICT` and nothing is recorded. The same request
+        by the same person, sent again, returns the source with `200`.
+      parameters:
+        - $ref: "#/components/parameters/WatchedSourceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SourcePauseRequest" }
+            examples:
+              default:
+                summary: Pause a source whose site is being rebuilt
+                value:
+                  expectedVersion: 0
+                  paused: true
+                  reason: The authority is moving its website this week.
+      responses:
+        "200":
+          description: The source as it is now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchedSource" }
+              examples:
+                default:
+                  summary: A paused source
+                  value:
+                    id: us-ny-tax-186-e
+                    title: "New York Tax Law section 186-e"
+                    authority: "New York State Senate, Consolidated Laws"
+                    citation: "N.Y. Tax Law §186-e"
+                    jurisdiction: US-NY
+                    url: "https://www.nysenate.gov/legislation/laws/TAX/186-E"
+                    expectedText: 186-e
+                    rules: ["us-ny.excise-186e"]
+                    priority: P1
+                    owner: NOT ASSIGNED
+                    everyDays: 7
+                    graceDays: 7
+                    state: SUSPENDED
+                    overdue: false
+                    pauseVersion: 1
+                    lastPause:
+                      paused: true
+                      reason: The authority is moving its website this week.
+                      recordedAt: "2026-12-26T09:00:00.000000Z"
+                      recordedBy: 01920a4c-0000-7000-8000-0000000000a1
         "400": { $ref: "#/components/responses/Validation" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -28276,7 +28352,7 @@ components:
       title: WatchedSource
       description: One official page that is watched, with its state now.
       additionalProperties: false
-      required: [id, title, authority, citation, jurisdiction, url, expectedText, rules, priority, owner, everyDays, graceDays, state]
+      required: [id, title, authority, citation, jurisdiction, url, expectedText, rules, priority, owner, everyDays, graceDays, state, overdue, pauseVersion]
       properties:
         id: { $ref: "#/components/schemas/WatchedSourceId" }
         title: { $ref: "#/components/schemas/SourceWatchText" }
@@ -28308,12 +28384,59 @@ components:
         lastOutcome: { $ref: "#/components/schemas/SourceCheckOutcome" }
         lastGoodCheckAt: { $ref: "#/components/schemas/Timestamp" }
         openAlertId: { $ref: "#/components/schemas/SourceAlertId" }
+        overdue:
+          x-ztax-privacy: { class: P0 }
+          type: boolean
+          description: Whether the source went longer than its limit without a good check, or was never read.
+        nextCheckAt:
+          description: When the cell reads the source next. Absent when it does not.
+          allOf: [{ $ref: "#/components/schemas/Timestamp" }]
+        pauseVersion:
+          x-ztax-privacy: { class: P0 }
+          type: integer
+          format: int32
+          minimum: 0
+          description: How many times the source was paused or resumed. The next request names it.
+        lastPause: { $ref: "#/components/schemas/SourcePause" }
+
+    SourcePause:
+      type: object
+      title: SourcePause
+      description: The last time a person paused the source or resumed it.
+      additionalProperties: false
+      required: [paused, reason, recordedAt, recordedBy]
+      properties:
+        paused:
+          x-ztax-privacy: { class: P0 }
+          type: boolean
+          description: Whether it was paused, rather than resumed.
+        reason: { $ref: "#/components/schemas/EvidenceText" }
+        recordedAt: { $ref: "#/components/schemas/Timestamp" }
+        recordedBy: { $ref: "#/components/schemas/EvidenceActor" }
+
+    SourcePauseRequest:
+      type: object
+      title: SourcePauseRequest
+      additionalProperties: false
+      required: [expectedVersion, paused, reason]
+      properties:
+        expectedVersion:
+          x-ztax-privacy: { class: P0 }
+          type: integer
+          format: int32
+          minimum: 0
+          description: The source's pauseVersion read.
+        paused:
+          x-ztax-privacy: { class: P0 }
+          type: boolean
+          description: Whether to pause the source, rather than resume it.
+        reason: { $ref: "#/components/schemas/EvidenceText" }
 
     WatchedSourceList:
       type: object
       title: WatchedSourceList
       additionalProperties: false
-      required: [approved, asOf, sources]
+      required: [approved, asOf, automatic, sources]
       properties:
         pack: { $ref: "#/components/schemas/SourceWatchText" }
         approved:
@@ -28322,6 +28445,16 @@ components:
           description: Whether the Tax Lead approved the list's priorities and limits.
         note: { $ref: "#/components/schemas/SourceWatchText" }
         asOf: { $ref: "#/components/schemas/Timestamp" }
+        automatic:
+          x-ztax-privacy: { class: P0 }
+          type: boolean
+          description: Whether the cell checks these sources itself. It reads a test website, never an official one.
+        trialEveryMinutes:
+          x-ztax-privacy: { class: P0 }
+          type: integer
+          format: int32
+          minimum: 1
+          description: During a trial, the limit in minutes used for every source in place of its everyDays and graceDays.
         sources:
           type: array
           items: { $ref: "#/components/schemas/WatchedSource" }
@@ -28343,9 +28476,9 @@ components:
     SourceCheck:
       type: object
       title: SourceCheck
-      description: One look at a watched source by a person, and what it found.
+      description: One look at a watched source, by a person or by the cell itself, and what it found.
       additionalProperties: false
-      required: [id, sourceId, outcome, reason, checkedAt, checkedBy]
+      required: [id, sourceId, outcome, reason, checkedAt, bySystem]
       properties:
         id: { $ref: "#/components/schemas/SourceCheckId" }
         sourceId: { $ref: "#/components/schemas/WatchedSourceId" }
@@ -28355,6 +28488,10 @@ components:
         savedText: { $ref: "#/components/schemas/SourcePageText" }
         foundText: { $ref: "#/components/schemas/SourcePageText" }
         checkedAt: { $ref: "#/components/schemas/Timestamp" }
+        bySystem:
+          x-ztax-privacy: { class: P0 }
+          type: boolean
+          description: Whether the cell made the check itself. If so there is no checkedBy.
         checkedBy: { $ref: "#/components/schemas/EvidenceActor" }
 
     SourceCheckList:
@@ -28380,7 +28517,7 @@ components:
       type: object
       title: SourceAlertEvent
       additionalProperties: false
-      required: [seq, kind, recordedAt, recordedBy]
+      required: [seq, kind, recordedAt, bySystem]
       properties:
         seq:
           x-ztax-privacy: { class: P0 }
@@ -28392,6 +28529,10 @@ components:
         changeId: { $ref: "#/components/schemas/RegulatoryChangeId" }
         reason: { $ref: "#/components/schemas/EvidenceText" }
         recordedAt: { $ref: "#/components/schemas/Timestamp" }
+        bySystem:
+          x-ztax-privacy: { class: P0 }
+          type: boolean
+          description: Whether it follows from a check the cell made itself. If so there is no recordedBy.
         recordedBy: { $ref: "#/components/schemas/EvidenceActor" }
 
     SourceAlert:
@@ -28556,7 +28697,7 @@ components:
       x-ztax-privacy: { class: P0 }
       type: string
       title: RegulatoryChangeDetector
-      description: Human legal intake, or a watcher's alert a person recorded. No watcher is connected to this cell.
+      description: Human legal intake, or a source watch alert a person recorded.
       enum: [HUMAN, MONITOR]
 
     RegulatoryChangeEventKind:

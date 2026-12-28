@@ -1364,6 +1364,12 @@
       "public": false
     },
     {
+      "method": "POST",
+      "path": "/v1/watched-sources/{sourceId}/pause",
+      "operationId": "setSourcePause",
+      "public": false
+    },
+    {
       "method": "GET",
       "path": "/v1/webhooks",
       "operationId": "listWebhooks",

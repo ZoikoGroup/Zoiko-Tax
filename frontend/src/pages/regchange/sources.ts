@@ -2,7 +2,7 @@ import type { components } from '@zoikotax/sdk'
 
 import { codes, isKind, type ServiceFamily } from './model'
 
-// The manual source watch: what its words mean on the screen. A failed check is
+// The source watch: what its words mean on the screen. A failed check is
 // never worded as "no change", and an outcome this app does not know is worded as
 // something a person has to look at.
 
@@ -24,14 +24,22 @@ export interface Meaning {
 export const NOT_APPROVED =
   'This watch list is not approved. Its priorities and time limits are placeholders until the Tax Lead approves them.'
 export const SAMPLES_ONLY =
-  'Sample pages only. This screen does not read any website: you upload the page. Copies of real official pages are refused until Legal agrees that they may be kept.'
+  'Sample pages only. Here you upload the page yourself. Copies of real official pages are refused until Legal agrees that they may be kept.'
+
+/** Whether the system checks the sources itself, and what it reads. */
+export function automaticText(list: Pick<WatchedSourceList, 'automatic' | 'trialEveryMinutes'>): string {
+  if (!list.automatic) return 'Automatic checks are off. A source is checked only when a person checks it.'
+  const every = list.trialEveryMinutes
+  return `Automatic checks are on. The system reads a test website with sample pages, never the official links shown here.${
+    every === undefined ? '' : ` This is a trial: every source is checked about every ${every} ${every === 1 ? 'minute' : 'minutes'}, not on its listed time limit.`}`
+}
 
 const STATES: Partial<Record<string, Meaning>> = {
   HEALTHY: { label: 'Healthy', tone: 'ok', text: 'Read within its time limit. An open alert, if there is one, says whether the page may have changed.' },
   DEGRADED: { label: 'Degraded', tone: 'warn', text: 'A check is overdue, or the last check did not read the page.' },
   STALE: { label: 'Stale', tone: 'bad', text: 'Not read for longer than its time limit and grace time.' },
   UNKNOWN: { label: 'Unknown', tone: 'warn', text: 'The page has never been read.' },
-  SUSPENDED: { label: 'Suspended', tone: 'neutral', text: 'A person took this source out of use.' },
+  SUSPENDED: { label: 'Paused', tone: 'neutral', text: 'A person paused this source, so the system does not check it.' },
 }
 
 export const stateMeaning = (state: string): Meaning =>
@@ -80,8 +88,20 @@ export function readable(saved: string, found: string): readonly [string, string
 /** A canonical UTC timestamp to the minute. */
 export const when = (at: string | undefined) => (at === undefined ? 'Never' : `${at.slice(0, 16).replace('T', ' ')} UTC`)
 
-/** Sources that need a check: never read, overdue, or last read in vain. */
-export const needsCheck = (s: WatchedSource) => s.state !== 'HEALTHY' && s.state !== 'SUSPENDED'
+/** Why an overdue source is overdue. */
+export const overdueText = (s: WatchedSource) => (s.lastGoodCheckAt === undefined ? 'It has never been read.'
+  : `It was last read on ${when(s.lastGoodCheckAt)}.${s.lastCheckAt === s.lastGoodCheckAt ? '' : ' Later checks did not read the page.'}`)
+
+const DAY = 24 * 60 * 60 * 1000
+
+/** True for an open alert raised in the last day. */
+export const isNew = (a: SourceAlert, asOf: string) => a.status === 'OPEN' && Date.parse(asOf) - Date.parse(a.openedAt) < DAY
+
+/** What pausing or resuming a source sends, or why it cannot be sent. */
+export function pauseBody(s: WatchedSource, reason: string): S['SourcePauseRequest'] | { invalid: string } {
+  const text = reason.trim()
+  return text === '' ? { invalid: 'Give the reason.' } : { expectedVersion: s.pauseVersion, paused: s.state !== 'SUSPENDED', reason: text }
+}
 
 /** The largest page the cell takes, in bytes. */
 export const PAGE_LIMIT = 700_000
@@ -111,6 +131,12 @@ const checksOf = (a: SourceAlert): SourceCheck[] => a.history.flatMap((e) => (e.
 /** The check of an alert with this id. */
 export const pageOf = (a: SourceAlert, checkId: string | undefined): SourceCheck | undefined =>
   checkId === undefined ? undefined : checksOf(a).find((c) => c.id === checkId)
+
+/**
+ * The check that says most about an alert: the last page that differs, whatever
+ * failed before or after it, and otherwise the latest check.
+ */
+export const mainCheck = (a: SourceAlert): SourceCheck | undefined => pageOf(a, a.changeCheckId) ?? checksOf(a).at(-1)
 
 const readThePage = (c: SourceCheck) => ['FIRST_COPY', 'UNCHANGED', 'LAYOUT_ONLY', 'POSSIBLE_CHANGE'].includes(c.outcome)
 

@@ -5730,6 +5730,11 @@ export interface paths {
          *     is `false` while the list's priorities and limits are placeholders the
          *     Tax Lead has not approved, and `note` says so. A cell that loads no watch
          *     list answers an empty list with no `pack`: it watches nothing.
+         *
+         *     `overdue` is a source without a good check for longer than its limit; a
+         *     failed check does not count, and a paused source is not overdue.
+         *     `automatic` is `true` when the cell checks the sources itself, each at its
+         *     `nextCheckAt`.
          */
         get: operations["listWatchedSources"];
         put?: never;
@@ -5751,8 +5756,9 @@ export interface paths {
          * The checks recorded for a watched source
          * @description `OPERATOR`, `ANALYST` or `AUDITOR`.
          *
-         *     The checks people recorded for the source, newest first, the failed ones
-         *     included.
+         *     The checks recorded for the source, newest first, the failed ones
+         *     included. One with `bySystem` was made by the cell itself, and has no
+         *     `checkedBy`.
          */
         get: operations["listSourceChecks"];
         put?: never;
@@ -5761,7 +5767,7 @@ export interface paths {
          * @description `OPERATOR` or `ANALYST`, signed in as themselves.
          *
          *     Compares the page the person supplies with the source's saved copy and
-         *     records the outcome. The cell fetches nothing itself. The first page read
+         *     records the outcome. This request makes the cell fetch nothing. The first page read
          *     in full is `FIRST_COPY` and becomes the saved copy; no later check
          *     replaces it. `UNCHANGED` is a page identical byte for byte and
          *     `LAYOUT_ONLY` one that differs only in ways that cannot change what it
@@ -5776,9 +5782,37 @@ export interface paths {
          *
          *     **Idempotent on the `Idempotency-Key`**: the same key and request return
          *     the check with `200`; the same key with a different request is
-         *     `409 IDEMPOTENCY_KEY_REUSE`.
+         *     `409 IDEMPOTENCY_KEY_REUSE`. A key that starts with `automatic/` is `400`:
+         *     those are the cell's own checks.
          */
         post: operations["recordSourceCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/watched-sources/{sourceId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause a watched source, or resume it
+         * @description `ANALYST`, signed in as themselves, with a reason.
+         *
+         *     The cell does not read a paused source, and its state is `SUSPENDED`. A
+         *     pause closes no alert, and a person may still record a check.
+         *     `expectedVersion` is the source's `pauseVersion` the person read. When
+         *     somebody paused or resumed it since, or it already is as asked, the
+         *     answer is `409 VERSION_CONFLICT` and nothing is recorded. The same request
+         *     by the same person, sent again, returns the source with `200`.
+         */
+        post: operations["setSourcePause"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13435,6 +13469,38 @@ export interface components {
             lastOutcome?: components["schemas"]["SourceCheckOutcome"];
             lastGoodCheckAt?: components["schemas"]["Timestamp"];
             openAlertId?: components["schemas"]["SourceAlertId"];
+            /** @description Whether the source went longer than its limit without a good check, or was never read. */
+            overdue: boolean;
+            /** @description When the cell reads the source next. Absent when it does not. */
+            nextCheckAt?: components["schemas"]["Timestamp"];
+            /**
+             * Format: int32
+             * @description How many times the source was paused or resumed. The next request names it.
+             */
+            pauseVersion: number;
+            lastPause?: components["schemas"]["SourcePause"];
+        };
+        /**
+         * SourcePause
+         * @description The last time a person paused the source or resumed it.
+         */
+        SourcePause: {
+            /** @description Whether it was paused, rather than resumed. */
+            paused: boolean;
+            reason: components["schemas"]["EvidenceText"];
+            recordedAt: components["schemas"]["Timestamp"];
+            recordedBy: components["schemas"]["EvidenceActor"];
+        };
+        /** SourcePauseRequest */
+        SourcePauseRequest: {
+            /**
+             * Format: int32
+             * @description The source's pauseVersion read.
+             */
+            expectedVersion: number;
+            /** @description Whether to pause the source, rather than resume it. */
+            paused: boolean;
+            reason: components["schemas"]["EvidenceText"];
         };
         /** WatchedSourceList */
         WatchedSourceList: {
@@ -13443,6 +13509,13 @@ export interface components {
             approved: boolean;
             note?: components["schemas"]["SourceWatchText"];
             asOf: components["schemas"]["Timestamp"];
+            /** @description Whether the cell checks these sources itself. It reads a test website, never an official one. */
+            automatic: boolean;
+            /**
+             * Format: int32
+             * @description During a trial, the limit in minutes used for every source in place of its everyDays and graceDays.
+             */
+            trialEveryMinutes?: number;
             sources: components["schemas"]["WatchedSource"][];
         };
         /** SourceCheckRequest */
@@ -13456,7 +13529,7 @@ export interface components {
         };
         /**
          * SourceCheck
-         * @description One look at a watched source by a person, and what it found.
+         * @description One look at a watched source, by a person or by the cell itself, and what it found.
          */
         SourceCheck: {
             id: components["schemas"]["SourceCheckId"];
@@ -13467,7 +13540,9 @@ export interface components {
             savedText?: components["schemas"]["SourcePageText"];
             foundText?: components["schemas"]["SourcePageText"];
             checkedAt: components["schemas"]["Timestamp"];
-            checkedBy: components["schemas"]["EvidenceActor"];
+            /** @description Whether the cell made the check itself. If so there is no checkedBy. */
+            bySystem: boolean;
+            checkedBy?: components["schemas"]["EvidenceActor"];
         };
         /** SourceCheckList */
         SourceCheckList: {
@@ -13487,7 +13562,9 @@ export interface components {
             changeId?: components["schemas"]["RegulatoryChangeId"];
             reason?: components["schemas"]["EvidenceText"];
             recordedAt: components["schemas"]["Timestamp"];
-            recordedBy: components["schemas"]["EvidenceActor"];
+            /** @description Whether it follows from a check the cell made itself. If so there is no recordedBy. */
+            bySystem: boolean;
+            recordedBy?: components["schemas"]["EvidenceActor"];
         };
         /**
          * SourceAlert
@@ -13601,7 +13678,7 @@ export interface components {
         RegulatoryChangeHoldReason: "SOURCE_DISPUTED" | "COUNSEL_QUESTION" | "RIGHTS_HOLD" | "MISSING_FACTS" | "MONITOR_FAILURE";
         /**
          * RegulatoryChangeDetector
-         * @description Human legal intake, or a watcher's alert a person recorded. No watcher is connected to this cell.
+         * @description Human legal intake, or a source watch alert a person recorded.
          * @enum {string}
          */
         RegulatoryChangeDetector: "HUMAN" | "MONITOR";
@@ -22322,6 +22399,43 @@ export interface operations {
         responses: {
             200: components["responses"]["SourceCheckResult"];
             201: components["responses"]["SourceCheckResult"];
+            400: components["responses"]["Validation"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    setSourcePause: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The watched source's id in the watch list.
+                 * @example us-ny-tax-186-e
+                 */
+                sourceId: components["parameters"]["WatchedSourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourcePauseRequest"];
+            };
+        };
+        responses: {
+            /** @description The source as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchedSource"];
+                };
+            };
             400: components["responses"]["Validation"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];

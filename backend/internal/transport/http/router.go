@@ -168,8 +168,8 @@ type Router struct {
 	// assessments and review recommendations (Doc 03 WF-05, WF-09; Sidebar
 	// WF-02). It writes its own ledgers only and publishes no content.
 	RegulatoryChanges *app.RegulatoryChangeService
-	// SourceWatch serves the watched official sources, what a person's checks
-	// of them found and the alerts raised. It writes its own tables, and a
+	// SourceWatch serves the watched official sources, what the checks of
+	// them found and the alerts raised. It writes its own tables, and a
 	// regulatory change through RegulatoryChanges.
 	SourceWatch *app.SourceWatchService
 
@@ -552,12 +552,13 @@ func (rt *Router) routes() []struct {
 		{Route{"POST", "/v1/review-recommendations/{recommendationId}/recommend", false, []security.Role{analyst}}, rt.handleRecommendReviewRecommendation},
 		{Route{"POST", "/v1/review-recommendations/{recommendationId}/review", false, []security.Role{analyst}}, rt.handleReviewReviewRecommendation},
 		{Route{"POST", "/v1/review-recommendations/{recommendationId}/withdrawal", false, []security.Role{analyst}}, rt.handleWithdrawReviewRecommendation},
-		// Manual source watch (ZTAX-CONT-REQ-0018, -0019): OPERATOR and
-		// ANALYST record what they found at an official page; AUDITOR reads.
-		// Nothing here reads a website or changes content.
+		// Source watch (ZTAX-CONT-REQ-0018, -0019): OPERATOR and ANALYST
+		// record what they found at an official page; ANALYST pauses a source;
+		// AUDITOR reads. Nothing here reads a website or changes content.
 		{Route{"GET", "/v1/watched-sources", false, []security.Role{operator, analyst, auditor}}, rt.handleListWatchedSources},
 		{Route{"GET", "/v1/watched-sources/{sourceId}/checks", false, []security.Role{operator, analyst, auditor}}, rt.handleListSourceChecks},
 		{Route{"POST", "/v1/watched-sources/{sourceId}/checks", false, []security.Role{operator, analyst}}, rt.handleRecordSourceCheck},
+		{Route{"POST", "/v1/watched-sources/{sourceId}/pause", false, []security.Role{analyst}}, rt.handleSetSourcePause},
 		{Route{"GET", "/v1/source-alerts", false, []security.Role{operator, analyst, auditor}}, rt.handleListSourceAlerts},
 		{Route{"GET", "/v1/source-alerts/{alertId}", false, []security.Role{operator, analyst, auditor}}, rt.handleGetSourceAlert},
 		{Route{"POST", "/v1/source-alerts/{alertId}/change", false, []security.Role{operator, analyst}}, rt.handleRecordSourceAlertChange},

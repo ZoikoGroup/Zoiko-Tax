@@ -43,8 +43,11 @@ func (o Outcome) NeedsReview() bool { return o != FirstCopy && o != Unchanged &&
 // Capture is what a later look at a source returned: the HTTP status and the
 // body. Whoever looked supplies both; this package makes no request.
 type Capture struct {
-	Status int
-	Body   []byte
+	// Problem says why the page was not read in full. A capture with one is a
+	// failed check, whatever its status and body.
+	Problem string
+	Status  int
+	Body    []byte
 }
 
 // Result is the finding of one comparison.
@@ -96,6 +99,9 @@ func First(latest Capture, mustContain string) Result {
 
 // readLatest reads a capture, or returns the outcome of one that cannot be used.
 func readLatest(latest Capture, mustContain string) (page, Result, bool) {
+	if latest.Problem != "" {
+		return page{}, failed(latest.Problem), false
+	}
 	switch latest.Status {
 	case 200:
 	case 404, 410:
