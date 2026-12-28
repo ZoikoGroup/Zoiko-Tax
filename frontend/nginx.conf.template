@@ -47,6 +47,10 @@ server {
 
         # A cell that is slow is a cell that is degraded, and the UI renders
         # degraded as itself (C3). It cannot do that while a request hangs.
+        # A source check carries a page of up to 2 MB, in base64. nginx refuses
+        # more than 1 MB unless told; the cell holds every other route to that.
+        client_max_body_size 3m;
+
         proxy_connect_timeout 5s;
         proxy_read_timeout 15s;
     }

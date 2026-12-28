@@ -10,6 +10,7 @@ import (
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/errs"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/id"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/regchange"
+	"github.com/zoikogroup/zoikotax/backend/internal/domain/rulechange"
 	"github.com/zoikogroup/zoikotax/backend/internal/platform/canonical"
 	"github.com/zoikogroup/zoikotax/backend/internal/transport/http/gen"
 )
@@ -127,6 +128,33 @@ func fromTargets(ts []gen.RecommendationTarget) []regchange.Target {
 	return out
 }
 
+func toRuleUpdate(u *app.RuleUpdateView) *gen.RuleUpdate {
+	if u == nil {
+		return nil
+	}
+	out := gen.RuleUpdate{State: gen.RuleUpdateState(u.State), RunningBundleID: optStr(u.BundleID),
+		RuleChanges: make([]gen.RuleUpdateItem, len(u.Items)), MissingRules: append([]string{}, u.Missing...)}
+	for i, it := range u.Items {
+		p := it.Proposal
+		item := gen.RuleUpdateItem{
+			RuleChangeID: p.ID.String(), Status: gen.RuleChangeStatus(p.Status), State: gen.RuleUpdateState(it.State),
+			EffectiveFrom: p.EffectiveFrom.Format(time.DateOnly), NewRate: toNewRate(p.NewRate),
+			PreparedBy: p.CreatedBy.String(), PreparedAt: canonical.FormatTime(p.CreatedAt),
+			RunningCheck: gen.RunningRuleCheck(it.Check), RunningFrom: optStr(it.Running.From),
+		}
+		// An amount per unit is not a rate to show beside a percentage.
+		if it.Running.Kind == rulechange.RateAdValorem {
+			item.RunningRate = &it.Running.Rate
+		}
+		if by, at, ok := p.Approver(); ok {
+			b, a := by.String(), canonical.FormatTime(at)
+			item.ApprovedBy, item.ApprovedAt = &b, &a
+		}
+		out.RuleChanges[i] = item
+	}
+	return &out
+}
+
 func toReviewRecommendation(v app.RecommendationView) gen.ReviewRecommendation {
 	r := v.Recommendation
 	cur, _ := r.Current()
@@ -136,7 +164,7 @@ func toReviewRecommendation(v app.RecommendationView) gen.ReviewRecommendation {
 		Status: gen.ReviewRecommendationStatus(r.Status), Version: saturate32(r.Version()),
 		Action: gen.ReviewRecommendationAction(cur.Action), Rationale: cur.Rationale, Targets: toTargets(cur.Targets),
 		History: make([]gen.ReviewRecommendationEvent, len(r.History)), CreatedAt: canonical.FormatTime(r.CreatedAt),
-		CreatedBy: r.CreatedBy.String(),
+		CreatedBy: r.CreatedBy.String(), RuleUpdate: toRuleUpdate(v.RuleUpdate),
 	}
 	if !v.CurrentAssessment.IsZero() {
 		c := v.CurrentAssessment.String()

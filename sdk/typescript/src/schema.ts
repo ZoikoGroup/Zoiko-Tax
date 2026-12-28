@@ -5714,6 +5714,224 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/watched-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The watched sources with their states
+         * @description `OPERATOR`, `ANALYST` or `AUDITOR`.
+         *
+         *     The official pages this cell's watch list names, each with its state
+         *     now, its last check, its last good check and its open alert. `approved`
+         *     is `false` while the list's priorities and limits are placeholders the
+         *     Tax Lead has not approved, and `note` says so. A cell that loads no watch
+         *     list answers an empty list with no `pack`: it watches nothing.
+         *
+         *     `overdue` is a source without a good check for longer than its limit; a
+         *     failed check does not count, and a paused source is not overdue.
+         *     `automatic` is `true` when the cell checks the sources itself, each at its
+         *     `nextCheckAt`. `unreachableSince` is given while the website it reads does
+         *     not answer at all: no source is checked and no check is recorded.
+         */
+        get: operations["listWatchedSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/watched-sources/{sourceId}/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The checks recorded for a watched source
+         * @description `OPERATOR`, `ANALYST` or `AUDITOR`.
+         *
+         *     The checks recorded for the source, newest first, the failed ones
+         *     included. One with `bySystem` was made by the cell itself, and has no
+         *     `checkedBy`.
+         */
+        get: operations["listSourceChecks"];
+        put?: never;
+        /**
+         * Record what a person found at a watched source
+         * @description `OPERATOR` or `ANALYST`, signed in as themselves.
+         *
+         *     Compares the page the person supplies with the source's saved copy and
+         *     records the outcome. This request makes the cell fetch nothing. The first page read
+         *     in full is `FIRST_COPY` and becomes the saved copy; no later check
+         *     replaces it. `UNCHANGED` is a page identical byte for byte and
+         *     `LAYOUT_ONLY` one that differs only in ways that cannot change what it
+         *     says. `POSSIBLE_CHANGE`, `REMOVED` and `CHECK_FAILED` raise an alert. A
+         *     page that is cut off, unreadable, a sign-in page or another page
+         *     altogether is `CHECK_FAILED`, which is never "no change". While a source
+         *     has an open alert, every later check is added to it.
+         *
+         *     A source whose `format` is `PDF` is compared as a file: one that differs
+         *     at all is `POSSIBLE_CHANGE`, and a person has to open it. A file that is
+         *     empty, cut off, locked or not a PDF, or that does not show the expected
+         *     text, is `CHECK_FAILED`.
+         *
+         *     Only the sample pages and PDFs written for testing are accepted, up to
+         *     2 MB (2,097,152 bytes); any other is `400` and nothing is recorded,
+         *     because copies of official pages may not be kept until Legal agrees.
+         *
+         *     **Idempotent on the `Idempotency-Key`**: the same key and request return
+         *     the check with `200`; the same key with a different request is
+         *     `409 IDEMPOTENCY_KEY_REUSE`. A key that starts with `automatic/` is `400`:
+         *     those are the cell's own checks.
+         */
+        post: operations["recordSourceCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/watched-sources/{sourceId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause a watched source, or resume it
+         * @description `ANALYST`, signed in as themselves, with a reason.
+         *
+         *     The cell does not read a paused source, and its state is `SUSPENDED`. A
+         *     pause closes no alert, and a person may still record a check.
+         *     `expectedVersion` is the source's `pauseVersion` the person read. When
+         *     somebody paused or resumed it since, or it already is as asked, the
+         *     answer is `409 VERSION_CONFLICT` and nothing is recorded. The same request
+         *     by the same person, sent again, returns the source with `200`.
+         */
+        post: operations["setSourcePause"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/source-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The alerts raised by source checks
+         * @description `OPERATOR`, `ANALYST` or `AUDITOR`.
+         *
+         *     The watch list's alerts, newest first, open or closed, each with the
+         *     checks it rests on. A source has at most one open alert.
+         */
+        get: operations["listSourceAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/source-alerts/{alertId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One source alert with its checks
+         * @description `OPERATOR`, `ANALYST` or `AUDITOR`.
+         *
+         *     The alert, every check made while it was open, and how it was closed.
+         */
+        get: operations["getSourceAlert"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/source-alerts/{alertId}/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a regulatory change from an open alert and close the alert
+         * @description `OPERATOR` or `ANALYST`, signed in as themselves.
+         *
+         *     Records a regulatory change under the rules of `POST
+         *     /v1/regulatory-changes` and closes the alert with it: both, or neither.
+         *     The jurisdiction, authority, citation, URL, document digest and discovery
+         *     time come from the alert; the change is detected by `MONITOR` and its
+         *     `monitorRef` is the alert's id. The person gives the kind, title, edition
+         *     and dates; none is assumed. Only an alert with a `changeCheckId` can be
+         *     closed so: one whose checks read a page that differs from the saved copy.
+         *
+         *     `expectedVersion` is the alert version the person read. A check recorded
+         *     since is `409 VERSION_CONFLICT` and nothing is recorded.
+         *     `replaceSavedCopy` makes the page of `replacementCheckId` the saved copy;
+         *     with no such check it is `400`. No tax rule or rate changes.
+         *
+         *     **Idempotent**: the same request by the same person returns the closed
+         *     alert with `200`.
+         */
+        post: operations["recordSourceAlertChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/source-alerts/{alertId}/dismissal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close an open alert with a reason and no change
+         * @description `ANALYST`, signed in as themselves.
+         *
+         *     `expectedVersion` is the alert version the person read. A check recorded
+         *     since is `409 VERSION_CONFLICT` and nothing is recorded.
+         *     `replaceSavedCopy` makes the page of `replacementCheckId` the saved copy;
+         *     with no such check it is `400`. The same request by the same person
+         *     returns the closed alert again.
+         */
+        post: operations["dismissSourceAlert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/impact-assessments": {
         parameters: {
             query?: never;
@@ -5816,7 +6034,10 @@ export interface paths {
          * @description `OPERATOR`, `ANALYST` or `AUDITOR`.
          *
          *     The recommendation with every version of its text, its recommendation,
-         *     its independent review and, once accepted, its `handoffRef`.
+         *     its independent review and, once accepted, its `handoffRef`. An accepted
+         *     recommendation to change a rule also carries `ruleUpdate`: whether its
+         *     rule update is waiting, prepared, approved or live in the rules this cell
+         *     runs.
          */
         get: operations["getReviewRecommendation"];
         put?: never;
@@ -12166,6 +12387,77 @@ export interface components {
             edition: components["schemas"]["RuleChangeRef"];
             authorityClass: components["schemas"]["SourceAuthorityClass"];
         };
+        /**
+         * RuleChangeNewRate
+         * @description What a `RATE_CHANGE` sets, in a form that can be compared with the rules
+         *     the cell runs: the rule whose rate changes and its new ad valorem rate,
+         *     from the proposal's `effectiveFrom`. Without it an approved change is
+         *     never shown as live.
+         */
+        RuleChangeNewRate: {
+            /**
+             * @description The rule, as the rule content names it.
+             * @example us-ny.excise-186e-mobile
+             */
+            componentId: string;
+            /**
+             * @description The new rate as a fraction from 0 to 1. 3.1% is `0.031`.
+             * @example 0.031
+             */
+            rate: string;
+        };
+        /**
+         * RuleUpdateState
+         * @description `WAITING`: no proposal, or it was sent back. `PREPARED`: proposed, in
+         *     review. `APPROVED`: approved for release by a different person. `LIVE`:
+         *     approved, and the rules this cell runs hold it.
+         * @enum {string}
+         */
+        RuleUpdateState: "WAITING" | "PREPARED" | "APPROVED" | "LIVE";
+        /**
+         * RunningRuleCheck
+         * @description How the rules this cell runs compare with a proposal's `newRate`.
+         *     `MATCHES`: they hold that rate, starting on that day. `DIFFERS`: they hold
+         *     another rate or another start. `ABSENT`: they hold no such rule that day.
+         *     `NOT_COMPARABLE`: the proposal states no `newRate`. `UNAVAILABLE`: the
+         *     cell runs no rules.
+         * @enum {string}
+         */
+        RunningRuleCheck: "MATCHES" | "DIFFERS" | "ABSENT" | "NOT_COMPARABLE" | "UNAVAILABLE";
+        /**
+         * RuleUpdateItem
+         * @description One proposal of a rule update.
+         */
+        RuleUpdateItem: {
+            ruleChangeId: components["schemas"]["RuleChangeId"];
+            status: components["schemas"]["RuleChangeStatus"];
+            state: components["schemas"]["RuleUpdateState"];
+            effectiveFrom: components["schemas"]["CivilDate"];
+            newRate?: components["schemas"]["RuleChangeNewRate"];
+            preparedBy: components["schemas"]["EvidenceActor"];
+            preparedAt: components["schemas"]["Timestamp"];
+            approvedBy?: components["schemas"]["EvidenceActor"];
+            approvedAt?: components["schemas"]["Timestamp"];
+            runningCheck: components["schemas"]["RunningRuleCheck"];
+            /** @description The ad valorem rate this cell's rules hold on `effectiveFrom`, as a fraction. Absent when they hold none. */
+            runningRate?: components["schemas"]["Decimal"];
+            runningFrom?: components["schemas"]["CivilDate"];
+        };
+        /**
+         * RuleUpdate
+         * @description Where the rule update of an accepted recommendation stands now. It is
+         *     worked out from the rule changes whose `originRef` is the recommendation's
+         *     `handoffRef` and from the rules this cell runs, each time it is read. It
+         *     is not stored and cannot be set.
+         */
+        RuleUpdate: {
+            state: components["schemas"]["RuleUpdateState"];
+            /** @description The rule bundle this cell runs. Absent when it runs none. */
+            runningBundleId?: string;
+            ruleChanges: components["schemas"]["RuleUpdateItem"][];
+            /** @description The rules the recommendation names that no rule change states a new rate for. While there is one, the update is not live. */
+            missingRules: components["schemas"]["ImpactText"][];
+        };
         /** RuleChangeTestEvidence */
         RuleChangeTestEvidence: {
             ref: components["schemas"]["RuleChangeRef"];
@@ -12202,6 +12494,7 @@ export interface components {
             publishedOn?: components["schemas"]["CivilDate"];
             effectiveFrom: components["schemas"]["CivilDate"];
             effectiveTo?: components["schemas"]["CivilDate"];
+            newRate?: components["schemas"]["RuleChangeNewRate"];
             originRef?: components["schemas"]["RuleChangeRef"];
             supersedes?: components["schemas"]["RuleChangeId"];
             status: components["schemas"]["RuleChangeStatus"];
@@ -12239,6 +12532,7 @@ export interface components {
             publishedOn?: components["schemas"]["CivilDate"];
             effectiveFrom: components["schemas"]["CivilDate"];
             effectiveTo?: components["schemas"]["CivilDate"];
+            newRate?: components["schemas"]["RuleChangeNewRate"];
             originRef?: components["schemas"]["RuleChangeRef"];
             supersedes?: components["schemas"]["RuleChangeId"];
             testEvidence?: components["schemas"]["RuleChangeTestEvidence"];
@@ -13154,6 +13448,276 @@ export interface components {
             reason: components["schemas"]["EvidenceText"];
         };
         /**
+         * WatchedSourceId
+         * @description A watched source's id, as the watch list names it.
+         * @example us-ny-tax-186-e
+         */
+        WatchedSourceId: string;
+        /**
+         * SourceCheckId
+         * Format: uuid
+         * @example 01920e40-1a2b-7c3d-8e4f-5a6b7c8d9e01
+         */
+        SourceCheckId: string;
+        /**
+         * SourceAlertId
+         * Format: uuid
+         * @example 01920e50-1a2b-7c3d-8e4f-5a6b7c8d9e01
+         */
+        SourceAlertId: string;
+        /**
+         * SourceWatchText
+         * @description A name, citation, reference or note of the watch list, or the fixed words a check ends with.
+         * @example New York Tax Law 186-e
+         */
+        SourceWatchText: string;
+        /**
+         * SourcePageText
+         * @description The text of a page around what differs, absent for a PDF. Shortened when it is very long. Show it as text, never as HTML.
+         * @example Mobile telecommunication service 2.9%
+         */
+        SourcePageText: string;
+        /**
+         * SourceWatchState
+         * @description `HEALTHY` was read within its limit. `DEGRADED` is overdue, or its last
+         *     check did not read it. `STALE` was not read within its limit and grace.
+         *     `UNKNOWN` was never read. `SUSPENDED` was taken out of use by a person.
+         *     A state says how recently the page was read, not that it is unchanged:
+         *     an open alert says that.
+         * @enum {string}
+         */
+        SourceWatchState: "HEALTHY" | "DEGRADED" | "STALE" | "UNKNOWN" | "SUSPENDED";
+        /**
+         * SourceFormat
+         * @description What a source is: a web page, whose words are compared, or a PDF, which
+         *     is compared as a file.
+         * @enum {string}
+         */
+        SourceFormat: "HTML" | "PDF";
+        /**
+         * SourceCheckOutcome
+         * @description What a check found. `CHECK_FAILED` means the page was not read, and is
+         *     never "no change".
+         * @enum {string}
+         */
+        SourceCheckOutcome: "FIRST_COPY" | "UNCHANGED" | "LAYOUT_ONLY" | "POSSIBLE_CHANGE" | "REMOVED" | "CHECK_FAILED";
+        /**
+         * SourceCheckFound
+         * @description What the person met: the page, a server that said it is not there, or
+         *     anything else, which is a failed check.
+         * @enum {string}
+         */
+        SourceCheckFound: "PAGE" | "NOT_THERE" | "COULD_NOT_READ";
+        /**
+         * SourceWatchPriority
+         * @description How closely a source is watched, `P0` the most.
+         * @enum {string}
+         */
+        SourceWatchPriority: "P0" | "P1" | "P2";
+        /**
+         * SourceAlertStatus
+         * @description `OPEN` until a person records a regulatory change from it or dismisses
+         *     it with a reason.
+         * @enum {string}
+         */
+        SourceAlertStatus: "OPEN" | "CHANGE_RECORDED" | "DISMISSED";
+        /**
+         * SourceAlertEventKind
+         * @description `CHECKED` is a later check made while the alert was open.
+         * @enum {string}
+         */
+        SourceAlertEventKind: "OPENED" | "CHECKED" | "CHANGE_RECORDED" | "DISMISSED";
+        /**
+         * WatchedSource
+         * @description One official page that is watched, with its state now.
+         */
+        WatchedSource: {
+            id: components["schemas"]["WatchedSourceId"];
+            title: components["schemas"]["SourceWatchText"];
+            authority: components["schemas"]["SourceWatchText"];
+            citation: components["schemas"]["SourceWatchText"];
+            jurisdiction: components["schemas"]["EvidenceJurisdiction"];
+            url: components["schemas"]["RegulatoryChangeSourceUrl"];
+            format: components["schemas"]["SourceFormat"];
+            expectedText: components["schemas"]["SourceWatchText"];
+            /** @description The rules of the content pack that rest on the page. */
+            rules: components["schemas"]["SourceWatchText"][];
+            priority: components["schemas"]["SourceWatchPriority"];
+            owner: components["schemas"]["SourceWatchText"];
+            /**
+             * Format: int32
+             * @description How many days may pass between good checks.
+             */
+            everyDays: number;
+            /**
+             * Format: int32
+             * @description How many days after that the source is `DEGRADED` before it is `STALE`.
+             */
+            graceDays: number;
+            state: components["schemas"]["SourceWatchState"];
+            lastCheckAt?: components["schemas"]["Timestamp"];
+            lastOutcome?: components["schemas"]["SourceCheckOutcome"];
+            lastGoodCheckAt?: components["schemas"]["Timestamp"];
+            openAlertId?: components["schemas"]["SourceAlertId"];
+            /** @description Whether the source went longer than its limit without a good check, or was never read. */
+            overdue: boolean;
+            /** @description When the cell reads the source next. Absent when it does not. */
+            nextCheckAt?: components["schemas"]["Timestamp"];
+            /**
+             * Format: int32
+             * @description How many times the source was paused or resumed. The next request names it.
+             */
+            pauseVersion: number;
+            lastPause?: components["schemas"]["SourcePause"];
+        };
+        /**
+         * SourcePause
+         * @description The last time a person paused the source or resumed it.
+         */
+        SourcePause: {
+            /** @description Whether it was paused, rather than resumed. */
+            paused: boolean;
+            reason: components["schemas"]["EvidenceText"];
+            recordedAt: components["schemas"]["Timestamp"];
+            recordedBy: components["schemas"]["EvidenceActor"];
+        };
+        /** SourcePauseRequest */
+        SourcePauseRequest: {
+            /**
+             * Format: int32
+             * @description The source's pauseVersion read.
+             */
+            expectedVersion: number;
+            /** @description Whether to pause the source, rather than resume it. */
+            paused: boolean;
+            reason: components["schemas"]["EvidenceText"];
+        };
+        /** WatchedSourceList */
+        WatchedSourceList: {
+            pack?: components["schemas"]["SourceWatchText"];
+            /** @description Whether the Tax Lead approved the list's priorities and limits. */
+            approved: boolean;
+            note?: components["schemas"]["SourceWatchText"];
+            asOf: components["schemas"]["Timestamp"];
+            /** @description Whether the cell checks these sources itself. It reads a test website, never an official one. */
+            automatic: boolean;
+            /**
+             * Format: int32
+             * @description During a trial, how often in minutes the cell looks at every source, due or not. A look is recorded only when it finds something the last check did not.
+             */
+            trialEveryMinutes?: number;
+            /** @description Since when the website the cell reads has not answered. Until it answers again the cell checks no source, so the states do not say how the sources are now. Absent while it answers. */
+            unreachableSince?: components["schemas"]["Timestamp"];
+            sources: components["schemas"]["WatchedSource"][];
+        };
+        /** SourceCheckRequest */
+        SourceCheckRequest: {
+            found: components["schemas"]["SourceCheckFound"];
+            /**
+             * Format: byte
+             * @description The page or PDF as found, base64. Given exactly when `found` is `PAGE`.
+             */
+            page?: string;
+        };
+        /**
+         * SourceCheck
+         * @description One look at a watched source, by a person or by the cell itself, and what it found.
+         */
+        SourceCheck: {
+            id: components["schemas"]["SourceCheckId"];
+            sourceId: components["schemas"]["WatchedSourceId"];
+            outcome: components["schemas"]["SourceCheckOutcome"];
+            reason: components["schemas"]["SourceWatchText"];
+            receivedSha256?: components["schemas"]["Sha256Hex"];
+            savedText?: components["schemas"]["SourcePageText"];
+            foundText?: components["schemas"]["SourcePageText"];
+            checkedAt: components["schemas"]["Timestamp"];
+            /** @description Whether the cell made the check itself. If so there is no checkedBy. */
+            bySystem: boolean;
+            checkedBy?: components["schemas"]["EvidenceActor"];
+        };
+        /** SourceCheckList */
+        SourceCheckList: {
+            checks: components["schemas"]["SourceCheck"][];
+        };
+        /** SourceCheckResult */
+        SourceCheckResult: {
+            check: components["schemas"]["SourceCheck"];
+            alert?: components["schemas"]["SourceAlert"];
+        };
+        /** SourceAlertEvent */
+        SourceAlertEvent: {
+            /** Format: int32 */
+            seq: number;
+            kind: components["schemas"]["SourceAlertEventKind"];
+            check?: components["schemas"]["SourceCheck"];
+            changeId?: components["schemas"]["RegulatoryChangeId"];
+            reason?: components["schemas"]["EvidenceText"];
+            recordedAt: components["schemas"]["Timestamp"];
+            /** @description Whether it follows from a check the cell made itself. If so there is no recordedBy. */
+            bySystem: boolean;
+            recordedBy?: components["schemas"]["EvidenceActor"];
+        };
+        /**
+         * SourceAlert
+         * @description A watched source a person has to look at. It says a page may have changed,
+         *     is gone or could not be read; it is not a confirmed change of law.
+         */
+        SourceAlert: {
+            id: components["schemas"]["SourceAlertId"];
+            sourceId: components["schemas"]["WatchedSourceId"];
+            status: components["schemas"]["SourceAlertStatus"];
+            /**
+             * Format: int32
+             * @description The number of events recorded. Closing the alert names it.
+             */
+            version: number;
+            openedAt: components["schemas"]["Timestamp"];
+            /** @description While the alert is open, the check a recorded change would cite - the last one that read a page that differs. Absent when no change can be recorded. */
+            changeCheckId?: components["schemas"]["SourceCheckId"];
+            /** @description While the alert is open, the check whose page may become the saved copy - the last one that read the page, when it differs. Absent when there is nothing to replace. */
+            replacementCheckId?: components["schemas"]["SourceCheckId"];
+            /** @description Whether closing the alert replaced the saved copy. */
+            savedCopyReplaced: boolean;
+            history: components["schemas"]["SourceAlertEvent"][];
+        };
+        /**
+         * SourceAlertChangeRequest
+         * @description What the person says about the change. Everything else comes from the alert.
+         */
+        SourceAlertChangeRequest: {
+            /**
+             * Format: int32
+             * @description The alert version read.
+             */
+            expectedVersion: number;
+            kind: components["schemas"]["RegulatoryChangeKind"];
+            title: components["schemas"]["RegulatoryChangeTitle"];
+            summary?: components["schemas"]["RegulatoryChangeSummary"];
+            edition: components["schemas"]["RegulatoryChangeSourceText"];
+            publishedOn: components["schemas"]["CivilDate"];
+            effectiveFrom: components["schemas"]["CivilDate"];
+            serviceFamilies?: components["schemas"]["ServiceFamily"][];
+            taxTypes?: components["schemas"]["RegulatoryChangeCode"][];
+            /** @description Whether the last page read becomes the saved copy. */
+            replaceSavedCopy: boolean;
+        };
+        /** SourceAlertDismissalRequest */
+        SourceAlertDismissalRequest: {
+            /**
+             * Format: int32
+             * @description The alert version read.
+             */
+            expectedVersion: number;
+            reason: components["schemas"]["EvidenceText"];
+            /** @description Whether the last page read becomes the saved copy. */
+            replaceSavedCopy: boolean;
+        };
+        /** SourceAlertList */
+        SourceAlertList: {
+            alerts: components["schemas"]["SourceAlert"][];
+        };
+        /**
          * RegulatoryChangeId
          * Format: uuid
          * @description A recorded regulatory change. A later rule-approval workflow may reference it.
@@ -13206,7 +13770,7 @@ export interface components {
         RegulatoryChangeHoldReason: "SOURCE_DISPUTED" | "COUNSEL_QUESTION" | "RIGHTS_HOLD" | "MISSING_FACTS" | "MONITOR_FAILURE";
         /**
          * RegulatoryChangeDetector
-         * @description Human legal intake, or a watcher's alert a person recorded. No watcher is connected to this cell.
+         * @description Human legal intake, or a source watch alert a person recorded.
          * @enum {string}
          */
         RegulatoryChangeDetector: "HUMAN" | "MONITOR";
@@ -13514,6 +14078,8 @@ export interface components {
             recommendedBy?: components["schemas"]["EvidenceActor"];
             reviewedBy?: components["schemas"]["EvidenceActor"];
             handoffRef?: components["schemas"]["HandoffRef"];
+            /** @description Present once a recommendation to update, add or retire a rule is `ACCEPTED`. */
+            ruleUpdate?: components["schemas"]["RuleUpdate"];
             history: components["schemas"]["ReviewRecommendationEvent"][];
             createdAt: components["schemas"]["Timestamp"];
             createdBy: components["schemas"]["EvidenceActor"];
@@ -13561,6 +14127,24 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["RegulatoryChange"];
+            };
+        };
+        /** @description The check as recorded, with the alert it raised or was added to. */
+        SourceCheckResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["SourceCheckResult"];
+            };
+        };
+        /** @description The alert, closed. */
+        SourceAlertClosed: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["SourceAlert"];
             };
         };
         /** @description The impact assessment. */
@@ -13774,6 +14358,16 @@ export interface components {
          * @example 01920e10-1a2b-7c3d-8e4f-5a6b7c8d9e01
          */
         RegulatoryChangeId: components["schemas"]["RegulatoryChangeId"];
+        /**
+         * @description The watched source's id in the watch list.
+         * @example us-ny-tax-186-e
+         */
+        WatchedSourceId: components["schemas"]["WatchedSourceId"];
+        /**
+         * @description The source alert identifier.
+         * @example 01920e50-1a2b-7c3d-8e4f-5a6b7c8d9e01
+         */
+        SourceAlertId: components["schemas"]["SourceAlertId"];
         /**
          * @description The impact assessment identifier.
          * @example 01920e20-1a2b-7c3d-8e4f-5a6b7c8d9e01
@@ -21797,6 +22391,277 @@ export interface operations {
         responses: {
             200: components["responses"]["ImpactAssessmentResult"];
             201: components["responses"]["ImpactAssessmentResult"];
+            400: components["responses"]["Validation"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listWatchedSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The watched sources. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchedSourceList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listSourceChecks: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Maximum number of items to return. The server caps this independently,
+                 *     so a larger value is not an error and does not return more.
+                 * @example 50
+                 */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The watched source's id in the watch list.
+                 * @example us-ny-tax-186-e
+                 */
+                sourceId: components["parameters"]["WatchedSourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The checks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceCheckList"];
+                };
+            };
+            400: components["responses"]["Validation"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    recordSourceCheck: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description A key the client mints before the first attempt and reuses, unchanged,
+                 *     on every retry of the same request (ADR-0013). Opaque to the server: it
+                 *     is compared, never parsed. Scoped to the tenant and to this endpoint, so
+                 *     a key used for a commit can never match an adjust.
+                 * @example 5f0c2a1e-commit-INV-0001-1
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /**
+                 * @description The watched source's id in the watch list.
+                 * @example us-ny-tax-186-e
+                 */
+                sourceId: components["parameters"]["WatchedSourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceCheckRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["SourceCheckResult"];
+            201: components["responses"]["SourceCheckResult"];
+            400: components["responses"]["Validation"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    setSourcePause: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The watched source's id in the watch list.
+                 * @example us-ny-tax-186-e
+                 */
+                sourceId: components["parameters"]["WatchedSourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourcePauseRequest"];
+            };
+        };
+        responses: {
+            /** @description The source as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchedSource"];
+                };
+            };
+            400: components["responses"]["Validation"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listSourceAlerts: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Maximum number of items to return. The server caps this independently,
+                 *     so a larger value is not an error and does not return more.
+                 * @example 50
+                 */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The alerts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceAlertList"];
+                };
+            };
+            400: components["responses"]["Validation"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getSourceAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The source alert identifier.
+                 * @example 01920e50-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                alertId: components["parameters"]["SourceAlertId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The alert. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceAlert"];
+                };
+            };
+            400: components["responses"]["Validation"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    recordSourceAlertChange: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description A key the client mints before the first attempt and reuses, unchanged,
+                 *     on every retry of the same request (ADR-0013). Opaque to the server: it
+                 *     is compared, never parsed. Scoped to the tenant and to this endpoint, so
+                 *     a key used for a commit can never match an adjust.
+                 * @example 5f0c2a1e-commit-INV-0001-1
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /**
+                 * @description The source alert identifier.
+                 * @example 01920e50-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                alertId: components["parameters"]["SourceAlertId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceAlertChangeRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["SourceAlertClosed"];
+            201: components["responses"]["SourceAlertClosed"];
+            400: components["responses"]["Validation"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    dismissSourceAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The source alert identifier.
+                 * @example 01920e50-1a2b-7c3d-8e4f-5a6b7c8d9e01
+                 */
+                alertId: components["parameters"]["SourceAlertId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceAlertDismissalRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["SourceAlertClosed"];
             400: components["responses"]["Validation"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];

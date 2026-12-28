@@ -5209,6 +5209,12 @@
         "class": "P0",
         "note": "An opaque reference to what prompted the proposal, such as a change-feed item."
       },
+      "new_rate_component": {
+        "class": "P0"
+      },
+      "new_rate": {
+        "class": "P0"
+      },
       "supersedes": {
         "class": "P0"
       },
@@ -6346,6 +6352,225 @@
       },
       "recorded_at": {
         "class": "P0"
+      }
+    },
+    "source_watch_page": {
+      "tenant_id": {
+        "class": "P0"
+      },
+      "sha256": {
+        "class": "P0"
+      },
+      "body": {
+        "class": "P0",
+        "note": "A page of an official source as a person supplied it or the cell read it. Law and guidance, not a record about a person. Kept only after it was read in full, so a sign-in page is not kept."
+      },
+      "stored_at": {
+        "class": "P0"
+      }
+    },
+    "source_watch_check": {
+      "tenant_id": {
+        "class": "P0"
+      },
+      "check_id": {
+        "class": "P0"
+      },
+      "pack_id": {
+        "class": "P0"
+      },
+      "source_id": {
+        "class": "P0",
+        "note": "The id of the source in content/watch/<pack>.json."
+      },
+      "source_url": {
+        "class": "P0",
+        "note": "The official URL of the source when it was checked."
+      },
+      "outcome": {
+        "class": "P0"
+      },
+      "reason": {
+        "class": "P0",
+        "note": "Why the check ended so, in fixed words from the comparison."
+      },
+      "received_sha256": {
+        "class": "P0",
+        "note": "The SHA-256 of what was supplied."
+      },
+      "page_sha256": {
+        "class": "P0"
+      },
+      "old_text": {
+        "class": "P0",
+        "note": "The saved page around what differs."
+      },
+      "new_text": {
+        "class": "P0",
+        "note": "The latest page around what differs."
+      },
+      "checked_at": {
+        "class": "P0"
+      },
+      "checked_by": {
+        "class": "P1",
+        "purposes": [
+          "PURP-SEC",
+          "PURP-EVID"
+        ],
+        "retention": "RET-EVIDENCE",
+        "redaction": "NONE",
+        "aiAllowed": "NONE",
+        "note": "The person who checked the source. NULL when the cell read it itself."
+      },
+      "intake_key": {
+        "class": "P0",
+        "note": "The client-minted Idempotency-Key the check was recorded under; opaque."
+      },
+      "intake_hash": {
+        "class": "P0",
+        "note": "The canonical digest of the request, compared on a retry."
+      }
+    },
+    "source_watch_alert": {
+      "tenant_id": {
+        "class": "P0"
+      },
+      "alert_id": {
+        "class": "P0"
+      },
+      "pack_id": {
+        "class": "P0"
+      },
+      "source_id": {
+        "class": "P0",
+        "note": "The id of the source in content/watch/<pack>.json."
+      },
+      "opened_at": {
+        "class": "P0"
+      }
+    },
+    "source_watch_alert_event": {
+      "tenant_id": {
+        "class": "P0"
+      },
+      "alert_id": {
+        "class": "P0"
+      },
+      "seq": {
+        "class": "P0"
+      },
+      "kind": {
+        "class": "P0"
+      },
+      "check_id": {
+        "class": "P0"
+      },
+      "change_id": {
+        "class": "P0"
+      },
+      "reason": {
+        "class": "P2",
+        "purposes": [
+          "PURP-LEGAL",
+          "PURP-EVID"
+        ],
+        "retention": "RET-EVIDENCE",
+        "redaction": "REDACT",
+        "aiAllowed": "NONE",
+        "note": "Why an alert was closed, free text from the person closing it."
+      },
+      "recorded_at": {
+        "class": "P0"
+      },
+      "recorded_by": {
+        "class": "P1",
+        "purposes": [
+          "PURP-SEC",
+          "PURP-EVID"
+        ],
+        "retention": "RET-EVIDENCE",
+        "redaction": "NONE",
+        "aiAllowed": "NONE",
+        "note": "The person who checked the source or closed the alert. NULL for a check the cell made itself."
+      }
+    },
+    "source_watch_copy": {
+      "tenant_id": {
+        "class": "P0"
+      },
+      "pack_id": {
+        "class": "P0"
+      },
+      "source_id": {
+        "class": "P0",
+        "note": "The id of the source in content/watch/<pack>.json."
+      },
+      "seq": {
+        "class": "P0"
+      },
+      "sha256": {
+        "class": "P0"
+      },
+      "alert_id": {
+        "class": "P0"
+      },
+      "saved_at": {
+        "class": "P0"
+      },
+      "saved_by": {
+        "class": "P1",
+        "purposes": [
+          "PURP-SEC",
+          "PURP-EVID"
+        ],
+        "retention": "RET-EVIDENCE",
+        "redaction": "NONE",
+        "aiAllowed": "NONE",
+        "note": "The person whose check or decision saved the copy. NULL for a first copy the cell read itself."
+      }
+    },
+    "source_watch_suspension_event": {
+      "tenant_id": {
+        "class": "P0"
+      },
+      "pack_id": {
+        "class": "P0"
+      },
+      "source_id": {
+        "class": "P0",
+        "note": "The id of the source in content/watch/<pack>.json."
+      },
+      "seq": {
+        "class": "P0"
+      },
+      "suspended": {
+        "class": "P0"
+      },
+      "reason": {
+        "class": "P2",
+        "purposes": [
+          "PURP-LEGAL",
+          "PURP-EVID"
+        ],
+        "retention": "RET-EVIDENCE",
+        "redaction": "REDACT",
+        "aiAllowed": "NONE",
+        "note": "Why a source was suspended or put back, free text from the person deciding."
+      },
+      "recorded_at": {
+        "class": "P0"
+      },
+      "recorded_by": {
+        "class": "P1",
+        "purposes": [
+          "PURP-SEC",
+          "PURP-EVID"
+        ],
+        "retention": "RET-EVIDENCE",
+        "redaction": "NONE",
+        "aiAllowed": "NONE",
+        "note": "The person who suspended the source or put it back."
       }
     }
   }

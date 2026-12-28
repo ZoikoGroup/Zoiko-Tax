@@ -306,6 +306,13 @@ func toTestEvidence(t *rulechange.TestEvidence) *gen.RuleChangeTestEvidence {
 	return &gen.RuleChangeTestEvidence{Ref: t.Ref, Sha256: optStr(t.SHA256)}
 }
 
+func toNewRate(n *rulechange.NewRate) *gen.RuleChangeNewRate {
+	if n == nil {
+		return nil
+	}
+	return &gen.RuleChangeNewRate{ComponentID: n.Component, Rate: n.Rate}
+}
+
 func toRuleChange(v app.RuleChangeView) gen.RuleChange {
 	p := v.Proposal
 	out := gen.RuleChange{
@@ -316,6 +323,7 @@ func toRuleChange(v app.RuleChangeView) gen.RuleChange {
 			Edition: p.Citation.Edition, AuthorityClass: gen.SourceAuthorityClass(p.Citation.Authority)},
 		PublishedOn: civilOut(p.PublishedOn), EffectiveFrom: p.EffectiveFrom.Format(time.DateOnly),
 		EffectiveTo: civilOut(p.EffectiveTo), OriginRef: optStr(p.OriginRef), Status: gen.RuleChangeStatus(p.Status),
+		NewRate:  toNewRate(p.NewRate),
 		Revision: saturate32(p.Revision()), TestEvidence: toTestEvidence(p.TestEvidence),
 		ReleaseEligible: p.Status == rulechange.StatusApprovedForRelease,
 		History:         make([]gen.RuleChangeEvent, len(p.History)), AsOf: canonical.FormatTime(v.AsOf),
@@ -407,6 +415,9 @@ func (rt *Router) handleProposeRuleChange(w http.ResponseWriter, r *http.Request
 		Detail: req.Detail, Impact: deref(req.Impact), OriginRef: deref(req.OriginRef),
 		Citation: rulechange.Citation{Source: sourcing.SourceID(req.Citation.SourceID), Reference: req.Citation.Reference,
 			Edition: req.Citation.Edition, Authority: content.AuthorityClass(req.Citation.AuthorityClass)},
+	}
+	if req.NewRate != nil {
+		in.NewRate = &rulechange.NewRate{Component: req.NewRate.ComponentID, Rate: req.NewRate.Rate}
 	}
 	if req.TestEvidence != nil {
 		in.TestEvidence = &rulechange.TestEvidence{Ref: req.TestEvidence.Ref, SHA256: deref(req.TestEvidence.Sha256)}

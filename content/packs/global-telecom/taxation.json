@@ -3201,7 +3201,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.20",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Austria VAT standard rate 20%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Austria VAT standard rate 20%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -3237,7 +3237,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.20",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Austria VAT standard rate 20%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Austria VAT standard rate 20%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -3306,7 +3306,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.21",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Belgium VAT standard rate 21%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Belgium VAT standard rate 21%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -3342,7 +3342,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.21",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Belgium VAT standard rate 21%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Belgium VAT standard rate 21%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -3411,7 +3411,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.20",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Bulgaria VAT standard rate 20%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Bulgaria VAT standard rate 20%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -3447,7 +3447,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.20",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Bulgaria VAT standard rate 20%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Bulgaria VAT standard rate 20%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -3516,7 +3516,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.19",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Cyprus VAT standard rate 19%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Cyprus VAT standard rate 19%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -3552,7 +3552,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.19",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Cyprus VAT standard rate 19%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Cyprus VAT standard rate 19%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -3621,7 +3621,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.21",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Czechia VAT standard rate 21%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Czechia VAT standard rate 21%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -3657,7 +3657,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.21",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Czechia VAT standard rate 21%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Czechia VAT standard rate 21%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -3726,7 +3726,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.19",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Germany VAT standard rate 19%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Germany VAT standard rate 19%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -3762,7 +3762,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.19",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Germany VAT standard rate 19%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Germany VAT standard rate 19%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -3831,7 +3831,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.25",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Denmark VAT standard rate 25%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Denmark VAT standard rate 25%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -3867,7 +3867,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.25",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Denmark VAT standard rate 25%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Denmark VAT standard rate 25%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -3936,7 +3936,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.20",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Estonia VAT standard rate 20%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en",
+          "citation": "Estonia VAT standard rate 20%. https://emta.ee/en/business-client/taxes-and-payment/value-added-tax",
           "to": "2024-01-01"
         },
         {
@@ -3944,7 +3944,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.22",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Estonia VAT standard rate 22%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en",
+          "citation": "Estonia VAT standard rate 22%. https://emta.ee/en/business-client/taxes-and-payment/value-added-tax",
           "to": "2025-07-01"
         },
         {
@@ -3952,7 +3952,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.24",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Estonia VAT standard rate 24%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Estonia VAT standard rate 24%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -3988,7 +3988,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.20",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Estonia VAT standard rate 20%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en",
+          "citation": "Estonia VAT standard rate 20%. https://emta.ee/en/business-client/taxes-and-payment/value-added-tax",
           "to": "2024-01-01"
         },
         {
@@ -3996,7 +3996,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.22",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Estonia VAT standard rate 22%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en",
+          "citation": "Estonia VAT standard rate 22%. https://emta.ee/en/business-client/taxes-and-payment/value-added-tax",
           "to": "2025-07-01"
         },
         {
@@ -4004,7 +4004,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.24",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Estonia VAT standard rate 24%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Estonia VAT standard rate 24%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -4073,7 +4073,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.21",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Spain VAT standard rate 21%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Spain VAT standard rate 21%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -4109,7 +4109,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.21",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Spain VAT standard rate 21%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Spain VAT standard rate 21%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -4178,7 +4178,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.24",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Finland VAT standard rate 24%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en",
+          "citation": "Finland VAT standard rate 24%. https://vero.fi/en/businesses-and-corporations/taxes-and-charges/vat/rates-of-vat/new-vat-rate-from-1-september-2024--instructions-for-vat-reporting",
           "to": "2024-09-01"
         },
         {
@@ -4186,7 +4186,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.255",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Finland VAT standard rate 25.5%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Finland VAT standard rate 25.5%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -4222,7 +4222,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.24",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Finland VAT standard rate 24%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en",
+          "citation": "Finland VAT standard rate 24%. https://vero.fi/en/businesses-and-corporations/taxes-and-charges/vat/rates-of-vat/new-vat-rate-from-1-september-2024--instructions-for-vat-reporting",
           "to": "2024-09-01"
         },
         {
@@ -4230,7 +4230,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.255",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Finland VAT standard rate 25.5%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Finland VAT standard rate 25.5%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -4299,7 +4299,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.20",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "France VAT standard rate 20%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "France VAT standard rate 20%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -4335,7 +4335,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.20",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "France VAT standard rate 20%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "France VAT standard rate 20%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -4404,7 +4404,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.24",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Greece VAT standard rate 24%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Greece VAT standard rate 24%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -4440,7 +4440,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.24",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Greece VAT standard rate 24%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Greece VAT standard rate 24%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -4509,7 +4509,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.25",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Croatia VAT standard rate 25%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Croatia VAT standard rate 25%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -4545,7 +4545,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.25",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Croatia VAT standard rate 25%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Croatia VAT standard rate 25%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -4614,7 +4614,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.27",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Hungary VAT standard rate 27%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Hungary VAT standard rate 27%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -4650,7 +4650,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.27",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Hungary VAT standard rate 27%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Hungary VAT standard rate 27%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -4719,7 +4719,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.23",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Ireland VAT standard rate 23%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Ireland VAT standard rate 23%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -4755,7 +4755,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.23",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Ireland VAT standard rate 23%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Ireland VAT standard rate 23%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -4824,7 +4824,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.22",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Italy VAT standard rate 22%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Italy VAT standard rate 22%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -4860,7 +4860,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.22",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Italy VAT standard rate 22%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Italy VAT standard rate 22%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -4929,7 +4929,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.21",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Lithuania VAT standard rate 21%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Lithuania VAT standard rate 21%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -4965,7 +4965,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.21",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Lithuania VAT standard rate 21%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Lithuania VAT standard rate 21%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -5034,7 +5034,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.17",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Luxembourg VAT standard rate 17%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en",
+          "citation": "Luxembourg VAT standard rate 17%. https://pfi.public.lu/dam-assets/pdf/legislation/tva/circulaires/812-1-tva-taux-applicables-partir-01012024.pdf",
           "to": "2023-01-01"
         },
         {
@@ -5042,7 +5042,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.16",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Luxembourg VAT standard rate 16%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en",
+          "citation": "Luxembourg VAT standard rate 16%. https://pfi.public.lu/dam-assets/pdf/legislation/tva/circulaires/812-1-tva-taux-applicables-partir-01012024.pdf",
           "to": "2024-01-01"
         },
         {
@@ -5050,7 +5050,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.17",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Luxembourg VAT standard rate 17%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Luxembourg VAT standard rate 17%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -5086,7 +5086,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.17",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Luxembourg VAT standard rate 17%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en",
+          "citation": "Luxembourg VAT standard rate 17%. https://pfi.public.lu/dam-assets/pdf/legislation/tva/circulaires/812-1-tva-taux-applicables-partir-01012024.pdf",
           "to": "2023-01-01"
         },
         {
@@ -5094,7 +5094,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.16",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Luxembourg VAT standard rate 16%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en",
+          "citation": "Luxembourg VAT standard rate 16%. https://pfi.public.lu/dam-assets/pdf/legislation/tva/circulaires/812-1-tva-taux-applicables-partir-01012024.pdf",
           "to": "2024-01-01"
         },
         {
@@ -5102,7 +5102,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.17",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Luxembourg VAT standard rate 17%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Luxembourg VAT standard rate 17%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -5171,7 +5171,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.21",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Latvia VAT standard rate 21%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Latvia VAT standard rate 21%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -5207,7 +5207,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.21",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Latvia VAT standard rate 21%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Latvia VAT standard rate 21%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -5276,7 +5276,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.18",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Malta VAT standard rate 18%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Malta VAT standard rate 18%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -5312,7 +5312,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.18",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Malta VAT standard rate 18%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Malta VAT standard rate 18%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -5381,7 +5381,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.21",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Netherlands VAT standard rate 21%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Netherlands VAT standard rate 21%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -5417,7 +5417,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.21",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Netherlands VAT standard rate 21%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Netherlands VAT standard rate 21%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -5486,7 +5486,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.23",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Poland VAT standard rate 23%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Poland VAT standard rate 23%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -5522,7 +5522,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.23",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Poland VAT standard rate 23%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Poland VAT standard rate 23%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -5591,7 +5591,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.23",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Portugal VAT standard rate 23%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Portugal VAT standard rate 23%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -5627,7 +5627,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.23",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Portugal VAT standard rate 23%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Portugal VAT standard rate 23%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -5696,7 +5696,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.19",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Romania VAT standard rate 19%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en",
+          "citation": "Romania VAT standard rate 19%. https://static.anaf.ro/static/10/Ploiesti/modificari_tva.pdf",
           "to": "2025-08-01"
         },
         {
@@ -5704,7 +5704,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.21",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Romania VAT standard rate 21%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Romania VAT standard rate 21%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -5740,7 +5740,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.19",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Romania VAT standard rate 19%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en",
+          "citation": "Romania VAT standard rate 19%. https://static.anaf.ro/static/10/Ploiesti/modificari_tva.pdf",
           "to": "2025-08-01"
         },
         {
@@ -5748,7 +5748,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.21",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Romania VAT standard rate 21%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Romania VAT standard rate 21%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -5817,7 +5817,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.25",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Sweden VAT standard rate 25%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Sweden VAT standard rate 25%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -5853,7 +5853,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.25",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Sweden VAT standard rate 25%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Sweden VAT standard rate 25%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -5922,7 +5922,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.22",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Slovenia VAT standard rate 22%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Slovenia VAT standard rate 22%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -5958,7 +5958,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.22",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Slovenia VAT standard rate 22%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Slovenia VAT standard rate 22%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -6027,7 +6027,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.20",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Slovakia VAT standard rate 20%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en",
+          "citation": "Slovakia VAT standard rate 20%. https://trade.ec.europa.eu/access-to-markets/sk/news/nedavne-zmeny-v-oblasti-dph-v-niektorych-clenskych-statoch-eu",
           "to": "2025-01-01"
         },
         {
@@ -6035,7 +6035,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.23",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Slovakia VAT standard rate 23%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Slovakia VAT standard rate 23%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -6071,7 +6071,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.20",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Slovakia VAT standard rate 20%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en",
+          "citation": "Slovakia VAT standard rate 20%. https://trade.ec.europa.eu/access-to-markets/sk/news/nedavne-zmeny-v-oblasti-dph-v-niektorych-clenskych-statoch-eu",
           "to": "2025-01-01"
         },
         {
@@ -6079,7 +6079,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.23",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Slovakia VAT standard rate 23%. https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-rates_en"
+          "citation": "Slovakia VAT standard rate 23%. https://www.europa.eu/youreurope/business/taxation/vat/vat-rules-rates"
         }
       ]
     },
@@ -6128,7 +6128,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "UAE VAT standard rate 5%. https://tax.gov.ae/en/taxes/Vat.aspx"
+          "citation": "UAE VAT standard rate 5%. https://u.ae/en/information-and-services/finance-and-investment/taxation/vat/valueaddedtaxvat"
         }
       ]
     },
@@ -6164,7 +6164,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "UAE VAT standard rate 5%. https://tax.gov.ae/en/taxes/Vat.aspx"
+          "citation": "UAE VAT standard rate 5%. https://u.ae/en/information-and-services/finance-and-investment/taxation/vat/valueaddedtaxvat"
         }
       ]
     },
@@ -6233,7 +6233,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.10",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Australian GST standard rate 10%. https://www.ato.gov.au/businesses-and-organisations/gst-excise-and-indirect-taxes/gst"
+          "citation": "Australian GST standard rate 10%. https://www.ato.gov.au/businesses-and-organisations/gst-excise-and-indirect-taxes/gst/how-gst-works"
         }
       ]
     },
@@ -6269,7 +6269,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.10",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Australian GST standard rate 10%. https://www.ato.gov.au/businesses-and-organisations/gst-excise-and-indirect-taxes/gst"
+          "citation": "Australian GST standard rate 10%. https://www.ato.gov.au/businesses-and-organisations/gst-excise-and-indirect-taxes/gst/how-gst-works"
         }
       ]
     },
@@ -6338,7 +6338,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.077",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Swiss VAT (MWST/TVA) standard rate 7.7%. https://www.estv.admin.ch/estv/en/home/value-added-tax/vat-rates-switzerland.html",
+          "citation": "Swiss VAT (MWST/TVA) standard rate 7.7%. https://www.estv.admin.ch/estv/en/home/value-added-tax/vat-rates-switzerland/mwst-steuersaetze-entwicklung.html",
           "to": "2024-01-01"
         },
         {
@@ -6382,7 +6382,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.077",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Swiss VAT (MWST/TVA) standard rate 7.7%. https://www.estv.admin.ch/estv/en/home/value-added-tax/vat-rates-switzerland.html",
+          "citation": "Swiss VAT (MWST/TVA) standard rate 7.7%. https://www.estv.admin.ch/estv/en/home/value-added-tax/vat-rates-switzerland/mwst-steuersaetze-entwicklung.html",
           "to": "2024-01-01"
         },
         {
@@ -6459,7 +6459,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.20",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "UK VAT standard rate 20%. https://www.gov.uk/guidance/rates-of-vat-on-different-goods-and-services"
+          "citation": "UK VAT standard rate 20%. https://www.gov.uk/vat-rates"
         }
       ]
     },
@@ -6495,7 +6495,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.20",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "UK VAT standard rate 20%. https://www.gov.uk/guidance/rates-of-vat-on-different-goods-and-services"
+          "citation": "UK VAT standard rate 20%. https://www.gov.uk/vat-rates"
         }
       ]
     },
@@ -6544,7 +6544,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.10",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Japanese consumption tax standard rate 10%. https://www.nta.go.jp/english/taxes/consumption_tax/"
+          "citation": "Japanese consumption tax standard rate 10%. https://www.nta.go.jp/english/taxes/consumption_tax/01.htm"
         }
       ]
     },
@@ -6580,7 +6580,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.10",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Japanese consumption tax standard rate 10%. https://www.nta.go.jp/english/taxes/consumption_tax/"
+          "citation": "Japanese consumption tax standard rate 10%. https://www.nta.go.jp/english/taxes/consumption_tax/01.htm"
         }
       ]
     },
@@ -6839,7 +6839,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.15",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Saudi VAT standard rate 15%. https://zatca.gov.sa/en/RulesRegulations/Taxes/Pages/default.aspx"
+          "citation": "Saudi VAT standard rate 15%. https://zatca.gov.sa/en/rulesregulations/vat/pages/about-vat.aspx"
         }
       ]
     },
@@ -6875,7 +6875,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.15",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Saudi VAT standard rate 15%. https://zatca.gov.sa/en/RulesRegulations/Taxes/Pages/default.aspx"
+          "citation": "Saudi VAT standard rate 15%. https://zatca.gov.sa/en/rulesregulations/vat/pages/about-vat.aspx"
         }
       ]
     },
@@ -6944,7 +6944,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.07",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Singapore GST standard rate 7%. https://www.iras.gov.sg/taxes/goods-services-tax-(gst)",
+          "citation": "Singapore GST standard rate 7%. https://www.iras.gov.sg/taxes/goods-services-tax-(gst)/charging-gst-(output-tax)/when-to-charge-goods-and-services-tax-(gst)/prevailing-rate-of-9",
           "to": "2023-01-01"
         },
         {
@@ -6952,7 +6952,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.08",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Singapore GST standard rate 8%. https://www.iras.gov.sg/taxes/goods-services-tax-(gst)",
+          "citation": "Singapore GST standard rate 8%. https://www.iras.gov.sg/taxes/goods-services-tax-(gst)/charging-gst-(output-tax)/when-to-charge-goods-and-services-tax-(gst)/prevailing-rate-of-9",
           "to": "2024-01-01"
         },
         {
@@ -6960,7 +6960,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.09",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Singapore GST standard rate 9%. https://www.iras.gov.sg/taxes/goods-services-tax-(gst)"
+          "citation": "Singapore GST standard rate 9%. https://www.iras.gov.sg/taxes/goods-services-tax-(gst)/charging-gst-(output-tax)/when-to-charge-goods-and-services-tax-(gst)/prevailing-rate-of-9"
         }
       ]
     },
@@ -6996,7 +6996,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.07",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Singapore GST standard rate 7%. https://www.iras.gov.sg/taxes/goods-services-tax-(gst)",
+          "citation": "Singapore GST standard rate 7%. https://www.iras.gov.sg/taxes/goods-services-tax-(gst)/charging-gst-(output-tax)/when-to-charge-goods-and-services-tax-(gst)/prevailing-rate-of-9",
           "to": "2023-01-01"
         },
         {
@@ -7004,7 +7004,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.08",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Singapore GST standard rate 8%. https://www.iras.gov.sg/taxes/goods-services-tax-(gst)",
+          "citation": "Singapore GST standard rate 8%. https://www.iras.gov.sg/taxes/goods-services-tax-(gst)/charging-gst-(output-tax)/when-to-charge-goods-and-services-tax-(gst)/prevailing-rate-of-9",
           "to": "2024-01-01"
         },
         {
@@ -7012,7 +7012,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.09",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Singapore GST standard rate 9%. https://www.iras.gov.sg/taxes/goods-services-tax-(gst)"
+          "citation": "Singapore GST standard rate 9%. https://www.iras.gov.sg/taxes/goods-services-tax-(gst)/charging-gst-(output-tax)/when-to-charge-goods-and-services-tax-(gst)/prevailing-rate-of-9"
         }
       ]
     },
@@ -7166,7 +7166,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Goods and services tax (Alberta) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Goods and services tax (Alberta) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -7202,7 +7202,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Goods and services tax (Alberta) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Goods and services tax (Alberta) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -7271,7 +7271,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Goods and services tax (British Columbia) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Goods and services tax (British Columbia) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -7307,7 +7307,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Goods and services tax (British Columbia) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Goods and services tax (British Columbia) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -7376,7 +7376,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.07",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "British Columbia PST on telecommunication services standard rate 7%. https://www2.gov.bc.ca/gov/content/taxes/sales-taxes/pst/telecommunication-services"
+          "citation": "British Columbia PST on telecommunication services standard rate 7%. https://www2.gov.bc.ca/gov/content/taxes/sales-taxes/pst/publications/telecommunication-services"
         }
       ]
     },
@@ -7412,7 +7412,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.07",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "British Columbia PST on telecommunication services standard rate 7%. https://www2.gov.bc.ca/gov/content/taxes/sales-taxes/pst/telecommunication-services"
+          "citation": "British Columbia PST on telecommunication services standard rate 7%. https://www2.gov.bc.ca/gov/content/taxes/sales-taxes/pst/publications/small-business-guide"
         }
       ]
     },
@@ -7481,7 +7481,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Goods and services tax (Manitoba) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Goods and services tax (Manitoba) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -7517,7 +7517,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Goods and services tax (Manitoba) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Goods and services tax (Manitoba) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -7691,7 +7691,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.15",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Harmonized sales tax (New Brunswick) standard rate 15%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Harmonized sales tax (New Brunswick) standard rate 15%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -7727,7 +7727,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.15",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Harmonized sales tax (New Brunswick) standard rate 15%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Harmonized sales tax (New Brunswick) standard rate 15%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -7796,7 +7796,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.15",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Harmonized sales tax (Newfoundland and Labrador) standard rate 15%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Harmonized sales tax (Newfoundland and Labrador) standard rate 15%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -7832,7 +7832,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.15",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Harmonized sales tax (Newfoundland and Labrador) standard rate 15%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Harmonized sales tax (Newfoundland and Labrador) standard rate 15%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -7901,7 +7901,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.15",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Harmonized sales tax (Nova Scotia) standard rate 15%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html",
+          "citation": "Harmonized sales tax (Nova Scotia) standard rate 15%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html",
           "to": "2025-04-01"
         },
         {
@@ -7909,7 +7909,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.14",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Harmonized sales tax (Nova Scotia) standard rate 14%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Harmonized sales tax (Nova Scotia) standard rate 14%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -7945,7 +7945,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.15",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Harmonized sales tax (Nova Scotia) standard rate 15%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html",
+          "citation": "Harmonized sales tax (Nova Scotia) standard rate 15%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html",
           "to": "2025-04-01"
         },
         {
@@ -7953,7 +7953,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.14",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Harmonized sales tax (Nova Scotia) standard rate 14%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Harmonized sales tax (Nova Scotia) standard rate 14%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -8022,7 +8022,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Goods and services tax (Northwest Territories) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Goods and services tax (Northwest Territories) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -8058,7 +8058,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Goods and services tax (Northwest Territories) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Goods and services tax (Northwest Territories) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -8127,7 +8127,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Goods and services tax (Nunavut) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Goods and services tax (Nunavut) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -8163,7 +8163,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Goods and services tax (Nunavut) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Goods and services tax (Nunavut) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -8232,7 +8232,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.13",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Harmonized sales tax (Ontario) standard rate 13%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Harmonized sales tax (Ontario) standard rate 13%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -8268,7 +8268,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.13",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Harmonized sales tax (Ontario) standard rate 13%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Harmonized sales tax (Ontario) standard rate 13%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -8337,7 +8337,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.15",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Harmonized sales tax (Prince Edward Island) standard rate 15%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Harmonized sales tax (Prince Edward Island) standard rate 15%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -8373,7 +8373,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.15",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Harmonized sales tax (Prince Edward Island) standard rate 15%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Harmonized sales tax (Prince Edward Island) standard rate 15%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -8442,7 +8442,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Goods and services tax (Quebec) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Goods and services tax (Quebec) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -8478,7 +8478,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Goods and services tax (Quebec) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Goods and services tax (Quebec) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -8547,7 +8547,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.09975",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Quebec sales tax standard rate 9.975%. https://www.revenuquebec.ca/en/businesses/consumption-taxes/gsthst-and-qst/"
+          "citation": "Quebec sales tax standard rate 9.975%. https://www.revenuquebec.ca/en/businesses/consumption-taxes/gsthst-and-qst/basic-rules-for-applying-the-gsthst-and-qst/"
         }
       ]
     },
@@ -8583,7 +8583,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.09975",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Quebec sales tax standard rate 9.975%. https://www.revenuquebec.ca/en/businesses/consumption-taxes/gsthst-and-qst/"
+          "citation": "Quebec sales tax standard rate 9.975%. https://www.revenuquebec.ca/en/businesses/consumption-taxes/gsthst-and-qst/basic-rules-for-applying-the-gsthst-and-qst/"
         }
       ]
     },
@@ -8652,7 +8652,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Goods and services tax (Saskatchewan) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Goods and services tax (Saskatchewan) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -8688,7 +8688,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Goods and services tax (Saskatchewan) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Goods and services tax (Saskatchewan) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -8862,7 +8862,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Goods and services tax (Yukon) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Goods and services tax (Yukon) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -8898,7 +8898,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05",
           "source": "SRC-ZOIKO-GLOBAL-RATES-2026",
-          "citation": "Goods and services tax (Yukon) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html"
+          "citation": "Goods and services tax (Yukon) standard rate 5%. https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"
         }
       ]
     },
@@ -8976,7 +8976,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -9013,7 +9013,7 @@
           "rate": "0",
           "legalReason": "OUT_OF_SCOPE",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Alaska levies no state sales tax; equipment sales bear no state-level tax. https://tax.alaska.gov/programs/programs/index.aspx?10002"
+          "citation": "Alaska levies no state sales tax; equipment sales bear no state-level tax. https://www.commerce.alaska.gov/web/dcra/OfficeoftheStateAssessor/AlaskaSalesTaxInformation"
         }
       ]
     },
@@ -9125,7 +9125,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -9238,7 +9238,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -9313,7 +9313,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.056",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Arizona TPT telecommunications classification 5.6% state rate (A.R.S. §42-5064; §42-5010(A)(1)(c) and §42-5010.01). The classification covers intrastate service only; the interstate share of a charge is not separated here. https://www.azleg.gov/ars/42/05064.htm",
+          "citation": "Arizona TPT telecommunications classification 5.6% state rate (A.R.S. §42-5064; §42-5010(A)(1)(c) and §42-5010.01). The classification covers intrastate service only; the interstate share of a charge is not separated here. https://www.azleg.gov/ars/42/05064.htm Rate: https://www.azleg.gov/ars/42/05010.htm and https://www.azleg.gov/ars/42/05010-01.htm",
           "to": "2041-07-01"
         },
         {
@@ -9321,7 +9321,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Arizona TPT telecommunications classification 5.6% state rate (A.R.S. §42-5064; §42-5010(A)(1)(c) and §42-5010.01). The classification covers intrastate service only; the interstate share of a charge is not separated here. https://www.azleg.gov/ars/42/05064.htm"
+          "citation": "Arizona TPT telecommunications classification 5.6% state rate (A.R.S. §42-5064; §42-5010(A)(1)(c) and §42-5010.01). The classification covers intrastate service only; the interstate share of a charge is not separated here. https://www.azleg.gov/ars/42/05064.htm Rate: https://www.azleg.gov/ars/42/05010.htm"
         }
       ]
     },
@@ -9395,7 +9395,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -9479,7 +9479,7 @@
           "rate": "0",
           "legalReason": "OUT_OF_SCOPE",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "California sales and use tax does not apply to charges for telecommunication services (Cal. Code Regs. tit. 18 §1585), and California levies no state excise on them. CPUC public-purpose surcharges are per-line fees and not modelled. https://cdtfa.ca.gov/lawguides/vol1/sutr/1585.html"
+          "citation": "California sales and use tax does not apply to charges for telecommunication services (Cal. Code Regs. tit. 18 §1585), and California levies no state excise on them. CPUC public-purpose surcharges are per-line fees and not modelled. https://cdtfa.ca.gov/lawguides/vol1/sutr/1585.html Rate: https://www.cdtfa.ca.gov/taxes-and-fees/tax-matrix.htm"
         }
       ]
     },
@@ -9517,7 +9517,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -9592,7 +9592,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.09",
           "source": "SRC-ZOIKO-US-LOCAL-TELECOM-2026",
-          "citation": "City of Los Angeles communications users tax 9% of charges for communications services, incl. wireless, VoIP and text messaging, used by a person with a billing or service address in the City; 9% since 2008-03-15 (LAMC §21.1.3(a); Office of Finance CUT Compliance Guide 2025). Wireless is sourced to the place of primary use (4 U.S.C. §117). The senior and low-income exemptions of §21.1.3(d) need a certificate and are not modelled. https://finance.lacity.gov/communications-users-tax-cut-information-faq"
+          "citation": "City of Los Angeles communications users tax 9% of charges for communications services, incl. wireless, VoIP and text messaging, used by a person with a billing or service address in the City; 9% since 2008-03-15 (LAMC §21.1.3(a); Office of Finance CUT Compliance Guide 2025). Wireless is sourced to the place of primary use (4 U.S.C. §117). The senior and low-income exemptions of §21.1.3(d) need a certificate and are not modelled. https://finance.lacity.gov/communications-users-tax-cut-information-faq Official source: https://finance.lacity.gov/sites/g/files/wph1721/files/2021-04/CUTOrdinance.pdf https://finance.lacity.gov/communications-users-tax-cut-information-effective-march-15-2008"
         }
       ]
     },
@@ -9631,7 +9631,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.029",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Colorado state sales tax 2.9% on telephone and telegraph services incl. mobile and VoIP: C.R.S. §39-26-104; 1 CCR 201-4. Interstate service is taxable from 2025-07-01 (HB 25-1296); before then only intrastate. https://tax.colorado.gov/sales-use-tax-topics-telecommunications"
+          "citation": "Colorado state sales tax 2.9% on telephone and telegraph services incl. mobile and VoIP: C.R.S. §39-26-104; 1 CCR 201-4. Interstate service is taxable from 2025-07-01 (HB 25-1296); before then only intrastate. https://tax.colorado.gov/sales-use-tax-topics-telecommunications Rate: https://tax.colorado.gov/sales-tax-rate-changes"
         }
       ]
     },
@@ -9669,7 +9669,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -9705,7 +9705,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.029",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Colorado state sales tax 2.9%. CDOR Sales Tax Guide. https://tax.colorado.gov/sales-tax-guide"
+          "citation": "Colorado state sales tax 2.9%. CDOR Sales Tax Guide. https://tax.colorado.gov/sales-tax-rate-changes"
         }
       ]
     },
@@ -9744,7 +9744,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.0635",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Connecticut sales tax 6.35% on telecommunications services incl. VoIP (Conn. Gen. Stat. §12-407(a)(37), (a)(26)); mobile sourced to place of primary use (§12-407a). https://portal.ct.gov/DRS/Sales-Tax/Services-Subject-to-Sales-and-Use-Taxes"
+          "citation": "Connecticut sales tax 6.35% on telecommunications services incl. VoIP (Conn. Gen. Stat. §12-407(a)(37), (a)(26)); mobile sourced to place of primary use (§12-407a). https://portal.ct.gov/DRS/Sales-Tax/Services-Subject-to-Sales-and-Use-Taxes Rate: https://portal.ct.gov/drs/publications/special-notices/2011/sn-2011-9"
         }
       ]
     },
@@ -9782,7 +9782,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -9818,7 +9818,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.0635",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Connecticut sales and use tax 6.35% from 2011-07-01 (DRS SN 2011(9)). https://portal.ct.gov/drs/publications/special-notices/2011/sn-2011-9"
+          "citation": "Connecticut sales and use tax 6.35% from 2011-07-01 (DRS SN 2011(9)). https://portal.ct.gov/drs/publications/special-notices/2011/sn-2011-9 Official source: https://portal.ct.gov/drs/sales-tax/tax-information"
         }
       ]
     },
@@ -9894,7 +9894,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -10049,7 +10049,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -10086,7 +10086,7 @@
           "rate": "0",
           "legalReason": "OUT_OF_SCOPE",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Delaware levies no state sales tax; equipment sales bear no state-level tax. https://revenuefiles.delaware.gov/docs/utility.pdf"
+          "citation": "Delaware levies no state sales tax; equipment sales bear no state-level tax. https://revenue.delaware.gov/services/business-tax/step-4/"
         }
       ]
     },
@@ -10237,7 +10237,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -10385,7 +10385,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -10459,7 +10459,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -10495,7 +10495,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.04",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Hawaii general excise tax 4% on retail sales of tangible personal property (Tax Facts 37-1); the 0.5% county surcharge is not modelled. https://files.hawaii.gov/tax/legal/taxfacts/tf2025-37-1.pdf"
+          "citation": "Hawaii general excise tax 4% on retail sales of tangible personal property (Tax Facts 37-1); the 0.5% county surcharge is not modelled. https://files.hawaii.gov/tax/legal/taxfacts/tf2025-37-1.pdf Official source: https://data.capitol.hawaii.gov/hrscurrent/Vol04_Ch0201-0257/HRS0237/HRS_0237-0013.htm"
         }
       ]
     },
@@ -10534,7 +10534,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.06",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Iowa sales tax 6% on telecommunication service incl. VoIP and mobile (place of primary use): Iowa Code 423.2(9); 701 IAC ch. 217. Interstate charges are exempt only when separately stated and billed. https://www.legis.iowa.gov/docs/iac/chapter/701.217.pdf"
+          "citation": "Iowa sales tax 6% on telecommunication service incl. VoIP and mobile (place of primary use): Iowa Code 423.2(9); 701 IAC ch. 217. Interstate charges are exempt only when separately stated and billed. https://www.legis.iowa.gov/docs/iac/chapter/701.217.pdf Rate: https://revenue.iowa.gov/iowa-sales-and-use-tax-guide"
         }
       ]
     },
@@ -10572,7 +10572,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -10608,7 +10608,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.06",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Iowa sales tax 6% (since 2008-07-01); local option tax is not modelled. https://revenue.iowa.gov/resources/law-policy-information/iowa-tax-rate-history"
+          "citation": "Iowa sales tax 6% (since 2008-07-01); local option tax is not modelled. https://revenue.iowa.gov/resources/law-policy-information/iowa-tax-rate-history Rate: https://revenue.iowa.gov/iowa-sales-and-use-tax-guide"
         }
       ]
     },
@@ -10648,7 +10648,7 @@
           "rate": "0",
           "legalReason": "OUT_OF_SCOPE",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Telecommunications services are not an enumerated taxable service in Idaho; access, toll and similar charges to customers are not taxable: Idaho Code 63-3612; IDAPA 35.01.02.031.02.b. https://tax.idaho.gov/wp-content/uploads/2025/07/350102-ZBR-Rule-Draft.pdf"
+          "citation": "Telecommunications services are not an enumerated taxable service in Idaho; access, toll and similar charges to customers are not taxable: Idaho Code 63-3612; IDAPA 35.01.02.031.02.b. https://files.dfm.idaho.gov/dfm-admin-website/rules/current/35/350102.pdf"
         }
       ]
     },
@@ -10686,7 +10686,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -10722,7 +10722,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.06",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Idaho sales tax 6% on telephone terminal equipment incl. cellular phones (IDAPA 35.01.02.031.02.a). https://tax.idaho.gov/taxes/sales-use/online-guide/"
+          "citation": "Idaho sales tax 6% on telephone terminal equipment incl. cellular phones (IDAPA 35.01.02.031.02.a). https://tax.idaho.gov/taxes/sales-use/online-guide/ Official source: https://files.dfm.idaho.gov/dfm-admin-website/rules/current/35/350102.pdf https://tax.idaho.gov/?p=2055"
         }
       ]
     },
@@ -10761,7 +10761,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.07",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Illinois telecommunications excise tax on gross charges for intrastate and interstate telecommunications billed to an Illinois service address, in place of sales tax: 7%, 8.65% from 2025-07-01 (35 ILCS 630/3-4 as amended by P.A. 104-0006; IDOR Bulletin FY 2025-26). Municipal telecommunications tax is not modelled. https://tax.illinois.gov/research/publications/bulletins/fy-2025-26.html",
+          "citation": "Illinois telecommunications excise tax on gross charges for intrastate and interstate telecommunications billed to an Illinois service address, in place of sales tax: 7%, 8.65% from 2025-07-01 (35 ILCS 630/3-4 as amended by P.A. 104-0006; IDOR Bulletin FY 2025-26). Municipal telecommunications tax is not modelled. https://tax.illinois.gov/research/publications/bulletins/fy-2025-26.html Official source: https://lig.ilga.gov/legislation/ilcs/documents/003506300K3.htm https://lig.ilga.gov/legislation/ilcs/documents/003506300K4.htm",
           "to": "2025-07-01"
         },
         {
@@ -10769,7 +10769,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.0865",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Illinois telecommunications excise tax on gross charges for intrastate and interstate telecommunications billed to an Illinois service address, in place of sales tax: 7%, 8.65% from 2025-07-01 (35 ILCS 630/3-4 as amended by P.A. 104-0006; IDOR Bulletin FY 2025-26). Municipal telecommunications tax is not modelled. https://tax.illinois.gov/research/publications/bulletins/fy-2025-26.html"
+          "citation": "Illinois telecommunications excise tax on gross charges for intrastate and interstate telecommunications billed to an Illinois service address, in place of sales tax: 7%, 8.65% from 2025-07-01 (35 ILCS 630/3-4 as amended by P.A. 104-0006; IDOR Bulletin FY 2025-26). Municipal telecommunications tax is not modelled. https://tax.illinois.gov/research/publications/bulletins/fy-2025-26.html Official source: https://lig.ilga.gov/legislation/ilcs/documents/003506300K3.htm https://lig.ilga.gov/legislation/ilcs/documents/003506300K4.htm"
         }
       ]
     },
@@ -10806,7 +10806,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.005",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Illinois state telecommunications infrastructure maintenance fee 0.5% of gross charges other than wireless, shown separately on the bill: 35 ILCS 635/15, 635/25. https://tax.illinois.gov/research/taxinformation/excise/telecomminfra.html"
+          "citation": "Illinois state telecommunications infrastructure maintenance fee 0.5% of gross charges other than wireless, shown separately on the bill: 35 ILCS 635/15, 635/25. https://tax.illinois.gov/research/taxinformation/excise/telecomminfra.html Rate: https://tax.illinois.gov/research/taxrates/excise.html"
         }
       ]
     },
@@ -10844,7 +10844,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -10880,7 +10880,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.0625",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Illinois retailers' occupation and use tax 6.25% on general merchandise incl. handsets. https://tax.illinois.gov/questionsandanswers/answer.139.html"
+          "citation": "Illinois retailers' occupation and use tax 6.25% on general merchandise incl. handsets. https://tax.illinois.gov/questionsandanswers/answer.139.html Official source: https://witnessslips.ilga.gov/legislation/ilcs/documents/003501200K2-10.htm"
         }
       ]
     },
@@ -10958,7 +10958,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.07",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Indiana sales tax 7% on intrastate telecommunication service incl. VoIP and mobile with an Indiana place of primary use: IC 6-2.5-4-6; Sales Tax Information Bulletin #51T (2023). Interstate service is not taxed; the interstate share is not separated here. https://www.in.gov/dor/files/sib51t.pdf"
+          "citation": "Indiana sales tax 7% on intrastate telecommunication service incl. VoIP and mobile with an Indiana place of primary use: IC 6-2.5-4-6; Sales Tax Information Bulletin #51T (2023). Interstate service is not taxed; the interstate share is not separated here. https://www.in.gov/dor/files/sib51t.pdf Rate: https://www.in.gov/dor/resources/tax-rates-and-reports/rates-fees-and-penalties/corporate-sales-tax-history/"
         }
       ]
     },
@@ -10996,7 +10996,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -11108,7 +11108,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -11260,7 +11260,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -11351,7 +11351,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.0475",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Louisiana state sales tax on intrastate telecommunications 3.45% through 2024, 5% from 2025-01-01, 4.75% from 2030-01-01: R.S. 47:302, 47:321, 47:331, 47:321.1 as amended by Act 11 (2024 3rd Ex. Sess.); LDR Sales Tax Reform FAQs. Before 2025 interstate service bore 2.45%; the interstate share is not separated here. https://dam.ldr.la.gov/miscellaneous/Sales%20Tax%20Reform%20FAQs%209.23.25.pdf"
+          "citation": "Louisiana state sales tax on intrastate telecommunications 3.45% through 2024, 5% from 2025-01-01, 4.75% from 2030-01-01: R.S. 47:302, 47:321, 47:331, 47:321.1 as amended by Act 11 (2024 3rd Ex. Sess.); LDR Sales Tax Reform FAQs. Before 2025 interstate service bore 2.45%; the interstate share is not separated here. https://dam.ldr.la.gov/miscellaneous/Sales%20Tax%20Reform%20FAQs%209.23.25.pdf Rate: https://legis.la.gov/Legis/ViewDocument.aspx?d=1392517"
         }
       ]
     },
@@ -11399,7 +11399,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Louisiana additional state sales tax 5% on telecommunications from 2025-01-01, in lieu of local sales tax (Act 11, 2024 3rd Ex. Sess.; R.S. 47:301.1; LDR Sales Tax Reform FAQs). https://dam.ldr.la.gov/miscellaneous/Sales%20Tax%20Reform%20FAQs%209.23.25.pdf"
+          "citation": "Louisiana additional state sales tax 5% on telecommunications from 2025-01-01, in lieu of local sales tax (Act 11, 2024 3rd Ex. Sess.; R.S. 47:301.1; LDR Sales Tax Reform FAQs). https://dam.ldr.la.gov/miscellaneous/Sales%20Tax%20Reform%20FAQs%209.23.25.pdf Official source: https://www.legis.la.gov/Legis/Law.aspx?d=453088"
         }
       ]
     },
@@ -11437,7 +11437,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -11473,7 +11473,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.0445",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Louisiana state sales tax 4.45%, 5% from 2025-01-01 and 4.75% from 2030-01-01 (Act 11, 2024 3rd Ex. Sess.; LDR RIB 25-007). https://dam.ldr.la.gov/lawspolicies/RIB%2025-007%20-%20State%20Sales%20Tax%20Rate.pdf",
+          "citation": "Louisiana state sales tax 4.45%, 5% from 2025-01-01 and 4.75% from 2030-01-01 (Act 11, 2024 3rd Ex. Sess.; LDR RIB 25-007). https://dam.ldr.la.gov/lawspolicies/RIB%2025-007%20-%20State%20Sales%20Tax%20Rate.pdf Rate: https://legis.la.gov/Legis/ViewDocument.aspx?d=1392517",
           "to": "2025-01-01"
         },
         {
@@ -11489,7 +11489,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.0475",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Louisiana state sales tax 4.45%, 5% from 2025-01-01 and 4.75% from 2030-01-01 (Act 11, 2024 3rd Ex. Sess.; LDR RIB 25-007). https://dam.ldr.la.gov/lawspolicies/RIB%2025-007%20-%20State%20Sales%20Tax%20Rate.pdf"
+          "citation": "Louisiana state sales tax 4.45%, 5% from 2025-01-01 and 4.75% from 2030-01-01 (Act 11, 2024 3rd Ex. Sess.; LDR RIB 25-007). https://dam.ldr.la.gov/lawspolicies/RIB%2025-007%20-%20State%20Sales%20Tax%20Rate.pdf Rate: https://legis.la.gov/Legis/ViewDocument.aspx?d=1392517"
         }
       ]
     },
@@ -11566,7 +11566,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -11639,7 +11639,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.06",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Maryland sales tax 6% on cellular and other mobile telecommunications service, sourced to place of primary use: Md. Code Tax-Gen. §11-101(m)(4); COMAR 03.06.01.40. https://regs.maryland.gov/us/md/exec/comar/03.06.01.40"
+          "citation": "Maryland sales tax 6% on cellular and other mobile telecommunications service, sourced to place of primary use: Md. Code Tax-Gen. §11-101(m)(4); COMAR 03.06.01.40. https://regs.maryland.gov/us/md/exec/comar/03.06.01.40 Rate: https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=gtg&section=11-104&enactments=false"
         }
       ]
     },
@@ -11715,7 +11715,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -11790,7 +11790,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.06",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Maine service provider tax 6% on telecommunications services (former 36 MRSA 2552(1-A)(E)), in place of sales tax; repealed from 2026-01-01 by PL 2025, c. 388, Pt. G. https://legislature.maine.gov/statutes/36/title36sec1752.html",
+          "citation": "Maine service provider tax 6% on telecommunications services (former 36 MRSA 2552(1-A)(E)), in place of sales tax; repealed from 2026-01-01 by PL 2025, c. 388, Pt. G. https://www.maine.gov/REVENUE/salesuse/spt/spt.html",
           "to": "2026-01-01"
         },
         {
@@ -11798,7 +11798,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.055",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Maine sales tax 5.5% on telecommunications and ancillary services incl. VoIP from 2026-01-01, replacing the 6% service provider tax: 36 MRSA 1752(17-B), (17-D), 1811, 1819(6); PL 2025, c. 388, Pt. G; MRS GIB 115. https://legislature.maine.gov/statutes/36/title36sec1752.html"
+          "citation": "Maine sales tax 5.5% on telecommunications and ancillary services incl. VoIP from 2026-01-01, replacing the 6% service provider tax: 36 MRSA 1752(17-B), (17-D), 1811, 1819(6); PL 2025, c. 388, Pt. G; MRS GIB 115. https://legislature.maine.gov/statutes/36/title36sec1752.html Rate: https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/GIB%20115_FINAL_2025_10_17_0.pdf"
         }
       ]
     },
@@ -11836,7 +11836,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -11949,7 +11949,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -12024,7 +12024,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.06875",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Minnesota sales tax 6.875% on telecommunications services regardless of protocol, incl. mobile, VoIP and messaging: Minn. Stat. §297A.61 subd. 24; Sales Tax Fact Sheet 119; Revenue Notice 05-03. https://www.revenue.state.mn.us/sites/default/files/2024-02/fs119.pdf"
+          "citation": "Minnesota sales tax 6.875% on telecommunications services regardless of protocol, incl. mobile, VoIP and messaging: Minn. Stat. §297A.61 subd. 24; Sales Tax Fact Sheet 119; Revenue Notice 05-03, replaced by Revenue Notice 26-04 on 2026-10-19. https://www.revenue.state.mn.us/sites/default/files/2024-02/fs119.pdf Rate: https://www.revenue.state.mn.us/guide/taxes-and-rates Official source: https://www.revisor.mn.gov/statutes/cite/297A/pdf https://www.revisor.mn.gov/statutes/cite/297A.62/pdf https://www.revenue.state.mn.us/sites/default/files/2026-10/rn-26-04-sales-and-use-tax-voip-and-isp-rn-02-14.pdf"
         }
       ]
     },
@@ -12062,7 +12062,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -12098,7 +12098,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.06875",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Minnesota general sales tax 6.875% (6.5% plus 0.375% Legacy Amendment, Minn. Stat. §297A.62). https://www.revenue.state.mn.us/sites/default/files/2024-02/fs119.pdf"
+          "citation": "Minnesota general sales tax 6.875% (6.5% plus 0.375% Legacy Amendment, Minn. Stat. §297A.62). https://www.revenue.state.mn.us/guide/taxes-and-rates Official source: https://www.revisor.mn.gov/statutes/cite/297A.62/pdf"
         }
       ]
     },
@@ -12137,7 +12137,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.04225",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Missouri state sales tax 4.225% on intrastate telecommunications service incl. VoIP and text messaging (RSMo 144.020.1(4); DOR Telecommunications Tax Matrix). Interstate service is exempt (RSMo 144.030.1); the interstate share of a charge is not separated here. https://dor.mo.gov/taxation/business/documents/Telecommunications.pdf"
+          "citation": "Missouri state sales tax 4.225% on intrastate telecommunications service incl. VoIP and text messaging (RSMo 144.020.1(4); DOR Telecommunications Tax Matrix). Interstate service is exempt (RSMo 144.030.1); the interstate share of a charge is not separated here. https://dor.mo.gov/taxation/business/documents/Telecommunications.pdf Rate: https://dor.mo.gov/business/sales/"
         }
       ]
     },
@@ -12175,7 +12175,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -12250,7 +12250,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.07",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Mississippi sales tax 7% on intrastate, interstate and international telecommunications incl. VoIP: Miss. Code Ann. §27-65-19(d); Miss. Admin. Code 35.IV.6.02. https://www.sos.ms.gov/adminsearch/ACCode/00000159c.pdf"
+          "citation": "Mississippi sales tax 7% on intrastate, interstate and international telecommunications incl. VoIP: Miss. Code Ann. §27-65-19(d); Miss. Admin. Code 35.IV.6.02. https://www.sos.ms.gov/adminsearch/ACCode/00000159c.pdf Rate: https://www.dor.ms.gov/business/sales-use-tax/sales-tax-rates"
         }
       ]
     },
@@ -12288,7 +12288,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -12401,7 +12401,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -12438,7 +12438,7 @@
           "rate": "0",
           "legalReason": "OUT_OF_SCOPE",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Montana levies no state sales tax; equipment sales bear no state-level tax. https://revenue.mt.gov/taxes/miscellaneous/retail-telecommunications-excise-tax"
+          "citation": "Montana levies no state sales tax; equipment sales bear no state-level tax. https://mtrevenue.gov/taxes/general-sales-tax"
         }
       ]
     },
@@ -12515,7 +12515,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -16463,7 +16463,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -16537,7 +16537,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.055",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Nebraska sales tax 5.5% on intrastate telephone communication services incl. mobile (Neb. Rev. Stat. §§77-2701.16, 77-2703.04(7); Reg-1-065; Rev. Rul. 01-09-3, 1-02-2). Interstate service is exempt; the interstate share is not separated here. https://revenue.nebraska.gov/sites/default/files/doc/legal/regs/1-065.pdf"
+          "citation": "Nebraska sales tax 5.5% on intrastate telephone communication services incl. mobile (Neb. Rev. Stat. §§77-2701.16, 77-2703.04(7); Reg-1-065; Rev. Rul. 01-09-3, 1-02-2). Interstate service is exempt; the interstate share is not separated here. https://revenue.nebraska.gov/sites/default/files/doc/legal/regs/1-065.pdf Rate: https://www.revenue.nebraska.gov/businesses/sales-and-use-tax"
         }
       ]
     },
@@ -16575,7 +16575,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -16650,7 +16650,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.07",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "New Hampshire communications services tax 7% on intrastate and interstate two-way communications incl. VoIP, paid by the consumer and collected by the provider: RSA 82-A:3, 82-A:4, 82-A:4-b; TIR 2019-007. https://www.revenue.nh.gov/faq/communication-services.htm"
+          "citation": "New Hampshire communications services tax 7% on intrastate and interstate two-way communications incl. VoIP, paid by the consumer and collected by the provider: RSA 82-A:3, 82-A:4, 82-A:4-b; TIR 2019-007. https://www.revenue.nh.gov/faq/communication-services.htm Official source: https://gc.nh.gov/rsa/html/V/82-A/82-A-3.htm https://www.gc.nh.gov/rsa/html/V/82-A/82-A-4.htm"
         }
       ]
     },
@@ -16688,7 +16688,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -16725,7 +16725,7 @@
           "rate": "0",
           "legalReason": "OUT_OF_SCOPE",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "New Hampshire levies no state sales tax; equipment sales bear no state-level tax. https://www.revenue.nh.gov/faq/communication-services.htm"
+          "citation": "New Hampshire levies no state sales tax; equipment sales bear no state-level tax. https://revenue.nh.gov/resource-center/frequently-asked-questions/general-information"
         }
       ]
     },
@@ -16764,7 +16764,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.06625",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "New Jersey sales tax 6.625% on intrastate and interstate telecommunications charged to a New Jersey address, incl. landline, wireless and VoIP: N.J.S.A. 54:32B-3(f), 54:32B-2(cc); Tax Topic Bulletin S&U-4. https://www.nj.gov/treasury/taxation/pdf/pubs/sales/su4.pdf"
+          "citation": "New Jersey sales tax 6.625% on intrastate and interstate telecommunications charged to a New Jersey address, incl. landline, wireless and VoIP: N.J.S.A. 54:32B-3(f), 54:32B-2(cc); Tax Topic Bulletin S&U-4. https://www.nj.gov/treasury/taxation/pdf/pubs/sales/su4.pdf Official source: https://www.nj.gov/treasury/taxation/salestax.shtml https://nj.gov/treasury/taxation/pdf/amend_sales_use.pdf"
         }
       ]
     },
@@ -16802,7 +16802,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -16877,7 +16877,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05125",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "New Mexico gross receipts tax, state portion, on intrastate telephone and mobile service with a New Mexico place of primary use (NMSA 7-9-4; GRT Filer's Kit). Interstate receipts bear the 4.25% Interstate Telecommunications GRT on the provider instead (NMSA 7-9C-3); the interstate share is not separated here. https://www.tax.newmexico.gov/wp-content/uploads/2023/08/July-2023_GRT-Filers-Kit.pdf",
+          "citation": "New Mexico gross receipts tax, state portion, on intrastate telephone and mobile service with a New Mexico place of primary use (NMSA 7-9-4; GRT Filer's Kit). Interstate receipts bear the 4.25% Interstate Telecommunications GRT on the provider instead (NMSA 7-9C-3); the interstate share is not separated here. https://www.tax.newmexico.gov/wp-content/uploads/2022/07/GRT-rate-reminder.pdf",
           "to": "2022-07-01"
         },
         {
@@ -16931,7 +16931,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -16967,7 +16967,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05125",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "New Mexico gross receipts tax, state portion: 5.125% before 2022-07-01, 5.0% from 2022-07-01, 4.875% from 2023-07-01 (NMSA 7-9-4, HB 163 (2022)). Commonly passed on to the purchaser; local option GRT is not modelled. https://www.tax.newmexico.gov/wp-content/uploads/2023/08/July-2023_GRT-Filers-Kit.pdf",
+          "citation": "New Mexico gross receipts tax, state portion: 5.125% before 2022-07-01, 5.0% from 2022-07-01, 4.875% from 2023-07-01 (NMSA 7-9-4, HB 163 (2022)). Commonly passed on to the purchaser; local option GRT is not modelled. https://www.tax.newmexico.gov/wp-content/uploads/2022/07/GRT-rate-reminder.pdf",
           "to": "2022-07-01"
         },
         {
@@ -17061,7 +17061,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -17097,7 +17097,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.0685",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Nevada statewide minimum sales tax 6.85% (2% state, 2.6% local school support, 0.5% and 1.75% city-county relief, all mandatory statewide). Department of Taxation. https://TAX.NV.GOV/uploadedFiles/taxnvgov/Content/TaxLibrary/Components%20of%20Sales%20and%20Use%20Tax%20Rates.pdf"
+          "citation": "Nevada statewide minimum sales tax 6.85% (2% state, 2.6% local school support, 0.5% and 1.75% city-county relief, all mandatory statewide). Department of Taxation. https://tax.nv.gov/wp-content/uploads/2024/12/Components-of-Sales-Tax.pdf"
         }
       ]
     },
@@ -17248,7 +17248,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -17323,7 +17323,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.045",
           "source": "SRC-ZOIKO-US-LOCAL-TELECOM-2026",
-          "citation": "New York City local sales tax 4.5% on the services the State taxes under Tax Law §1105(b), incl. intrastate telephony and mobile service, imposed under Tax Law Article 29 (§1210) and administered by the Department of Taxation and Finance with the State tax; combined NYC rate 8.875% (Publication 718, reporting code 8081). https://www.tax.ny.gov/pubs_and_bulls/tg_bulletins/st/sales_tax_rates_additional_sales_taxes_and_fees.htm"
+          "citation": "New York City local sales tax 4.5% on the services the State taxes under Tax Law §1105(b), incl. intrastate telephony and mobile service, imposed under Tax Law Article 29 (§1210) and administered by the Department of Taxation and Finance with the State tax; combined NYC rate 8.875% (Publication 718, reporting code 8081). https://www.tax.ny.gov/pubs_and_bulls/tg_bulletins/st/sales_tax_rates_additional_sales_taxes_and_fees.htm Rate: https://www.nyc.gov/site/finance/business/business-nys-sales-tax.page"
         }
       ]
     },
@@ -17362,7 +17362,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.00375",
           "source": "SRC-ZOIKO-US-LOCAL-TELECOM-2026",
-          "citation": "Metropolitan Commuter Transportation District sales tax 0.375% on sales taxed by the State inside the district, which includes all of New York City (Tax Law §1109). The district's seven other counties are not modelled. https://www.tax.ny.gov/pubs_and_bulls/tg_bulletins/st/sales_tax_rates_additional_sales_taxes_and_fees.htm"
+          "citation": "Metropolitan Commuter Transportation District sales tax 0.375% on sales taxed by the State inside the district, which includes all of New York City (Tax Law §1109). The district's seven other counties are not modelled. https://www.tax.ny.gov/pubs_and_bulls/tg_bulletins/st/sales_tax_rates_additional_sales_taxes_and_fees.htm Official source: https://www.nysenate.gov/legislation/laws/TAX/1109"
         }
       ]
     },
@@ -17401,7 +17401,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.0575",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Ohio sales tax 5.75% on telecommunications service incl. VoIP, excluding internet access (R.C. 5739.01(B)(3)(f), (AA)); sourced per R.C. 5739.034, mobile to place of primary use. https://codes.ohio.gov/ohio-revised-code/section-5739.01"
+          "citation": "Ohio sales tax 5.75% on telecommunications service incl. VoIP, excluding internet access (R.C. 5739.01(B)(3)(f), (AA)); sourced per R.C. 5739.034, mobile to place of primary use. https://codes.ohio.gov/ohio-revised-code/section-5739.01 Rate: https://codes.ohio.gov/ohio-revised-code/section-5739.02"
         }
       ]
     },
@@ -17439,7 +17439,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -17514,7 +17514,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.045",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Oklahoma sales tax 4.5% on intrastate, interstate and international telecommunications sourced to Oklahoma, incl. VoIP: 68 O.S. §1354(A)(4), §1354.30; MTSA adopted by 68 O.S. §55001. https://www.oklegislature.gov/OK_Statutes/CompleteTitles/os68.pdf"
+          "citation": "Oklahoma sales tax 4.5% on intrastate, interstate and international telecommunications sourced to Oklahoma, incl. VoIP: 68 O.S. §1354(A)(4), §1354.30; MTSA adopted by 68 O.S. §55001. https://www.oklegislature.gov/OK_Statutes/CompleteTitles/os68.pdf Rate: https://oklahoma.gov/tax/businesses/sales-use-tax.html"
         }
       ]
     },
@@ -17552,7 +17552,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -17588,7 +17588,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.045",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Oklahoma state sales tax 4.5% (68 O.S. §1354(A)). https://www.oklegislature.gov/OK_Statutes/CompleteTitles/os68.pdf"
+          "citation": "Oklahoma state sales tax 4.5% (68 O.S. §1354(A)). https://www.oklegislature.gov/OK_Statutes/CompleteTitles/os68.pdf Rate: https://oklahoma.gov/tax/businesses/sales-use-tax.html"
         }
       ]
     },
@@ -17666,7 +17666,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -17703,7 +17703,7 @@
           "rate": "0",
           "legalReason": "OUT_OF_SCOPE",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Oregon levies no state sales tax; equipment sales bear no state-level tax. https://www.oregon.gov/dor/"
+          "citation": "Oregon levies no state sales tax; equipment sales bear no state-level tax. https://www.oregon.gov/dor/programs/businesses/Pages/sales-tax.aspx"
         }
       ]
     },
@@ -17741,7 +17741,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.06",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Pennsylvania sales tax 6% on intrastate, interstate and international telecommunications charged to a Pennsylvania service address, incl. cellular and VoIP (72 P.S. 7201(m), (rr); 61 Pa. Code 60.20; Bulletin 2005-02). Residential landline is not modelled: basic local service is exempt but toll is taxable. https://www.pacodeandbulletin.gov/secure/pacode/data/061/chapter60/s60.20.html"
+          "citation": "Pennsylvania sales tax 6% on intrastate, interstate and international telecommunications charged to a Pennsylvania service address, incl. cellular and VoIP (72 P.S. 7201(m), (rr); 61 Pa. Code 60.20; Bulletin 2005-02). Residential landline is not modelled: basic local service is exempt but toll is taxable. https://www.pacodeandbulletin.gov/secure/pacode/data/061/chapter60/s60.20.html Rate: https://www.pa.gov/agencies/revenue/resources/tax-types-and-information/sales-use-and-hotel-occupancy-tax"
         }
       ]
     },
@@ -17818,7 +17818,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -17854,7 +17854,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.06",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Pennsylvania sales tax 6% on telephones and equipment (61 Pa. Code 60.20(h)); Philadelphia and Allegheny local rates are not modelled. https://www.pacodeandbulletin.gov/secure/pacode/data/061/chapter60/s60.20.html"
+          "citation": "Pennsylvania sales tax 6% on telephones and equipment (61 Pa. Code 60.20(h)); Philadelphia and Allegheny local rates are not modelled. https://www.pacodeandbulletin.gov/secure/pacode/data/061/chapter60/s60.20.html Rate: https://www.pa.gov/agencies/revenue/resources/tax-types-and-information/sales-use-and-hotel-occupancy-tax"
         }
       ]
     },
@@ -17893,7 +17893,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.07",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Rhode Island sales tax 7% on local, toll (intrastate, interstate, international), cellular and VoIP telecommunications: R.I. Gen. Laws 44-18-7, 44-18-18; 280-RICR-20-70-34. https://rules.sos.ri.gov/Regulations/Part/280-20-70-34"
+          "citation": "Rhode Island sales tax 7% on local, toll (intrastate, interstate, international), cellular and VoIP telecommunications: R.I. Gen. Laws 44-18-7, 44-18-18; 280-RICR-20-70-34. https://rules.sos.ri.gov/Regulations/Part/280-20-70-34 Rate: https://tax.ri.gov/tax-sections/sales-excise-taxes/sales-use-tax"
         }
       ]
     },
@@ -17931,7 +17931,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Rhode Island gross earnings tax 5% on telecommunications corporations, on the provider: R.I. Gen. Laws 44-13-4(4) (excludes value-added non-voice services). https://rules.sos.ri.gov/Regulations/Part/280-20-65-1"
+          "citation": "Rhode Island gross earnings tax 5% on telecommunications corporations, on the provider: R.I. Gen. Laws 44-13-4(4) (excludes value-added non-voice services). https://webserver.rilegislature.gov/Statutes/TITLE44/44-13/44-13-4.htm"
         }
       ]
     },
@@ -17969,7 +17969,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -18044,7 +18044,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.06",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "South Carolina sales tax 6% on charges for the transmission of voice or messages by PSTN, wireless or VoIP: S.C. Code 12-36-910(B)(3); SCDOR Policy Manual ch. 17 (2025). Separately billed toll between exchanges is exempt (12-36-2120(11)); the toll share is not separated here. https://www.dor.sc.gov/sites/dor/files/Documents/Policy%20Manuals/Chapter%2017%20-%20Communications.pdf"
+          "citation": "South Carolina sales tax 6% on charges for the transmission of voice or messages by PSTN, wireless or VoIP: S.C. Code 12-36-910(B)(3); SCDOR Policy Manual ch. 17 (2025). Separately billed toll between exchanges is exempt (12-36-2120(11)); the toll share is not separated here. https://www.dor.sc.gov/sites/dor/files/Documents/Policy%20Manuals/Chapter%2017%20-%20Communications.pdf Official source: https://www.scstatehouse.gov/code/t12c036.php"
         }
       ]
     },
@@ -18082,7 +18082,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -18157,7 +18157,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.045",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "South Dakota sales tax on intrastate, interstate and international telecommunications billed to a South Dakota service address, incl. VoIP and texting: SDCL 10-45-6.1; DOR tax fact 'Telecommunication Services' (2024). https://sdlegislature.gov/api/Statutes/10-45-6.1.html",
+          "citation": "South Dakota sales tax on intrastate, interstate and international telecommunications billed to a South Dakota service address, incl. VoIP and texting: SDCL 10-45-6.1; DOR tax fact 'Telecommunication Services' (2024). https://sdlegislature.gov/api/Statutes/10-45-6.1.html Rate: https://dor.sd.gov/businesses/taxes/sales-use-tax/2023-legislative-updates/",
           "to": "2023-07-01"
         },
         {
@@ -18248,7 +18248,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -18284,7 +18284,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.045",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "South Dakota state sales tax 4.5%, 4.2% from 2023-07-01 (HB 1137, 2023), reverting to 4.5% on 2027-07-01 under SDCL 10-45-2 as it stands. https://sdlegislature.gov/api/Statutes/10-45-2.html",
+          "citation": "South Dakota state sales tax 4.5%, 4.2% from 2023-07-01 (HB 1137, 2023), reverting to 4.5% on 2027-07-01 under SDCL 10-45-2 as it stands. https://sdlegislature.gov/api/Statutes/10-45-2.html Rate: https://dor.sd.gov/businesses/taxes/sales-use-tax/2023-legislative-updates/",
           "to": "2023-07-01"
         },
         {
@@ -18339,7 +18339,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.07",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Tennessee sales tax 7% on intrastate, interstate and international telecommunications services (Tenn. Code Ann. 67-6-205, 67-6-221). Interstate service sold to businesses is taxed at 7.5% instead; business customers are not modelled. https://www.tn.gov/revenue/taxes/sales-and-use-tax/television-and-telecommunications-tax.html"
+          "citation": "Tennessee sales tax 7% on intrastate, interstate and international telecommunications services (Tenn. Code Ann. 67-6-205, 67-6-221). Interstate service sold to businesses is taxed at 7.5% instead; business customers are not modelled. https://www.tn.gov/revenue/taxes/sales-and-use-tax/television-and-telecommunications-tax.html Rate: https://tn.gov/content/dam/tn/revenue/documents/notices/sales/2002tvratechg.pdf"
         }
       ]
     },
@@ -18377,7 +18377,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -18413,7 +18413,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.07",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Tennessee state sales tax 7% (since 2002-07-15); local rates are not modelled. https://www.tn.gov/revenue/taxes/sales-and-use-tax.html"
+          "citation": "Tennessee state sales tax 7% (since 2002-07-15); local rates are not modelled. https://revenue.support.tn.gov/hc/en-us/articles/360058139672 Official source: https://www.tn.gov/revenue/taxes/sales-and-use-tax"
         }
       ]
     },
@@ -18452,7 +18452,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.0625",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Texas state sales tax 6.25% on telecommunications services incl. mobile (place of primary use), VoIP and texting; interstate calls originating from and billed to a Texas number are subject to state tax: Tex. Tax Code 151.0103; 34 TAC 3.344; Pub 94-132. https://comptroller.texas.gov/taxes/publications/94-132.php"
+          "citation": "Texas state sales tax 6.25% on telecommunications services incl. mobile (place of primary use), VoIP and texting; interstate calls originating from and billed to a Texas number are subject to state tax: Tex. Tax Code 151.0103; 34 TAC 3.344; Pub 94-132. https://comptroller.texas.gov/taxes/publications/94-132.php Rate: https://comptroller.texas.gov/taxes/sales/"
         }
       ]
     },
@@ -18490,7 +18490,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -18564,7 +18564,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.0485",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Utah state sales tax 4.85% on telecommunications service that originates and terminates in Utah, incl. VoIP and intrastate mobile as permitted by the MTSA: Utah Code 59-12-103(1)(b); Pub 62. Interstate service is not taxed; the interstate share is not separated here. https://codes.findlaw.com/ut/title-59-revenue-and-taxation/ut-code-sect-59-12-103/"
+          "citation": "Utah state sales tax 4.85% on telecommunications service that originates and terminates in Utah, incl. VoIP and intrastate mobile as permitted by the MTSA: Utah Code 59-12-103(1)(b); Pub 62. Interstate service is not taxed; the interstate share is not separated here. https://le.utah.gov/xcode/Title59/Chapter12/C59-12-S103_2026050620260701.pdf"
         }
       ]
     },
@@ -18602,7 +18602,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -18638,7 +18638,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.0485",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Utah state sales tax 4.85% (4.70% plus 0.15%, Utah Code 59-12-103(2)(a)(i)(A), (11)(a)). https://codes.findlaw.com/ut/title-59-revenue-and-taxation/ut-code-sect-59-12-103/"
+          "citation": "Utah state sales tax 4.85% (4.70% plus 0.15%, Utah Code 59-12-103(2)(a)(i)(A), (11)(a)). https://le.utah.gov/xcode/Title59/Chapter12/C59-12-S103_2026050620260701.pdf"
         }
       ]
     },
@@ -18715,7 +18715,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -18827,7 +18827,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -18902,7 +18902,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.065",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Washington retail sales tax 6.5% on telecommunications and ancillary service incl. residential landline, mobile and VoIP, intrastate and interstate sourced to Washington: RCW 82.04.065, 82.32.520; WAC 458-20-245. https://app.leg.wa.gov/wac/default.aspx?cite=458-20-245"
+          "citation": "Washington retail sales tax 6.5% on telecommunications and ancillary service incl. residential landline, mobile and VoIP, intrastate and interstate sourced to Washington: RCW 82.04.065, 82.32.520; WAC 458-20-245. https://app.leg.wa.gov/wac/default.aspx?cite=458-20-245 Rate: https://app.leg.wa.gov/RCW/default.aspx?cite=82.08.020"
         }
       ]
     },
@@ -18940,7 +18940,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -19015,7 +19015,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Wisconsin sales tax 5% on intrastate, interstate and international telecommunications incl. mobile, fixed wireless and VoIP, except interstate 800 service: Wis. Stat. 77.52(2)(a)5; Wis. Admin. Code Tax 11.66; Publication 201. https://www.revenue.wi.gov/DOR%20Publications/pb201.pdf"
+          "citation": "Wisconsin sales tax 5% on intrastate, interstate and international telecommunications incl. mobile, fixed wireless and VoIP, except interstate 800 service: Wis. Stat. 77.52(2)(a)5; Wis. Admin. Code Tax 11.66; Publication 201. https://www.revenue.wi.gov/DOR%20Publications/pb201.pdf Official source: https://docs.legis.wisconsin.gov/statutes/statutes/77/iii/52/2/ag/9"
         }
       ]
     },
@@ -19053,7 +19053,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -19089,7 +19089,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.05",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Wisconsin state sales tax 5%; county and city taxes are not modelled. https://www.revenue.wi.gov/DOR%20Publications/pb201.pdf"
+          "citation": "Wisconsin state sales tax 5%; county and city taxes are not modelled. https://www.revenue.wi.gov/DOR%20Publications/pb201.pdf Official source: https://docs.legis.wisconsin.gov/statutes/statutes/77/iii/52/2/ag/2"
         }
       ]
     },
@@ -19125,7 +19125,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.06",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "West Virginia consumers sales and service tax 6% on mobile telephone service not regulated by the Public Service Commission (W. Va. Code 11-15-3, 11-15B-19(c)(1); TSD-300, Jan 2026). https://tax.wv.gov/Documents/TSD/tsd300.pdf"
+          "citation": "West Virginia consumers sales and service tax 6% on mobile telephone service not regulated by the Public Service Commission (W. Va. Code 11-15-3, 11-15B-19(c)(1); TSD-300, Jan 2026). https://tax.wv.gov/Documents/TSD/tsd300.pdf Rate: https://tax.wv.gov/business/salesandusetax/municipalsalesandusetax/pages/municipalsalesandusetax.aspx"
         }
       ]
     },
@@ -19162,7 +19162,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Services of businesses subject to Public Service Commission control, incl. most landline telephone service, are excluded from West Virginia consumers sales and service tax: W. Va. Code 11-15-8; TSD-300. https://tax.wv.gov/Documents/TSD/tsd300.pdf"
+          "citation": "Services of businesses subject to Public Service Commission control, incl. most landline telephone service, are excluded from West Virginia consumers sales and service tax: W. Va. Code 11-15-8; TSD-300. https://tax.wv.gov/Documents/TSD/tsd300.pdf Official source: https://code.wvlegislature.gov/11-15-8/"
         }
       ]
     },
@@ -19200,7 +19200,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },
@@ -19275,7 +19275,7 @@
           "kind": "AD_VALOREM",
           "rate": "0.04",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Wyoming sales tax 4% on intrastate telecommunications services and intrastate mobile calls billed to a Wyoming place of primary use: W.S. 39-15-103(a)(i)(C). Interstate service is not taxed; the interstate share is not separated here. https://wyoleg.gov/InterimCommittee/2023/03-202306265-01SalesTax101June2023.pdf"
+          "citation": "Wyoming sales tax 4% on intrastate telecommunications services and intrastate mobile calls billed to a Wyoming place of primary use: W.S. 39-15-103(a)(i)(C). Interstate service is not taxed; the interstate share is not separated here. https://wyoleg.gov/InterimCommittee/2023/03-202306265-01SalesTax101June2023.pdf Official source: https://wyoleg.gov/2007/Enroll/HB0178.pdf https://www.wyoleg.gov/2026/Enroll/SF0079.pdf"
         }
       ]
     },
@@ -19313,7 +19313,7 @@
           "rate": "0",
           "legalReason": "EXEMPT",
           "source": "SRC-ZOIKO-US-STATE-TELECOM-2026",
-          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://www.congress.gov/bill/114th-congress/house-bill/644"
+          "citation": "Internet access is not taxable by a State or political subdivision: Internet Tax Freedom Act, Pub. L. 105-277 div. C title XI, made permanent by the Trade Facilitation and Trade Enforcement Act of 2015 §922; the grandfather clause for pre-1998 taxes expired 2020-06-30. 47 U.S.C. §151 note. https://uscode.house.gov/us/usc/t47/s151/"
         }
       ]
     },

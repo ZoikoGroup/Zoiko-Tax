@@ -171,6 +171,9 @@ type Proposal struct {
 	PublishedOn   time.Time
 	EffectiveFrom time.Time
 	EffectiveTo   time.Time // zero for open-ended; end-exclusive
+	// NewRate is what a rate change sets, nil when the proposal does not state it
+	// in a form that can be compared with the rules in use.
+	NewRate *NewRate
 	// OriginRef is an opaque reference to what prompted the proposal.
 	OriginRef  string
 	Supersedes id.RuleChangeID
@@ -194,6 +197,13 @@ func (p Proposal) Normalize() Proposal {
 	p.Citation.Reference = strings.TrimSpace(p.Citation.Reference)
 	p.Citation.Edition = strings.TrimSpace(p.Citation.Edition)
 	p.Citation.Source = sourcing.SourceID(strings.TrimSpace(string(p.Citation.Source)))
+	if p.NewRate != nil {
+		n := NewRate{Component: strings.TrimSpace(p.NewRate.Component), Rate: strings.TrimSpace(p.NewRate.Rate)}
+		if r, err := canonicalRate(n.Rate); err == nil {
+			n.Rate = r
+		}
+		p.NewRate = &n
+	}
 	return p
 }
 
@@ -246,6 +256,9 @@ func (p Proposal) Validate() error {
 	case !p.PublishedOn.IsZero() && p.PublishedOn.After(p.CreatedAt):
 		return errs.Invalid("publishedOn", errs.ReasonInvalidValue, "A source cannot be published after it was recorded.")
 	}
+	if p.NewRate != nil {
+		return p.NewRate.validate(p.ChangeType)
+	}
 	return nil
 }
 
@@ -260,6 +273,12 @@ func (p Proposal) Payload() canonical.Value {
 	sup := canonical.Absent()
 	if !p.Supersedes.IsZero() {
 		sup = canonical.String(p.Supersedes.String())
+	}
+	// Absent when not given, so an earlier proposal's hash is still what it was.
+	rate := canonical.Absent()
+	if p.NewRate != nil {
+		rate = canonical.Object(canonical.F("componentId", canonical.String(p.NewRate.Component)),
+			canonical.F("rate", canonical.String(p.NewRate.Rate)))
 	}
 	return canonical.Object(
 		canonical.F("packId", canonical.String(string(p.Pack))),
@@ -281,6 +300,7 @@ func (p Proposal) Payload() canonical.Value {
 		canonical.F("effectiveTo", opt(p.EffectiveTo)),
 		canonical.F("originRef", canonical.OptString(p.OriginRef)),
 		canonical.F("supersedes", sup),
+		canonical.F("newRate", rate),
 	)
 }
 
