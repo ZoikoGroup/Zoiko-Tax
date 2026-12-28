@@ -89,6 +89,14 @@ export function readable(saved: string, found: string): readonly [string, string
 /** A canonical UTC timestamp to the minute. */
 export const when = (at: string | undefined) => (at === undefined ? 'Never' : `${at.slice(0, 16).replace('T', ' ')} UTC`)
 
+/** That no source is being checked, because the website the system reads does not answer. */
+export const unreachableText = (since: string) =>
+  `The system has not been able to reach the test website since ${when(since)}, so it is checking no source. `
+  + 'The states below are from before that. They do not show that a page is unchanged.'
+
+/** On each source the system would check, while it cannot. */
+export const NOT_CHECKED_NOW: Meaning = { label: 'Not being checked', tone: 'warn', text: 'The system cannot reach the test website.' }
+
 /** Why an overdue source is overdue. */
 export const overdueText = (s: WatchedSource) => (s.lastGoodCheckAt === undefined ? 'It has never been read.'
   : `It was last read on ${when(s.lastGoodCheckAt)}.${s.lastCheckAt === s.lastGoodCheckAt ? '' : ' Later checks did not read the page.'}`)

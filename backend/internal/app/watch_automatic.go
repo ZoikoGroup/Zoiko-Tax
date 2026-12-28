@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/id"
@@ -61,6 +62,30 @@ type SourceWatcher struct {
 	looked map[look]time.Time
 }
 
+// outage is since when the test website has not answered. The watcher records it
+// and the listing reads it. Every server runs its own watcher against the same
+// website, so each server knows this by itself and nothing is stored.
+type outage struct {
+	mu    sync.Mutex
+	since time.Time
+}
+
+func (o *outage) began() time.Time {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.since
+}
+
+func (o *outage) record(answered bool, at time.Time) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if answered {
+		o.since = time.Time{}
+	} else if o.since.IsZero() {
+		o.since = at
+	}
+}
+
 type look struct {
 	tenant id.TenantID
 	source string
@@ -77,8 +102,10 @@ type WatchPass map[watch.Outcome]int
 
 // Work checks every source that is due, once, and during a trial looks at the
 // others. A tenant that is not active here is passed over. When the test website
-// itself does not answer nothing is checked: that says nothing about any source. What goes wrong with one source is reported and does not stop the
-// others; it stays due, and overdue once its limit passes.
+// itself does not answer nothing is checked, because that says nothing about any
+// source; the listing says since when, and the website is asked on every pass
+// until it answers. What goes wrong with one source is reported and does not stop
+// the others; it stays due, and overdue once its limit passes.
 func (w *SourceWatcher) Work(ctx context.Context) (WatchPass, error) {
 	pass, problems := WatchPass{}, []error(nil)
 	for _, tenant := range w.watch.auto.Tenants {
@@ -96,10 +123,16 @@ func (w *SourceWatcher) Work(ctx context.Context) (WatchPass, error) {
 			problems = append(problems, err)
 			continue
 		}
-		if len(wanted) == 0 {
+		if len(wanted) == 0 && w.watch.outage.began().IsZero() {
 			continue
 		}
-		if err := w.reader.Reachable(ctx); err != nil {
+		err = w.reader.Reachable(ctx)
+		if ctx.Err() != nil {
+			// The cell is stopping, which says nothing about the website.
+			return pass, ctx.Err()
+		}
+		w.watch.outage.record(err == nil, w.watch.now())
+		if err != nil {
 			problems = append(problems, fmt.Errorf("the test website did not answer, so no source was checked: %w", err))
 			continue
 		}

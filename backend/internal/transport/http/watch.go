@@ -114,7 +114,7 @@ func (rt *Router) handleListWatchedSources(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	out := gen.WatchedSourceList{Pack: optStr(v.Pack), Approved: v.Approved, Note: optStr(v.Note), AsOf: canonical.FormatTime(v.At),
-		Automatic: v.Automatic, Sources: make([]gen.WatchedSource, len(v.Sources))}
+		Automatic: v.Automatic, UnreachableSince: optTime(v.UnreachableSince), Sources: make([]gen.WatchedSource, len(v.Sources))}
 	if v.TrialEvery > 0 {
 		m := saturate32(int(v.TrialEvery / time.Minute))
 		out.TrialEveryMinutes = &m

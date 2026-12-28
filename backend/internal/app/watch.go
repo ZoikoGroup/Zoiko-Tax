@@ -44,6 +44,7 @@ type SourceWatchService struct {
 	clock   clock.Clock
 	ids     idgen.Generator
 	auto    AutomaticWatch
+	outage  outage
 }
 
 // NewSourceWatchService wires the service. A zero list is a cell that watches
@@ -82,6 +83,9 @@ type WatchView struct {
 	Automatic bool
 	// TrialEvery is how often a trial looks at every source, zero for no trial.
 	TrialEvery time.Duration
+	// UnreachableSince is when the test website stopped answering this cell, zero
+	// while it answers. Until it answers again the cell checks no source.
+	UnreachableSince time.Time
 }
 
 // Sources lists the watched sources with their states, in the list's order.
@@ -95,7 +99,7 @@ func (s *SourceWatchService) Sources(ctx context.Context) (WatchView, error) {
 		return out, nil
 	}
 	if out.Automatic = s.auto.covers(sc.Tenant()); out.Automatic {
-		out.TrialEvery = s.auto.TrialEvery
+		out.TrialEvery, out.UnreachableSince = s.auto.TrialEvery, s.outage.began()
 	}
 	histories, err := s.histories(ctx, s.list.Sources...)
 	if err != nil {

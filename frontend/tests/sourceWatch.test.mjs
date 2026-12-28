@@ -6,7 +6,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { AlertDetail, DismissForm, RecordChangeForm } from '../src/pages/regchange/AlertDetail.tsx'
-import { ApprovalNote, Attention, CheckAnswer, PauseForm, SourceList, SourcesTable } from '../src/pages/regchange/SourceWatch.tsx'
+import { ApprovalNote, Attention, CheckAnswer, PauseForm, SourceList, SourcesTable, Unreachable } from '../src/pages/regchange/SourceWatch.tsx'
 import {
   alertChangeBody, alertEntries, automaticText, base64, checkBody, dismissalBody, EMPTY_ALERT_CHANGE, filterSources, isNew, latestCheckWarning, outcomeMeaning, PAGE_LIMIT, pauseBody, placesOf, readable,
   stateMeaning, wentBack, when,
@@ -161,6 +161,15 @@ describe('source watch', () => {
     // An alert is named even when the alerts themselves could not be read.
     assert.match(show([{ ...SOURCE, overdue: false, openAlertId: 'a1' }]), /1 open alert needs a person/)
     assert.ok(isNew(alertOf(c), AT) && !isNew(alertOf(c), '2026-12-28T09:00:00.000000Z') && !isNew({ ...alertOf(c), status: 'DISMISSED' }, AT))
+  })
+
+  test('while the website cannot be reached the sources do not look fine', () => {
+    assert.equal(html(Unreachable, { list: { sources: [] } }), '')
+    const shown = html(Unreachable, { list: { unreachableSince: AT, sources: [] } })
+    assert.match(shown, /role="alert".*cannot be reached.*since 2026-12-26 09:00 UTC, so it is checking no source/)
+    const table = (unreachable) => html(SourceList, { sources: [{ ...SOURCE, state: 'HEALTHY' }, { ...SOURCE, id: 'b', state: 'SUSPENDED' }], selected: null, unreachable, onSelect: () => {} })
+    assert.equal(table(true).split('Not being checked').length, 2)
+    assert.doesNotMatch(table(false), /Not being checked/)
   })
 
   test('the screen says whether the system checks, and what it reads', () => {

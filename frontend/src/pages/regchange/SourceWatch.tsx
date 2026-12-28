@@ -8,8 +8,8 @@ import { CheckFinding, Tag } from './finding'
 import { reasonOf } from './model'
 import { By, Who, type Names } from './people'
 import {
-  ALERT_STATUS, automaticText, checkBody, filterSources, FOUND, isFound, isNew, alertStory, NO_FILTER, NOT_APPROVED, outcomeMeaning, overdueText, pauseBody,
-  placesOf, SAMPLES_ONLY, stateMeaning, when, type Found, type SourceAlert, type SourceCheckResult, type SourceFilter, type WatchedSource, type WatchedSourceList,
+  ALERT_STATUS, automaticText, checkBody, filterSources, FOUND, isFound, isNew, alertStory, NO_FILTER, NOT_APPROVED, NOT_CHECKED_NOW, outcomeMeaning, overdueText, pauseBody,
+  placesOf, SAMPLES_ONLY, stateMeaning, unreachableText, when, type Found, type SourceAlert, type SourceCheckResult, type SourceFilter, type WatchedSource, type WatchedSourceList,
 } from './sources'
 
 // The source watch (ZTAX-CONT-REQ-0018, -0019): the official pages behind the tax
@@ -25,6 +25,11 @@ export const ApprovalNote = ({ list }: { list: WatchedSourceList }) => list.pack
 
 const OVERDUE = { label: 'Overdue', tone: 'bad', text: 'Not read within its time limit.' } as const
 const NEW = { label: 'New', tone: 'bad', text: 'Raised in the last day.' } as const
+
+/** Says that no source is being checked, while the website does not answer. */
+export const Unreachable = ({ list }: { list: WatchedSourceList }) => list.unreachableSince === undefined ? null : (
+  <p className="ztax-error-note" role="alert"><strong>The website cannot be reached.</strong> {unreachableText(list.unreachableSince)}</p>
+)
 
 /** What a person has to look at now: open alerts and overdue sources, by name. */
 export const Attention = ({ list, alerts, onOpenAlert, onOpenSource }: {
@@ -77,9 +82,10 @@ export const Attention = ({ list, alerts, onOpenAlert, onOpenSource }: {
   )
 }
 
-export const SourcesTable = ({ sources, selected, onSelect }: {
+export const SourcesTable = ({ sources, selected, unreachable = false, onSelect }: {
   sources: readonly WatchedSource[]
   selected: string | null
+  unreachable?: boolean
   onSelect: (id: string) => void
 }) => (
   <div style={{ overflowX: 'auto' }}>
@@ -93,7 +99,8 @@ export const SourcesTable = ({ sources, selected, onSelect }: {
             <td>{s.title}{s.format === 'PDF' ? <span className="muted"> · PDF</span> : null}</td>
             <td>{s.jurisdiction}</td>
             <td>{s.priority} <span className="muted">· every {s.everyDays} {s.everyDays === 1 ? 'day' : 'days'}</span></td>
-            <td><Tag meaning={stateMeaning(s.state)} />{s.overdue ? <> <Tag meaning={OVERDUE} /></> : null}</td>
+            <td><Tag meaning={stateMeaning(s.state)} />{s.overdue ? <> <Tag meaning={OVERDUE} /></> : null}
+              {unreachable && s.state !== 'SUSPENDED' ? <> <Tag meaning={NOT_CHECKED_NOW} /></> : null}</td>
             <td>{when(s.lastGoodCheckAt)}</td>
             <td>
               {s.lastOutcome === undefined ? 'Never checked' : <><Tag meaning={outcomeMeaning(s.lastOutcome)} /> <span className="muted">{when(s.lastCheckAt)}</span></>}
@@ -111,9 +118,10 @@ export const SourcesTable = ({ sources, selected, onSelect }: {
 )
 
 /** The sources, with a search box and a place filter over them. */
-export const SourceList = ({ sources, selected, onSelect, initial = NO_FILTER }: {
+export const SourceList = ({ sources, selected, unreachable = false, onSelect, initial = NO_FILTER }: {
   sources: readonly WatchedSource[]
   selected: string | null
+  unreachable?: boolean
   onSelect: (id: string) => void
   initial?: SourceFilter
 }) => {
@@ -136,7 +144,7 @@ export const SourceList = ({ sources, selected, onSelect, initial = NO_FILTER }:
       </div>
       <p className="ztax-note" role="status">Showing {shown.length} of {sources.length} sources.</p>
       {shown.length === 0 ? <Empty>No source matches. Try fewer words, or all places.</Empty>
-        : <SourcesTable sources={shown} selected={selected} onSelect={onSelect} />}
+        : <SourcesTable sources={shown} selected={selected} unreachable={unreachable} onSelect={onSelect} />}
     </>
   )
 }
@@ -358,6 +366,7 @@ export const SourceWatch = ({ roles, names, onOpenChange }: {
             <NotRefreshed load={sources.load} onRetry={refresh} />
             <ApprovalNote list={list} />
             {list.pack === undefined ? null : <p className="ztax-note" role="note" aria-label="Automatic checks">{automaticText(list)}</p>}
+            <Unreachable list={list} />
             <Attention list={list} alerts={shownAlerts.status === 'ready' ? shownAlerts.data.alerts : []}
               onOpenAlert={(id) => { setOpened(id); scrollTo('source-alerts') }} onOpenSource={(id) => { setSelected(id); scrollTo('source-detail') }} />
             <Tiles tiles={[
@@ -368,7 +377,7 @@ export const SourceWatch = ({ roles, names, onOpenChange }: {
             ]} />
             <Card title="Watched sources" aside={<button type="button" className="ztax-btn-quiet" onClick={refresh}>Refresh</button>}>
               {list.pack === undefined ? <Empty>This cell loads no watch list, so no source is being watched.</Empty>
-                : <SourceList sources={list.sources} selected={selected} onSelect={(id) => { setSelected(id); scrollTo('source-detail') }} />}
+                : <SourceList sources={list.sources} selected={selected} unreachable={list.unreachableSince !== undefined} onSelect={(id) => { setSelected(id); scrollTo('source-detail') }} />}
             </Card>
             <div id="source-detail" />
             {source === undefined ? null : (

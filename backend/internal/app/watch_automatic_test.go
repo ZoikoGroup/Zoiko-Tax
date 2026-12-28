@@ -281,6 +281,9 @@ func TestATrialRecordsOnlyWhatIsNew(t *testing.T) {
 		}
 	}
 	b.site.down = nil
+	if pass, err := w.Work(context.Background()); err != nil || len(pass) != 0 {
+		t.Fatalf("site back: %v, %v", pass, err)
+	}
 
 	// The limits are the list's own, and a source that is due is recorded even
 	// when nothing is new: that is what says it was read in time.
@@ -321,6 +324,51 @@ func TestEverySourceOfTheListIsReadAsItsKind(t *testing.T) {
 		if site[s.ID] != s.Format {
 			t.Errorf("%s was read as %q", s.ID, site[s.ID])
 		}
+	}
+}
+
+// While the website does not answer at all, the list says since when, and stops
+// saying so once it answers, even if nothing is due then.
+func TestTheListSaysWhenTheWebsiteDoesNotAnswer(t *testing.T) {
+	b := newAutoBench(t, samplePage(t, "ny-186-e.sample.html"))
+	w := app.NewSourceWatcher(b.svc, oneTenant{t: b.tenant}, b.site, "here")
+	since := func() time.Time {
+		t.Helper()
+		v, err := b.svc.Sources(b.ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v.UnreachableSince
+	}
+	b.site.down = errors.New("connection refused")
+	began := b.clock.t
+	for range 3 {
+		if _, err := w.Work(context.Background()); !errors.Is(err, b.site.down) {
+			t.Fatalf("site down: %v", err)
+		}
+		if got := since(); !got.Equal(began) {
+			t.Fatalf("unreachable since %v, want %v", got, began)
+		}
+		b.clock.t = b.clock.t.Add(time.Minute)
+	}
+	// Someone the cell does not check for is told nothing about it.
+	if v, err := b.svc.Sources(b.as(security.RoleAnalyst)); err != nil || !v.UnreachableSince.IsZero() {
+		t.Errorf("another tenant: %v, %v", v.UnreachableSince, err)
+	}
+	// The cell stopping is not the website failing.
+	b.site.down = nil
+	stopped, stop := context.WithCancel(context.Background())
+	stop()
+	if _, err := w.Work(stopped); !errors.Is(err, context.Canceled) || !since().Equal(began) {
+		t.Errorf("while stopping: %v, since %v", err, since())
+	}
+	for _, src := range []string{watchedNY, "us-fl-stat-203-01", "us-ca-reg-1585"} {
+		if _, _, err := b.svc.Suspend(b.ctx, src, app.SuspensionInput{Suspended: true, Reason: "moving"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if pass, err := w.Work(context.Background()); err != nil || len(pass) != 0 || !since().IsZero() {
+		t.Errorf("site back = %v, %v, since %v", pass, err, since())
 	}
 }
 

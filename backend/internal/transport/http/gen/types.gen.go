@@ -17041,6 +17041,9 @@ type WatchedSourceList struct {
 
 	// TrialEveryMinutes During a trial, how often in minutes the cell looks at every source, due or not. A look is recorded only when it finds something the last check did not.
 	TrialEveryMinutes *int32 `json:"trialEveryMinutes,omitempty"`
+
+	// UnreachableSince Since when the website the cell reads has not answered. Until it answers again the cell checks no source, so the states do not say how the sources are now. Absent while it answers.
+	UnreachableSince *Timestamp `json:"unreachableSince,omitempty"`
 }
 
 // Webhook defines model for Webhook.

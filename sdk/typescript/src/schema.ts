@@ -5734,7 +5734,8 @@ export interface paths {
          *     `overdue` is a source without a good check for longer than its limit; a
          *     failed check does not count, and a paused source is not overdue.
          *     `automatic` is `true` when the cell checks the sources itself, each at its
-         *     `nextCheckAt`.
+         *     `nextCheckAt`. `unreachableSince` is given while the website it reads does
+         *     not answer at all: no source is checked and no check is recorded.
          */
         get: operations["listWatchedSources"];
         put?: never;
@@ -13529,6 +13530,8 @@ export interface components {
              * @description During a trial, how often in minutes the cell looks at every source, due or not. A look is recorded only when it finds something the last check did not.
              */
             trialEveryMinutes?: number;
+            /** @description Since when the website the cell reads has not answered. Until it answers again the cell checks no source, so the states do not say how the sources are now. Absent while it answers. */
+            unreachableSince?: components["schemas"]["Timestamp"];
             sources: components["schemas"]["WatchedSource"][];
         };
         /** SourceCheckRequest */
