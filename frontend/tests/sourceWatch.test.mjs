@@ -6,7 +6,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { AlertDetail, DismissForm, RecordChangeForm } from '../src/pages/regchange/AlertDetail.tsx'
-import { ApprovalNote, Attention, CheckAnswer, PauseForm, SourceList, SourcesTable, Unreachable } from '../src/pages/regchange/SourceWatch.tsx'
+import { ApprovalNote, Attention, CheckAnswer, CheckForm, PauseForm, SourceList, SourcesTable, Unreachable } from '../src/pages/regchange/SourceWatch.tsx'
 import {
   alertChangeBody, alertEntries, automaticText, base64, checkBody, dismissalBody, EMPTY_ALERT_CHANGE, filterSources, isNew, latestCheckWarning, outcomeMeaning, PAGE_LIMIT, pauseBody, placesOf, readable,
   stateMeaning, wentBack, when,
@@ -178,6 +178,17 @@ describe('source watch', () => {
     assert.match(automaticText({ automatic: true, trialEveryMinutes: 3 }), /trial: the system also looks at every source about every 3 minutes\. It records a check only when it finds something new/)
     const row = html(SourcesTable, { sources: [{ ...SOURCE, nextCheckAt: '2026-12-26T09:03:00.000000Z' }], selected: null, onSelect: () => {} })
     assert.ok(row.includes('2026-12-26 09:03 UTC'))
+  })
+
+  test('where the system reads the official pages the screen says so and takes no upload', () => {
+    const official = automaticText({ automatic: true, official: true })
+    assert.match(official, /reads the real official pages.*only raises alerts.*never changes a tax rule.*only a person closes/)
+    assert.doesNotMatch(official, /test website|trial/)
+    assert.match(html(Unreachable, { list: { unreachableSince: AT, official: true, sources: [] } }), /reach any official website since/)
+    const form = (over) => html(CheckForm, { source: SOURCE, onChecked: () => {}, ...over })
+    assert.match(form({}), /Sample pages and PDFs only.*type="file"/)
+    assert.match(form({ official: true }), /cannot upload a page.*not there/)
+    assert.doesNotMatch(form({ official: true }), /type="file"|I will upload it|Sample/)
   })
 
   test('pausing and resuming ask for a reason and name the version read', () => {

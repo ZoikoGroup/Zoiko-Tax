@@ -5785,6 +5785,8 @@ export interface paths {
          *     Only the sample pages and PDFs written for testing are accepted, up to
          *     2 MB (2,097,152 bytes); any other is `400` and nothing is recorded,
          *     because copies of official pages may not be kept until Legal agrees.
+         *     Where the cell reads the official pages itself (`official` in the list),
+         *     every uploaded page is `400`, so that a sample never mixes with them.
          *
          *     **Idempotent on the `Idempotency-Key`**: the same key and request return
          *     the check with `200`; the same key with a different request is
@@ -13609,8 +13611,10 @@ export interface components {
             approved: boolean;
             note?: components["schemas"]["SourceWatchText"];
             asOf: components["schemas"]["Timestamp"];
-            /** @description Whether the cell checks these sources itself. It reads a test website, never an official one. */
+            /** @description Whether the cell checks these sources itself. It reads a test website unless `official` is true. */
             automatic: boolean;
+            /** @description True when the cell reads the official pages themselves, which only a developer's own machine may be set to. Absent when it does not. */
+            official?: boolean;
             /**
              * Format: int32
              * @description During a trial, how often in minutes the cell looks at every source, due or not. A look is recorded only when it finds something the last check did not.

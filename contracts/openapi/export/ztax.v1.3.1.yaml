@@ -119,7 +119,7 @@ tags:
   - name: regulatory-changes
     description: Regulatory change intelligence (Engineering Doc 03 WF-05, WF-09; Sidebar WF-02) — the change feed with triage and disposition, deterministic tax impact assessment against the active content and the tenant's own records, and review recommendations a specialist recommends and a different person independently reviews. Advisory only — nothing here publishes content or changes a tax result.
   - name: source-watch
-    description: The source watch — the official pages behind the tax rules, how recently each was checked, the checks and the alerts they raised. A person supplies the page they found. A development cell may also be set to check on a timer, and then reads a test website only; no cell reads an official website. Nothing here changes content or a tax result.
+    description: The source watch — the official pages behind the tax rules, how recently each was checked, the checks and the alerts they raised. A person supplies the page they found. A development cell may also be set to check on a timer, and then reads a test website; on a developer's own machine it may be set to read the official pages instead. Nothing here changes content or a tax result.
   - name: erp
     description: The ERP journal bridge — sealed export batches of posted subledger journals, mapped onto the customer's chart of accounts, dispatched through the transactional outbox, with transport receipt kept apart from GL posting — and the subledger-to-GL reconciliation (R6). ZoikoTax is not the customer's general ledger and connects to no real ERP here; the ERP's answers and balances are recorded with their evidence.
   - name: ctc
@@ -18388,6 +18388,8 @@ paths:
         Only the sample pages and PDFs written for testing are accepted, up to
         2 MB (2,097,152 bytes); any other is `400` and nothing is recorded,
         because copies of official pages may not be kept until Legal agrees.
+        Where the cell reads the official pages itself (`official` in the list),
+        every uploaded page is `400`, so that a sample never mixes with them.
 
         **Idempotent on the `Idempotency-Key`**: the same key and request return
         the check with `200`; the same key with a different request is
@@ -37967,7 +37969,12 @@ components:
           x-ztax-privacy:
             class: P0
           type: boolean
-          description: Whether the cell checks these sources itself. It reads a test website, never an official one.
+          description: Whether the cell checks these sources itself. It reads a test website unless `official` is true.
+        official:
+          x-ztax-privacy:
+            class: P0
+          type: boolean
+          description: True when the cell reads the official pages themselves, which only a developer's own machine may be set to. Absent when it does not.
         trialEveryMinutes:
           x-ztax-privacy:
             class: P0

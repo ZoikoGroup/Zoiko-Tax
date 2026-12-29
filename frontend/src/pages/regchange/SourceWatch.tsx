@@ -9,12 +9,13 @@ import { reasonOf } from './model'
 import { By, Who, type Names } from './people'
 import {
   ALERT_STATUS, automaticText, checkBody, filterSources, FOUND, isFound, isNew, alertStory, NO_FILTER, NOT_APPROVED, NOT_CHECKED_NOW, outcomeMeaning, overdueText, pauseBody,
-  placesOf, SAMPLES_ONLY, stateMeaning, unreachableText, when, type Found, type SourceAlert, type SourceCheckResult, type SourceFilter, type WatchedSource, type WatchedSourceList,
+  NO_UPLOADS, placesOf, SAMPLES_ONLY, stateMeaning, unreachableText, when, type Found, type SourceAlert, type SourceCheckResult, type SourceFilter, type WatchedSource, type WatchedSourceList,
 } from './sources'
 
 // The source watch (ZTAX-CONT-REQ-0018, -0019): the official pages behind the tax
 // rules, when each was last read, and the alerts checks raised. A person uploads
-// the page they found, or the system reads a test website on its schedule.
+// the page they found, or the system reads a test website or, on a developer's own
+// machine, the official pages on its schedule.
 
 /** Says that the list is not approved, whenever it is not. */
 export const ApprovalNote = ({ list }: { list: WatchedSourceList }) => list.pack === undefined || list.approved ? null : (
@@ -28,7 +29,7 @@ const NEW = { label: 'New', tone: 'bad', text: 'Raised in the last day.' } as co
 
 /** Says that no source is being checked, while the website does not answer. */
 export const Unreachable = ({ list }: { list: WatchedSourceList }) => list.unreachableSince === undefined ? null : (
-  <p className="ztax-error-note" role="alert"><strong>The website cannot be reached.</strong> {unreachableText(list.unreachableSince)}</p>
+  <p className="ztax-error-note" role="alert"><strong>The website cannot be reached.</strong> {unreachableText(list.unreachableSince, list.official)}</p>
 )
 
 /** What a person has to look at now: open alerts and overdue sources, by name. */
@@ -161,8 +162,8 @@ export const CheckAnswer = ({ result }: { result: SourceCheckResult }) => (
   </div>
 )
 
-const CheckForm = ({ source, onChecked }: { source: WatchedSource; onChecked: () => void }) => {
-  const [found, setFound] = useState<Found>('PAGE')
+export const CheckForm = ({ source, official = false, onChecked }: { source: WatchedSource; official?: boolean; onChecked: () => void }) => {
+  const [found, setFound] = useState<Found>(official ? 'NOT_THERE' : 'PAGE')
   const [page, setPage] = useState<Uint8Array | null>(null)
   const [picked, setPicked] = useState(0)
   const [invalid, setInvalid] = useState<string | null>(null)
@@ -198,11 +199,11 @@ const CheckForm = ({ source, onChecked }: { source: WatchedSource; onChecked: ()
 
   return (
     <>
-      <p className="ztax-note"><strong>{SAMPLES_ONLY}</strong></p>
+      <p className="ztax-note"><strong>{official ? NO_UPLOADS : SAMPLES_ONLY}</strong></p>
       <form className="ztax-form" onSubmit={submit}>
         <Field label="What did you find?">
           <select value={found} onChange={(e) => { if (isFound(e.target.value)) { changed(); setFound(e.target.value) } }}>
-            {FOUND.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+            {FOUND.filter((f) => !official || f.value !== 'PAGE').map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
           </select>
         </Field>
         {found === 'PAGE' ? (
@@ -253,8 +254,9 @@ export const PauseForm = ({ source: s, onDone }: { source: WatchedSource; onDone
   )
 }
 
-const SourceDetail = ({ source: s, roles, names, onChecked, onClose }: {
+const SourceDetail = ({ source: s, official, roles, names, onChecked, onClose }: {
   source: WatchedSource
+  official: boolean
   roles: readonly string[]
   names: Names
   onChecked: () => void
@@ -281,7 +283,7 @@ const SourceDetail = ({ source: s, roles, names, onChecked, onClose }: {
         <dt>Time limit</dt><dd>Every {s.everyDays} {s.everyDays === 1 ? 'day' : 'days'}, then {s.graceDays} more before it is stale</dd>
       </dl>
       <h4>Check this source</h4>
-      {hasRole(roles, 'OPERATOR', 'ANALYST') ? <CheckForm source={s} onChecked={onChecked} />
+      {hasRole(roles, 'OPERATOR', 'ANALYST') ? <CheckForm source={s} official={official} onChecked={onChecked} />
         : <p className="ztax-note">Recording a check needs the Operator or Analyst role.</p>}
       <h4>{s.state === 'SUSPENDED' ? 'Resume this source' : 'Pause this source'}</h4>
       {/* A new form each time it is paused or resumed, so a reason is never sent for the opposite. */}
@@ -381,7 +383,7 @@ export const SourceWatch = ({ roles, names, onOpenChange }: {
             </Card>
             <div id="source-detail" />
             {source === undefined ? null : (
-              <SourceDetail key={source.id} source={source} roles={roles} names={names} onChecked={refresh} onClose={() => { setSelected(null) }} />
+              <SourceDetail key={source.id} source={source} official={list.official === true} roles={roles} names={names} onChecked={refresh} onClose={() => { setSelected(null) }} />
             )}
             <div id="source-alerts" />
             <Card title="Alerts">

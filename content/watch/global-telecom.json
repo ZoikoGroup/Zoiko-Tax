@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "pack": "global-telecom",
   "approved": false,
-  "note": "PLACEHOLDER, NOT APPROVED BY THE TAX LEAD. The limits, the priorities and the choice of sources are for a local trial with sample pages written by Zoiko. No official website is read. Each expected text is a number the rules cite; none has been checked on the official page.",
+  "note": "PLACEHOLDER, NOT APPROVED BY THE TAX LEAD. The limits, the priorities and the choice of sources are for a local trial with sample pages written by Zoiko. No official website is read unless a developer switches that on for their own laptop. Each expected text is a number the rules cite; none has been checked on the official page.",
   "limits": {
     "P0": { "everyDays": 1, "graceDays": 1 },
     "P1": { "everyDays": 7, "graceDays": 7 },

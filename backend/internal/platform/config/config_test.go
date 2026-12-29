@@ -333,6 +333,44 @@ func TestAnInvalidGatewayDeadlineRefusesToStart(t *testing.T) {
 
 // The automatic source watch is off unless asked for, only runs in development,
 // and does not start half configured.
+// Reading the official websites takes its own switch, on a developer's own machine.
+// A shared deployment that also runs as development does not start with it.
+func TestReadingOfficialWebsitesIsOffAndForALaptopOnly(t *testing.T) {
+	whole := func(change map[string]string) map[string]string {
+		env := map[string]string{"ZTAX_ENVIRONMENT": "development", "ZTAX_WATCH_LIST": "/list.json", "ZTAX_WATCH_AUTO": "true",
+			"ZTAX_WATCH_AUTO_OFFICIAL": "true", "ZTAX_WATCH_AUTO_TENANTS": "real-watch", "ZTAX_PUBLIC_URL": "http://localhost:23000"}
+		for k, v := range change {
+			env[k] = v
+		}
+		return env
+	}
+	withEnv(t, map[string]string{"ZTAX_ENVIRONMENT": "development", "ZTAX_WATCH_LIST": "/list.json"})
+	if c, err := config.Load(); err != nil || c.WatchAuto || c.WatchAutoOfficial {
+		t.Fatalf("development, by default: %v, %v, %v", c.WatchAuto, c.WatchAutoOfficial, err)
+	}
+	withEnv(t, map[string]string{"ZTAX_ENVIRONMENT": "development", "ZTAX_WATCH_LIST": "/list.json", "ZTAX_WATCH_AUTO": "true",
+		"ZTAX_WATCH_AUTO_SITE": "http://localhost:8090", "ZTAX_WATCH_AUTO_TENANTS": "a"})
+	if c, err := config.Load(); err != nil || c.WatchAutoOfficial {
+		t.Fatalf("with the test website: %v, %v", c.WatchAutoOfficial, err)
+	}
+	withEnv(t, whole(nil))
+	if c, err := config.Load(); err != nil || !c.WatchAuto || !c.WatchAutoOfficial || c.WatchAutoTrialEvery != 0 {
+		t.Fatalf("whole: %+v, %v", c, err)
+	}
+	for name, change := range map[string]map[string]string{
+		"production": {"ZTAX_ENVIRONMENT": "production", "ZTAX_PUBLIC_URL": "https://localhost"}, "without the watch": {"ZTAX_WATCH_AUTO": "false"},
+		"the fast trial": {"ZTAX_WATCH_AUTO_TRIAL_EVERY": "1h"}, "with the test website": {"ZTAX_WATCH_AUTO_SITE": "http://localhost:8090"},
+		"the VM": {"ZTAX_PUBLIC_URL": "https://app.zoikotax.com"}, "a name that looks local": {"ZTAX_PUBLIC_URL": "http://localhost.example.com"},
+		"no address": {"ZTAX_PUBLIC_URL": ""}, "no list": {"ZTAX_WATCH_LIST": ""}, "no tenant": {"ZTAX_WATCH_AUTO_TENANTS": ""},
+		"not a yes or no": {"ZTAX_WATCH_AUTO_OFFICIAL": "1"},
+	} {
+		withEnv(t, whole(change))
+		if _, err := config.Load(); err == nil || !strings.Contains(err.Error(), "ZTAX_WATCH_AUTO") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 func TestTheAutomaticSourceWatchIsOffAndDevelopmentOnly(t *testing.T) {
 	whole := func(change map[string]string) map[string]string {
 		env := map[string]string{"ZTAX_ENVIRONMENT": "development", "ZTAX_WATCH_LIST": "/list.json", "ZTAX_WATCH_AUTO": "true",

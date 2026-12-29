@@ -17221,11 +17221,14 @@ type WatchedSourceList struct {
 	// encodings of one instant must not produce two digests.
 	AsOf Timestamp `json:"asOf"`
 
-	// Automatic Whether the cell checks these sources itself. It reads a test website, never an official one.
+	// Automatic Whether the cell checks these sources itself. It reads a test website unless `official` is true.
 	Automatic bool `json:"automatic"`
 
 	// Note A name, citation, reference or note of the watch list, or the fixed words a check ends with.
 	Note *SourceWatchText `json:"note,omitempty"`
+
+	// Official True when the cell reads the official pages themselves, which only a developer's own machine may be set to. Absent when it does not.
+	Official *bool `json:"official,omitempty"`
 
 	// Pack A name, citation, reference or note of the watch list, or the fixed words a check ends with.
 	Pack    *SourceWatchText `json:"pack,omitempty"`

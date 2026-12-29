@@ -26,9 +26,17 @@ export const NOT_APPROVED =
 export const SAMPLES_ONLY =
   'Sample pages and PDFs only. Here you upload the file yourself. Copies of real official pages are refused until Legal agrees that they may be kept.'
 
+/** In place of SAMPLES_ONLY, where the system reads the official pages itself. */
+export const NO_UPLOADS =
+  'The system reads the official pages itself here, so you cannot upload a page. You can record that a page is not there or could not be read.'
+
 /** Whether the system checks the sources itself, and what it reads. */
-export function automaticText(list: Pick<WatchedSourceList, 'automatic' | 'trialEveryMinutes'>): string {
+export function automaticText(list: Pick<WatchedSourceList, 'automatic' | 'official' | 'trialEveryMinutes'>): string {
   if (!list.automatic) return 'Automatic checks are off. A source is checked only when a person checks it.'
+  if (list.official === true) {
+    return 'Automatic checks are on. The system reads the real official pages linked here, each when it is due. '
+      + 'It only raises alerts. It never changes a tax rule, and only a person closes an alert.'
+  }
   const every = list.trialEveryMinutes
   return `Automatic checks are on. The system reads a test website with sample pages and PDFs, never the official links shown here.${
     every === undefined ? '' : ` This is a trial: the system also looks at every source about every ${every === 1 ? 'minute' : `${every} minutes`}. `
@@ -90,12 +98,12 @@ export function readable(saved: string, found: string): readonly [string, string
 export const when = (at: string | undefined) => (at === undefined ? 'Never' : `${at.slice(0, 16).replace('T', ' ')} UTC`)
 
 /** That no source is being checked, because the website the system reads does not answer. */
-export const unreachableText = (since: string) =>
-  `The system has not been able to reach the test website since ${when(since)}, so it is checking no source. `
+export const unreachableText = (since: string, official = false) =>
+  `The system has not been able to reach ${official ? 'any official website' : 'the test website'} since ${when(since)}, so it is checking no source. `
   + 'The states below are from before that. They do not show that a page is unchanged.'
 
 /** On each source the system would check, while it cannot. */
-export const NOT_CHECKED_NOW: Meaning = { label: 'Not being checked', tone: 'warn', text: 'The system cannot reach the test website.' }
+export const NOT_CHECKED_NOW: Meaning = { label: 'Not being checked', tone: 'warn', text: 'The system cannot reach the website it reads.' }
 
 /** Why an overdue source is overdue. */
 export const overdueText = (s: WatchedSource) => (s.lastGoodCheckAt === undefined ? 'It has never been read.'
