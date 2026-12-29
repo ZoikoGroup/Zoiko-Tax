@@ -174,6 +174,9 @@ services:
       # state from the content in force and the legal gate.
       ZTAX_MARKET_CATALOGUE: /etc/ztax/markets/catalogue.json
 
+      # The official sources the source watch lists and checks.
+      ZTAX_WATCH_LIST: /etc/ztax/watch/global-telecom.json
+
       # Content, evidence and period seals: off unless .env turns them on (see
       # .env.example). A cell with no content is a legitimate deployment
       # before A4, and a stack that refused to start until somebody had run
@@ -192,6 +195,7 @@ services:
       - ./intelligence/config/prompt_profiles.live-demo.json:/etc/ztax/ai/prompt_profiles.json:ro
       - ./content/legal/authorization-matrix.dev.json:/etc/ztax/legal/matrix.json:ro
       - ./content/markets/catalogue.json:/etc/ztax/markets/catalogue.json:ro
+      - ./content/watch/global-telecom.json:/etc/ztax/watch/global-telecom.json:ro
       - ./content/build:/etc/ztax/content:ro
       - ./content/.keys:/etc/ztax/content-keys:ro
       - ./.seal-keys:/etc/ztax/seal-keys:ro
