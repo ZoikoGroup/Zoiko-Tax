@@ -51,9 +51,9 @@ const (
 
 	sqlRuleChangeColumns = `change_id, pack_id, base_version, rule_id, jurisdiction, change_type, summary, detail, impact,
 		source_id, source_reference, source_edition, authority_class, published_on, effective_from, effective_to,
-		origin_ref, supersedes, intake_key, intake_hash, created_at, created_by`
+		origin_ref, supersedes, intake_key, intake_hash, created_at, created_by, new_rate_component, new_rate`
 	sqlRuleChangeInsert = `INSERT INTO ztax.content_rule_change (tenant_id, ` + sqlRuleChangeColumns + `)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)`
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)`
 	sqlRuleChangeSelect = `SELECT ` + sqlRuleChangeColumns + ` FROM ztax.content_rule_change WHERE tenant_id = $1`
 
 	sqlRuleChangeEventInsert = `INSERT INTO ztax.content_rule_change_event (tenant_id, change_id, seq, kind, status_after,
@@ -79,6 +79,7 @@ const (
 	whereRuleChangeID     = ` AND change_id = $2`
 	whereRuleChangeIntake = ` AND intake_key = $2`
 	whereRuleChangeRecent = ` ORDER BY created_at DESC, change_id DESC LIMIT $2`
+	whereRuleChangeOrigin = ` AND origin_ref = ANY($2) ORDER BY created_at DESC, change_id DESC`
 )
 
 // CrosswalkRepo implements port.CrosswalkRepository.
@@ -388,12 +389,16 @@ func (r *RuleChangeRepo) CreateRuleChange(ctx context.Context, p rulechange.Prop
 	if p.IntakeHash.IsZero() || len(events) == 0 || events[0].Kind != rulechange.EventProposed || events[0].Seq != 1 {
 		return obligationFault(nil, "A proposal is created by its PROPOSED event, with its intake hash.")
 	}
+	var component, rate *string
+	if p.NewRate != nil {
+		component, rate = &p.NewRate.Component, &p.NewRate.Rate
+	}
 	if _, err := r.s.db(ctx).Exec(ctx, sqlRuleChangeInsert, tenant.UUID(), p.ID.UUID(), string(p.Pack), p.BaseVersion.String(),
 		optString(string(p.Rule)), p.Jurisdiction, string(p.ChangeType), p.Summary, p.Detail, optString(p.Impact),
 		string(p.Citation.Source), p.Citation.Reference, p.Citation.Edition, string(p.Citation.Authority),
 		optDate(p.PublishedOn), civilDate(p.EffectiveFrom), optDate(p.EffectiveTo), optString(p.OriginRef),
 		contentOptUUID(p.Supersedes.UUID(), p.Supersedes.IsZero()), p.IntakeKey, p.IntakeHash.String(), p.CreatedAt.UTC(),
-		p.CreatedBy.UUID()); err != nil {
+		p.CreatedBy.UUID(), component, rate); err != nil {
 		return mapError(err, "insert rule change")
 	}
 	for _, e := range events {
@@ -448,6 +453,14 @@ func (r *RuleChangeRepo) RuleChanges(ctx context.Context, limit int) ([]rulechan
 	return r.read(ctx, whereRuleChangeRecent, limit)
 }
 
+// RuleChangesByOrigin returns the proposals prompted by one of origins.
+func (r *RuleChangeRepo) RuleChangesByOrigin(ctx context.Context, origins []string) ([]rulechange.Proposal, error) {
+	if len(origins) == 0 {
+		return nil, nil
+	}
+	return r.read(ctx, whereRuleChangeOrigin, origins)
+}
+
 func (r *RuleChangeRepo) read(ctx context.Context, where string, args ...any) ([]rulechange.Proposal, error) {
 	tenant, err := tenantOf(ctx)
 	if err != nil {
@@ -467,13 +480,17 @@ func (r *RuleChangeRepo) read(ctx context.Context, where string, args ...any) ([
 			pack, base, kind, source, authority string
 			hash                                string
 			rule, impact, origin                *string
+			component, rate                     *string
 			published, from, until              pgtype.Date
 		)
 		if err := rows.Scan(&cid, &pack, &base, &rule, &p.Jurisdiction, &kind, &p.Summary, &p.Detail, &impact, &source,
 			&p.Citation.Reference, &p.Citation.Edition, &authority, &published, &from, &until, &origin, &supersedes,
-			&p.IntakeKey, &hash, &p.CreatedAt, &by); err != nil {
+			&p.IntakeKey, &hash, &p.CreatedAt, &by, &component, &rate); err != nil {
 			rows.Close()
 			return nil, mapError(err, "scan rule change")
+		}
+		if component != nil && rate != nil {
+			p.NewRate = &rulechange.NewRate{Component: *component, Rate: *rate}
 		}
 		p.ID, p.CreatedBy, p.CreatedAt = id.NewRuleChangeID(cid), id.NewUserID(by), p.CreatedAt.UTC()
 		p.Pack, p.Rule, p.ChangeType = content.PackID(pack), content.RuleSemanticID(deref(rule)), rulechange.ChangeType(kind)

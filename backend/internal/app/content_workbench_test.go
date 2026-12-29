@@ -179,6 +179,10 @@ func (m *memRuleChanges) RuleChangeByIntakeKey(_ context.Context, key string) (r
 	return got[0], true, nil
 }
 
+func (m *memRuleChanges) RuleChangesByOrigin(_ context.Context, origins []string) ([]rulechange.Proposal, error) {
+	return m.folded(func(p rulechange.Proposal) bool { return p.OriginRef != "" && slices.Contains(origins, p.OriginRef) }), nil
+}
+
 func (m *memRuleChanges) RuleChanges(_ context.Context, limit int) ([]rulechange.Proposal, error) {
 	got := m.folded(func(rulechange.Proposal) bool { return true })
 	if len(got) > limit {

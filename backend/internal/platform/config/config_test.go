@@ -330,3 +330,35 @@ func TestAnInvalidGatewayDeadlineRefusesToStart(t *testing.T) {
 		}
 	}
 }
+
+// The automatic source watch is off unless asked for, only runs in development,
+// and does not start half configured.
+func TestTheAutomaticSourceWatchIsOffAndDevelopmentOnly(t *testing.T) {
+	whole := func(change map[string]string) map[string]string {
+		env := map[string]string{"ZTAX_ENVIRONMENT": "development", "ZTAX_WATCH_LIST": "/list.json", "ZTAX_WATCH_AUTO": "true",
+			"ZTAX_WATCH_AUTO_SITE": "http://localhost:8090", "ZTAX_WATCH_AUTO_TENANTS": "a, b,", "ZTAX_WATCH_AUTO_TRIAL_EVERY": "3m"}
+		for k, v := range change {
+			env[k] = v
+		}
+		return env
+	}
+	withEnv(t, nil)
+	if c, err := config.Load(); err != nil || c.WatchAuto {
+		t.Fatalf("by default: on = %v, %v", c.WatchAuto, err)
+	}
+	withEnv(t, whole(nil))
+	c, err := config.Load()
+	if err != nil || !c.WatchAuto || len(c.WatchAutoTenants) != 2 || c.WatchAutoInterval != time.Minute || c.WatchAutoTrialEvery != 3*time.Minute {
+		t.Fatalf("whole: %+v, %v", c, err)
+	}
+	for name, change := range map[string]map[string]string{
+		"production": {"ZTAX_ENVIRONMENT": "production"}, "staging": {"ZTAX_ENVIRONMENT": "staging"}, "no list": {"ZTAX_WATCH_LIST": ""},
+		"no site": {"ZTAX_WATCH_AUTO_SITE": ""}, "no tenant": {"ZTAX_WATCH_AUTO_TENANTS": " , "}, "a trial too fast": {"ZTAX_WATCH_AUTO_TRIAL_EVERY": "5s"},
+		"no duration": {"ZTAX_WATCH_AUTO_TRIAL_EVERY": "often"}, "not a yes or no": {"ZTAX_WATCH_AUTO": "yes"},
+	} {
+		withEnv(t, whole(change))
+		if _, err := config.Load(); err == nil || !strings.Contains(err.Error(), "ZTAX_WATCH_AUTO") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

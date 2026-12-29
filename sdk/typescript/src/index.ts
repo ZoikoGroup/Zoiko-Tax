@@ -1306,6 +1306,58 @@ export class ZoikoTaxClient {
     return this.#send<S<"ReviewRecommendation">>("POST", `/v1/review-recommendations/${encodeURIComponent(recommendationId)}/withdrawal`, body, signal);
   }
 
+  // --- source watch ----------------------------------------------------------
+  /** The watched official sources with their states. `GET /v1/watched-sources`. */
+  listWatchedSources(signal?: AbortSignal): Promise<Result<S<"WatchedSourceList">>> {
+    return this.#send<S<"WatchedSourceList">>("GET", `/v1/watched-sources`, undefined, signal);
+  }
+
+  /** A source's checks, newest first. `GET /v1/watched-sources/{sourceId}/checks`. */
+  listSourceChecks(sourceId: string, params: { limit?: number } = {}, signal?: AbortSignal): Promise<Result<S<"SourceCheckList">>> {
+    return this.#send<S<"SourceCheckList">>("GET", `/v1/watched-sources/${encodeURIComponent(sourceId)}/checks${query(params)}`, undefined, signal);
+  }
+
+  /**
+   * Record what a person found at a source. A `CHECK_FAILED` outcome is a
+   * recorded result, not an error, and is never "no change".
+   * `POST /v1/watched-sources/{sourceId}/checks`.
+   */
+  recordSourceCheck(sourceId: string, idempotencyKey: string, body: S<"SourceCheckRequest">, signal?: AbortSignal): Promise<Result<S<"SourceCheckResult">>> {
+    return this.#send<S<"SourceCheckResult">>("POST", `/v1/watched-sources/${encodeURIComponent(sourceId)}/checks`, body, signal, { "Idempotency-Key": idempotencyKey });
+  }
+
+  /**
+   * Pause a watched source or resume it, with a reason. `expectedVersion` is the
+   * source's `pauseVersion`. `POST /v1/watched-sources/{sourceId}/pause`.
+   */
+  setSourcePause(sourceId: string, body: S<"SourcePauseRequest">, signal?: AbortSignal): Promise<Result<S<"WatchedSource">>> {
+    return this.#send<S<"WatchedSource">>("POST", `/v1/watched-sources/${encodeURIComponent(sourceId)}/pause`, body, signal);
+  }
+
+  /** The alerts checks raised, newest first. `GET /v1/source-alerts`. */
+  listSourceAlerts(params: { limit?: number } = {}, signal?: AbortSignal): Promise<Result<S<"SourceAlertList">>> {
+    return this.#send<S<"SourceAlertList">>("GET", `/v1/source-alerts${query(params)}`, undefined, signal);
+  }
+
+  /** One alert with its checks. `GET /v1/source-alerts/{alertId}`. */
+  getSourceAlert(alertId: string, signal?: AbortSignal): Promise<Result<S<"SourceAlert">>> {
+    return this.#send<S<"SourceAlert">>("GET", `/v1/source-alerts/${encodeURIComponent(alertId)}`, undefined, signal);
+  }
+
+  /**
+   * Record a regulatory change from an open alert and close the alert: both, or
+   * neither. A retry of the same request returns the closed alert.
+   * `POST /v1/source-alerts/{alertId}/change`.
+   */
+  recordSourceAlertChange(alertId: string, idempotencyKey: string, body: S<"SourceAlertChangeRequest">, signal?: AbortSignal): Promise<Result<S<"SourceAlert">>> {
+    return this.#send<S<"SourceAlert">>("POST", `/v1/source-alerts/${encodeURIComponent(alertId)}/change`, body, signal, { "Idempotency-Key": idempotencyKey });
+  }
+
+  /** Close an open alert with a reason and no change. `POST /v1/source-alerts/{alertId}/dismissal`. */
+  dismissSourceAlert(alertId: string, body: S<"SourceAlertDismissalRequest">, signal?: AbortSignal): Promise<Result<S<"SourceAlert">>> {
+    return this.#send<S<"SourceAlert">>("POST", `/v1/source-alerts/${encodeURIComponent(alertId)}/dismissal`, body, signal);
+  }
+
   // --- shadow ----------------------------------------------------------------
   /** List comparator profiles. `GET /v1/shadow/comparators`. */
   listComparators(signal?: AbortSignal): Promise<Result<S<"ComparatorList">>> {

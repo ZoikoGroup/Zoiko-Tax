@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 
 import { ztax } from '../../platform/client'
 import { Card, Empty, ErrorNote, Field, Id, Loaded, Status, Submit, newKey, useAction, useLoad } from '../../ui/kit'
+import { fractionOf, percentOf, startFrom, type Handover, type RuleChangeStart } from '../regchange/ruleUpdate'
 import { sha256Hex } from '../registrations/model'
 import {
   AUTHORITY_CLASSES, CHANGE_TYPES, NOT_PUBLISHED, RULE_CHANGE_MEANING, RULE_CHANGE_STATUSES,
@@ -23,9 +24,11 @@ const Refusal = ({ error }: { error: unknown }) => {
   return text === null ? <ErrorNote error={error} /> : <p className="ztax-error-note" role="alert">{text}</p>
 }
 
-export const RuleApprovalsTab = ({ roles, me }: { roles: readonly string[]; me: string }) => {
+export const RuleApprovalsTab = ({ roles, me, handover = null }: { roles: readonly string[]; me: string; handover?: Handover | null }) => {
   const [status, setStatus] = useState<RuleChangeStatus | ''>('')
-  const [selected, setSelected] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(handover !== null && 'open' in handover ? handover.open : null)
+  // The recommendation a rule change is being prepared for, until it is proposed.
+  const [preparing, setPreparing] = useState<string | null>(handover !== null && 'prepareFor' in handover ? handover.prepareFor : null)
   const [revising, setRevising] = useState<RuleChange | null>(null)
   const { load, reload } = useLoad(
     (signal) => ztax.listRuleChanges({ ...(status === '' ? {} : { status }), limit: 200 }, signal), [status])
@@ -72,8 +75,10 @@ export const RuleApprovalsTab = ({ roles, me }: { roles: readonly string[]; me: 
       )}
       {proposer ? (
         <div id="rule-change-form">
-          <ProposeChange key={revising?.id ?? 'new'} revising={revising}
-            onDone={(c) => { setRevising(null); setSelected(c.id); reload() }} />
+          {revising === null && preparing !== null
+            ? <PrepareChange recommendationId={preparing} onDone={(c) => { setPreparing(null); setSelected(c.id); reload() }} onBlank={() => { setPreparing(null) }} />
+            : <ProposeChange key={revising?.id ?? 'new'} revising={revising}
+                onDone={(c) => { setRevising(null); setSelected(c.id); reload() }} />}
         </div>
       ) : null}
     </>
@@ -102,6 +107,7 @@ const ChangeDetail = ({ id, roles, me, onChanged, onRevise }: {
               <dt>Published</dt><dd>{c.publishedOn ?? '—'}</dd>
               <dt>Effective</dt><dd>{c.effectiveFrom} → {c.effectiveTo ?? 'open'}</dd>
               <dt>Recorded</dt><dd>{c.createdAt} by <Id value={c.createdBy} /></dd>
+              {c.newRate === undefined ? null : <><dt>New rate</dt><dd><span className="mono">{c.newRate.componentId}</span> to {percentOf(c.newRate.rate)}% from {c.effectiveFrom}</dd></>}
               <dt>Test evidence</dt><dd>{c.testEvidence === undefined ? 'none yet' : <>{c.testEvidence.ref}{c.testEvidence.sha256 === undefined ? '' : <> · <Id value={c.testEvidence.sha256} /></>}</>}</dd>
               {c.originRef === undefined ? null : <><dt>Origin</dt><dd className="mono">{c.originRef}</dd></>}
               {c.supersedes === undefined ? null : <><dt>Revises</dt><dd><Id value={c.supersedes} /></dd></>}
@@ -189,34 +195,68 @@ const EvidenceForm = ({ change, onDone }: { change: RuleChange; onDone: () => vo
   )
 }
 
-const ProposeChange = ({ revising, onDone }: { revising: RuleChange | null; onDone: (c: RuleChange) => void }) => {
+/** The form for a rule change, started from an accepted recommendation. */
+const PrepareChange = ({ recommendationId, onDone, onBlank }: { recommendationId: string; onDone: (c: RuleChange) => void; onBlank: () => void }) => {
+  const { load, reload } = useLoad(async (signal) => {
+    const r = await ztax.getReviewRecommendation(recommendationId, signal)
+    if (!r.ok) return r
+    const c = await ztax.getRegulatoryChange(r.data.changeId, signal)
+    return c.ok ? { ok: true as const, data: startFrom(r.data, c.data) } : c
+  }, [recommendationId])
+  return (
+    <>
+      {load.status === 'error' ? <button type="button" className="ztax-btn-quiet" onClick={reload}>Try again</button> : null}
+      <Loaded load={load}>
+        {(start) => start === null ? (
+          <Card title="Propose a rule change">
+            <p className="ztax-note" role="note">This recommendation needs no further rule change. Its rule changes are in the queue above.</p>
+            <button type="button" className="ztax-btn-quiet" onClick={onBlank}>Start an empty form</button>
+          </Card>
+        ) : <ProposeChange revising={null} start={start} onDone={onDone} />}
+      </Loaded>
+    </>
+  )
+}
+
+const ProposeChange = ({ revising, start, onDone }: { revising: RuleChange | null; start?: RuleChangeStart; onDone: (c: RuleChange) => void }) => {
   const [key, setKey] = useState(newKey)
   const [pack, setPack] = useState(revising?.packId ?? '')
   const [base, setBase] = useState(revising?.baseVersion ?? '')
   const [rule, setRule] = useState(revising?.ruleId ?? '')
-  const [jurisdiction, setJurisdiction] = useState(revising?.jurisdiction ?? '')
-  const [changeType, setChangeType] = useState<RuleChangeType>(revising?.changeType ?? 'RATE_CHANGE')
-  const [summary, setSummary] = useState(revising?.summary ?? '')
-  const [detail, setDetail] = useState(revising?.detail ?? '')
+  const [jurisdiction, setJurisdiction] = useState(revising?.jurisdiction ?? start?.jurisdiction ?? '')
+  const [changeType, setChangeType] = useState<RuleChangeType>(revising?.changeType ?? start?.changeType ?? 'RATE_CHANGE')
+  const [summary, setSummary] = useState(revising?.summary ?? start?.summary ?? '')
+  const [detail, setDetail] = useState(revising?.detail ?? start?.detail ?? '')
   const [impact, setImpact] = useState(revising?.impact ?? '')
   const [sourceId, setSourceId] = useState(revising?.citation.sourceId ?? '')
-  const [reference, setReference] = useState(revising?.citation.reference ?? '')
-  const [edition, setEdition] = useState(revising?.citation.edition ?? '')
+  const [reference, setReference] = useState(revising?.citation.reference ?? start?.reference ?? '')
+  const [edition, setEdition] = useState(revising?.citation.edition ?? start?.edition ?? '')
   const [authority, setAuthority] = useState<AuthorityClass>(revising?.citation.authorityClass ?? 'A0')
-  const [publishedOn, setPublishedOn] = useState(revising?.publishedOn ?? '')
-  const [effectiveFrom, setEffectiveFrom] = useState(revising?.effectiveFrom ?? '')
+  const [publishedOn, setPublishedOn] = useState(revising?.publishedOn ?? start?.publishedOn ?? '')
+  const [effectiveFrom, setEffectiveFrom] = useState(revising?.effectiveFrom ?? start?.effectiveFrom ?? '')
   const [effectiveTo, setEffectiveTo] = useState(revising?.effectiveTo ?? '')
-  const [originRef, setOriginRef] = useState(revising?.originRef ?? '')
+  const [originRef, setOriginRef] = useState(revising?.originRef ?? start?.originRef ?? '')
+  const [component, setComponent] = useState(revising?.newRate?.componentId ?? start?.component ?? '')
+  const [percent, setPercent] = useState(revising?.newRate === undefined ? '' : percentOf(revising.newRate.rate))
+  const [invalid, setInvalid] = useState<string | null>(null)
   const [testRef, setTestRef] = useState('')
   const action = useAction<RuleChange>()
   const opt = (k: string, v: string) => (v.trim() === '' ? {} : { [k]: v.trim() })
   const submit = (e: FormEvent) => {
     e.preventDefault()
+    const rate = fractionOf(percent)
+    const stated = changeType === 'RATE_CHANGE' && percent.trim() !== ''
+    if (stated && (rate === null || component.trim() === '')) {
+      setInvalid(rate === null ? 'Write the new rate as a percentage from 0 to 100, such as 3.1.' : 'Name the rule whose rate changes.')
+      return
+    }
+    setInvalid(null)
     void action.run(() => ztax.proposeRuleChange(key, {
       packId: pack.trim().toUpperCase(), baseVersion: base.trim(), jurisdiction: jurisdiction.trim().toUpperCase(), changeType,
       summary: summary.trim(), detail: detail.trim(), effectiveFrom,
       citation: { sourceId: sourceId.trim(), reference: reference.trim(), edition: edition.trim(), authorityClass: authority },
       ...opt('ruleId', rule), ...opt('impact', impact), ...opt('publishedOn', publishedOn), ...opt('effectiveTo', effectiveTo),
+      ...(stated && rate !== null ? { newRate: { componentId: component.trim(), rate } } : {}),
       ...opt('originRef', originRef), ...(revising === null ? {} : { supersedes: revising.id }),
       ...(testRef.trim() === '' ? {} : { testEvidence: { ref: testRef.trim() } }),
     })).then((done) => {
@@ -229,6 +269,9 @@ const ProposeChange = ({ revising, onDone }: { revising: RuleChange | null; onDo
   return (
     <Card title={revising === null ? 'Propose a rule change' : 'Propose a revision'}>
       {revising === null ? null : <p className="ztax-note" role="note">Revises <Id value={revising.id} />, which becomes SUPERSEDED.</p>}
+      {start === undefined ? null : (
+        <p className="ztax-note" role="note">Filled in from the accepted recommendation. Check it, and give the rule pack, its version, the source and the new rate yourself.</p>
+      )}
       <form className="ztax-form" onSubmit={submit}>
         <Field label="Rule pack"><input value={pack} required placeholder="US-NY-TELECOM" onChange={(e) => { setPack(e.target.value) }} /></Field>
         <Field label="Against pack version"><input value={base} required placeholder="3.2.0" pattern="[0-9]+\.[0-9]+\.[0-9]+" onChange={(e) => { setBase(e.target.value) }} /></Field>
@@ -241,6 +284,16 @@ const ProposeChange = ({ revising, onDone }: { revising: RuleChange | null; onDo
         </Field>
         <Field label="Summary"><input value={summary} required maxLength={500} onChange={(e) => { setSummary(e.target.value) }} /></Field>
         <Field label="Proposed change" help="The before and after of the rule, rate or predicate."><textarea rows={4} value={detail} required maxLength={8000} onChange={(e) => { setDetail(e.target.value) }} /></Field>
+        {changeType !== 'RATE_CHANGE' ? null : (
+          <>
+            <Field label="Rule whose rate changes" help="As the rules name it. The app compares this rule with the rules it runs.">
+              <input value={component} placeholder="us-ny.excise-186e-mobile" maxLength={200} onChange={(e) => { setComponent(e.target.value) }} />
+            </Field>
+            <Field label="New rate in percent" help="Without it the app can never show this change as live.">
+              <input value={percent} placeholder="3.1" inputMode="decimal" onChange={(e) => { setPercent(e.target.value) }} />
+            </Field>
+          </>
+        )}
         <Field label="Impact (optional)"><textarea rows={2} value={impact} maxLength={8000} onChange={(e) => { setImpact(e.target.value) }} /></Field>
         <Field label="Source id"><input value={sourceId} required maxLength={200} onChange={(e) => { setSourceId(e.target.value) }} /></Field>
         <Field label="Cited passage"><input value={reference} required maxLength={200} onChange={(e) => { setReference(e.target.value) }} /></Field>
@@ -256,6 +309,7 @@ const ProposeChange = ({ revising, onDone }: { revising: RuleChange | null; onDo
         <Field label="Origin (optional)" help="A change-feed item or review recommendation reference. Provenance only."><input value={originRef} maxLength={200} onChange={(e) => { setOriginRef(e.target.value) }} /></Field>
         <Field label="Test run reference (optional now)"><input value={testRef} maxLength={200} onChange={(e) => { setTestRef(e.target.value) }} /></Field>
         <div className="ztax-form-actions"><Submit busy={action.busy}>Propose</Submit></div>
+        {invalid === null ? null : <p className="ztax-error-note" role="alert">{invalid}</p>}
         <Refusal error={action.error} />
       </form>
     </Card>

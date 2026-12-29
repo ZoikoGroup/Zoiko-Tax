@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "cb905e88-84e9-5651-855b-29c48a58fd33",
     "name": "ZoikoTax API (v1)",
-    "description": "**Generated from `contracts/openapi/ztax.v1.yaml` — do not edit.**\n\nRun `npm run postman` in `contracts/` after changing the contract or the overlay. A hand edit fails CI (ADR-0010 §2.1): a hand-maintained collection is a second, kinder statement of what the API is.\n\nContract digest: `sha256:6439fad43e70add03af0b83713493d1dd170d01ee9030c1fdf1db88c192931f3`\n\nImport and run; there is no environment to select. `baseUrl` defaults to the local cell and every other value rides along as a collection variable.\n\n## Before you run it\n\nBring the stack up (`docker compose up --build`), which bootstraps the `acme` tenant and its administrator. Then run the whole collection: `02 · Sign in` opens the session everything below depends on.\n\nFolders `05`, `07` and `90` are the ones worth reading. Each request there sends something a well-behaved client would never send, and each asserts a control from the ADRs against an endpoint that exists today.\n\nFolders `06` and `07` exercise the determination surface and are skipped unless `runDetermination` is `true`: they need a cell with a content bundle and a session holding `OPERATOR`, which the local stack's bootstrap administrator does not have. `98 · Destructive` is skipped unless `runDestructive` is `true`.",
+    "description": "**Generated from `contracts/openapi/ztax.v1.yaml` — do not edit.**\n\nRun `npm run postman` in `contracts/` after changing the contract or the overlay. A hand edit fails CI (ADR-0010 §2.1): a hand-maintained collection is a second, kinder statement of what the API is.\n\nContract digest: `sha256:90d5e7506f7fadd5bd219211679410343670c5b7fee803da86031de3f2f673d7`\n\nImport and run; there is no environment to select. `baseUrl` defaults to the local cell and every other value rides along as a collection variable.\n\n## Before you run it\n\nBring the stack up (`docker compose up --build`), which bootstraps the `acme` tenant and its administrator. Then run the whole collection: `02 · Sign in` opens the session everything below depends on.\n\nFolders `05`, `07` and `90` are the ones worth reading. Each request there sends something a well-behaved client would never send, and each asserts a control from the ADRs against an endpoint that exists today.\n\nFolders `06` and `07` exercise the determination surface and are skipped unless `runDetermination` is `true`: they need a cell with a content bundle and a session holding `OPERATOR`, which the local stack's bootstrap administrator does not have. `98 · Destructive` is skipped unless `runDestructive` is `true`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -12118,7 +12118,7 @@
                 "{{recommendationId}}"
               ]
             },
-            "description": "One review recommendation with its history\n\n`OPERATOR`, `ANALYST` or `AUDITOR`.\n\nThe recommendation with every version of its text, its recommendation,\nits independent review and, once accepted, its `handoffRef`."
+            "description": "One review recommendation with its history\n\n`OPERATOR`, `ANALYST` or `AUDITOR`.\n\nThe recommendation with every version of its text, its recommendation,\nits independent review and, once accepted, its `handoffRef`. An accepted\nrecommendation to change a rule also carries `ruleUpdate`: whether its\nrule update is waiting, prepared, approved or live in the rules this cell\nruns."
           },
           "response": [],
           "event": [
@@ -12336,6 +12336,536 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('withdrawReviewRecommendation returns a status the contract declares', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 403]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /v1/watched-sources — The watched sources with their states",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/problem+json, application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/watched-sources",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "watched-sources"
+              ]
+            },
+            "description": "The watched sources with their states\n\n`OPERATOR`, `ANALYST` or `AUDITOR`.\n\nThe official pages this cell's watch list names, each with its state\nnow, its last check, its last good check and its open alert. `approved`\nis `false` while the list's priorities and limits are placeholders the\nTax Lead has not approved, and `note` says so. A cell that loads no watch\nlist answers an empty list with no `pack`: it watches nothing.\n\n`overdue` is a source without a good check for longer than its limit; a\nfailed check does not count, and a paused source is not overdue.\n`automatic` is `true` when the cell checks the sources itself, each at its\n`nextCheckAt`. `unreachableSince` is given while the website it reads does\nnot answer at all: no source is checked and no check is recorded."
+          },
+          "response": [
+            {
+              "name": "200 · One source with a possible change",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/v1/watched-sources",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "watched-sources"
+                  ]
+                }
+              },
+              "status": "200",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"pack\": \"global-telecom\",\n  \"approved\": false,\n  \"note\": \"PLACEHOLDER, NOT APPROVED BY THE TAX LEAD.\",\n  \"asOf\": \"2026-12-26T09:05:00.000000Z\",\n  \"automatic\": false,\n  \"sources\": [\n    {\n      \"id\": \"us-ny-tax-186-e\",\n      \"title\": \"New York Tax Law section 186-e\",\n      \"authority\": \"New York State Senate, Consolidated Laws\",\n      \"citation\": \"N.Y. Tax Law §186-e\",\n      \"jurisdiction\": \"US-NY\",\n      \"url\": \"https://www.nysenate.gov/legislation/laws/TAX/186-E\",\n      \"format\": \"HTML\",\n      \"expectedText\": \"186-e\",\n      \"rules\": [\n        \"us-ny.excise-186e\",\n        \"us-ny.excise-186e-mobile\"\n      ],\n      \"priority\": \"P1\",\n      \"owner\": \"NOT ASSIGNED\",\n      \"everyDays\": 7,\n      \"graceDays\": 7,\n      \"state\": \"HEALTHY\",\n      \"overdue\": false,\n      \"pauseVersion\": 0,\n      \"lastCheckAt\": \"2026-12-26T09:00:00.000000Z\",\n      \"lastOutcome\": \"POSSIBLE_CHANGE\",\n      \"lastGoodCheckAt\": \"2026-12-26T09:00:00.000000Z\",\n      \"openAlertId\": \"01920e50-1a2b-7c3d-8e4f-5a6b7c8d9e01\"\n    }\n  ]\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('listWatchedSources returns a status the contract declares', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /v1/watched-sources/{sourceId}/pause — Pause a watched source, or resume it",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/problem+json, application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": 0,\n  \"paused\": true,\n  \"reason\": \"The authority is moving its website this week.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/watched-sources/{{sourceId}}/pause",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "watched-sources",
+                "{{sourceId}}",
+                "pause"
+              ]
+            },
+            "description": "Pause a watched source, or resume it\n\n`ANALYST`, signed in as themselves, with a reason.\n\nThe cell does not read a paused source, and its state is `SUSPENDED`. A\npause closes no alert, and a person may still record a check.\n`expectedVersion` is the source's `pauseVersion` the person read. When\nsomebody paused or resumed it since, or it already is as asked, the\nanswer is `409 VERSION_CONFLICT` and nothing is recorded. The same request\nby the same person, sent again, returns the source with `200`."
+          },
+          "response": [
+            {
+              "name": "200 · A paused source",
+              "originalRequest": {
+                "method": "POST",
+                "url": {
+                  "raw": "{{baseUrl}}/v1/watched-sources/{{sourceId}}/pause",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "watched-sources",
+                    "{{sourceId}}",
+                    "pause"
+                  ]
+                }
+              },
+              "status": "200",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"us-ny-tax-186-e\",\n  \"title\": \"New York Tax Law section 186-e\",\n  \"authority\": \"New York State Senate, Consolidated Laws\",\n  \"citation\": \"N.Y. Tax Law §186-e\",\n  \"jurisdiction\": \"US-NY\",\n  \"url\": \"https://www.nysenate.gov/legislation/laws/TAX/186-E\",\n  \"format\": \"HTML\",\n  \"expectedText\": \"186-e\",\n  \"rules\": [\n    \"us-ny.excise-186e\"\n  ],\n  \"priority\": \"P1\",\n  \"owner\": \"NOT ASSIGNED\",\n  \"everyDays\": 7,\n  \"graceDays\": 7,\n  \"state\": \"SUSPENDED\",\n  \"overdue\": false,\n  \"pauseVersion\": 1,\n  \"lastPause\": {\n    \"paused\": true,\n    \"reason\": \"The authority is moving its website this week.\",\n    \"recordedAt\": \"2026-12-26T09:00:00.000000Z\",\n    \"recordedBy\": \"01920a4c-0000-7000-8000-0000000000a1\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('setSourcePause returns a status the contract declares', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /v1/watched-sources/{sourceId}/checks — Record what a person found at a watched source",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/problem+json, application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "A key the client mints before the first attempt and reuses, unchanged,\non every retry of the same request (ADR-0013). Opaque to the server: it\nis compared, never parsed. Scoped to the tenant and to this endpoint, so\na key used for a commit can never match an adjust."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"found\": \"NOT_THERE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/watched-sources/{{sourceId}}/checks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "watched-sources",
+                "{{sourceId}}",
+                "checks"
+              ]
+            },
+            "description": "Record what a person found at a watched source\n\n`OPERATOR` or `ANALYST`, signed in as themselves.\n\nCompares the page the person supplies with the source's saved copy and\nrecords the outcome. This request makes the cell fetch nothing. The first page read\nin full is `FIRST_COPY` and becomes the saved copy; no later check\nreplaces it. `UNCHANGED` is a page identical byte for byte and\n`LAYOUT_ONLY` one that differs only in ways that cannot change what it\nsays. `POSSIBLE_CHANGE`, `REMOVED` and `CHECK_FAILED` raise an alert. A\npage that is cut off, unreadable, a sign-in page or another page\naltogether is `CHECK_FAILED`, which is never \"no change\". While a source\nhas an open alert, every later check is added to it.\n\nA source whose `format` is `PDF` is compared as a file: one that differs\nat all is `POSSIBLE_CHANGE`, and a person has to open it. A file that is\nempty, cut off, locked or not a PDF, or that does not show the expected\ntext, is `CHECK_FAILED`.\n\nOnly the sample pages and PDFs written for testing are accepted, up to\n2 MB (2,097,152 bytes); any other is `400` and nothing is recorded,\nbecause copies of official pages may not be kept until Legal agrees.\n\n**Idempotent on the `Idempotency-Key`**: the same key and request return\nthe check with `200`; the same key with a different request is\n`409 IDEMPOTENCY_KEY_REUSE`. A key that starts with `automatic/` is `400`:\nthose are the cell's own checks."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('recordSourceCheck returns a status the contract declares', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 201, 404]);",
+                  "});",
+                  "pm.test('a page that is not there raises an alert, or the cell loads no watch list', function () {",
+                  "  pm.expect([200, 201, 404]).to.include(pm.response.code);",
+                  "  if (pm.response.code !== 404) {",
+                  "    pm.expect(pm.response.json().check.outcome).to.eql('REMOVED');",
+                  "    pm.collectionVariables.set('alertId', pm.response.json().alert.id);",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /v1/watched-sources/{sourceId}/checks — The checks recorded for a watched source",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/problem+json, application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/watched-sources/{{sourceId}}/checks?limit={{limit}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "watched-sources",
+                "{{sourceId}}",
+                "checks"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "{{limit}}",
+                  "description": "Maximum number of items to return. The server caps this independently,\nso a larger value is not an error and does not return more.\n"
+                }
+              ]
+            },
+            "description": "The checks recorded for a watched source\n\n`OPERATOR`, `ANALYST` or `AUDITOR`.\n\nThe checks recorded for the source, newest first, the failed ones\nincluded. One with `bySystem` was made by the cell itself, and has no\n`checkedBy`."
+          },
+          "response": [
+            {
+              "name": "200 · A failed check",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/v1/watched-sources/{{sourceId}}/checks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "watched-sources",
+                    "{{sourceId}}",
+                    "checks"
+                  ]
+                }
+              },
+              "status": "200",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"checks\": [\n    {\n      \"id\": \"01920e40-1a2b-7c3d-8e4f-5a6b7c8d9e01\",\n      \"sourceId\": \"us-ny-tax-186-e\",\n      \"outcome\": \"CHECK_FAILED\",\n      \"reason\": \"the latest page asks for a password\",\n      \"receivedSha256\": \"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\n      \"checkedAt\": \"2026-12-26T09:00:00.000000Z\",\n      \"bySystem\": false,\n      \"checkedBy\": \"01920a4c-0000-7000-8000-0000000000a1\"\n    }\n  ]\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('listSourceChecks returns a status the contract declares', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 404]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /v1/source-alerts — The alerts raised by source checks",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/problem+json, application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/source-alerts?limit={{limit}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "source-alerts"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "{{limit}}",
+                  "description": "Maximum number of items to return. The server caps this independently,\nso a larger value is not an error and does not return more.\n"
+                }
+              ]
+            },
+            "description": "The alerts raised by source checks\n\n`OPERATOR`, `ANALYST` or `AUDITOR`.\n\nThe watch list's alerts, newest first, open or closed, each with the\nchecks it rests on. A source has at most one open alert."
+          },
+          "response": [
+            {
+              "name": "200 · One open alert",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/v1/source-alerts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "source-alerts"
+                  ]
+                }
+              },
+              "status": "200",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"alerts\": [\n    {\n      \"id\": \"01920e50-1a2b-7c3d-8e4f-5a6b7c8d9e01\",\n      \"sourceId\": \"us-ny-tax-186-e\",\n      \"status\": \"OPEN\",\n      \"version\": 1,\n      \"openedAt\": \"2026-12-26T09:00:00.000000Z\",\n      \"savedCopyReplaced\": false,\n      \"changeCheckId\": \"01920e40-1a2b-7c3d-8e4f-5a6b7c8d9e01\",\n      \"replacementCheckId\": \"01920e40-1a2b-7c3d-8e4f-5a6b7c8d9e01\",\n      \"history\": [\n        {\n          \"seq\": 1,\n          \"kind\": \"OPENED\",\n          \"check\": {\n            \"id\": \"01920e40-1a2b-7c3d-8e4f-5a6b7c8d9e01\",\n            \"sourceId\": \"us-ny-tax-186-e\",\n            \"outcome\": \"POSSIBLE_CHANGE\",\n            \"reason\": \"the content differs\",\n            \"receivedSha256\": \"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\n            \"savedText\": \"Mobile telecommunication service 2.9%\",\n            \"foundText\": \"Mobile telecommunication service 3.1%\",\n            \"checkedAt\": \"2026-12-26T09:00:00.000000Z\",\n            \"checkedBy\": \"01920a4c-0000-7000-8000-0000000000a1\"\n          },\n          \"recordedAt\": \"2026-12-26T09:00:00.000000Z\",\n          \"recordedBy\": \"01920a4c-0000-7000-8000-0000000000a1\"\n        }\n      ]\n    }\n  ]\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('listSourceAlerts returns a status the contract declares', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /v1/source-alerts/{alertId} — One source alert with its checks",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/problem+json, application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/source-alerts/{{alertId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "source-alerts",
+                "{{alertId}}"
+              ]
+            },
+            "description": "One source alert with its checks\n\n`OPERATOR`, `ANALYST` or `AUDITOR`.\n\nThe alert, every check made while it was open, and how it was closed."
+          },
+          "response": [
+            {
+              "name": "200 · A possible rate change",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/v1/source-alerts/{{alertId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "source-alerts",
+                    "{{alertId}}"
+                  ]
+                }
+              },
+              "status": "200",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"01920e50-1a2b-7c3d-8e4f-5a6b7c8d9e01\",\n  \"sourceId\": \"us-ny-tax-186-e\",\n  \"status\": \"OPEN\",\n  \"version\": 1,\n  \"openedAt\": \"2026-12-26T09:00:00.000000Z\",\n  \"savedCopyReplaced\": false,\n  \"changeCheckId\": \"01920e40-1a2b-7c3d-8e4f-5a6b7c8d9e01\",\n  \"replacementCheckId\": \"01920e40-1a2b-7c3d-8e4f-5a6b7c8d9e01\",\n  \"history\": [\n    {\n      \"seq\": 1,\n      \"kind\": \"OPENED\",\n      \"check\": {\n        \"id\": \"01920e40-1a2b-7c3d-8e4f-5a6b7c8d9e01\",\n        \"sourceId\": \"us-ny-tax-186-e\",\n        \"outcome\": \"POSSIBLE_CHANGE\",\n        \"reason\": \"the content differs\",\n        \"receivedSha256\": \"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\n        \"savedText\": \"Mobile telecommunication service 2.9%\",\n        \"foundText\": \"Mobile telecommunication service 3.1%\",\n        \"checkedAt\": \"2026-12-26T09:00:00.000000Z\",\n        \"checkedBy\": \"01920a4c-0000-7000-8000-0000000000a1\"\n      },\n      \"recordedAt\": \"2026-12-26T09:00:00.000000Z\",\n      \"recordedBy\": \"01920a4c-0000-7000-8000-0000000000a1\"\n    }\n  ]\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('getSourceAlert returns a status the contract declares', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 404]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /v1/source-alerts/{alertId}/change — Record a regulatory change from an open alert and close the alert",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/problem+json, application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "A key the client mints before the first attempt and reuses, unchanged,\non every retry of the same request (ADR-0013). Opaque to the server: it\nis compared, never parsed. Scoped to the tenant and to this endpoint, so\na key used for a commit can never match an adjust."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": 1,\n  \"kind\": \"RATE_CHANGE\",\n  \"title\": \"SAMPLE New York mobile rate rises\",\n  \"edition\": \"SAMPLE-2026-12\",\n  \"publishedOn\": \"2026-12-24\",\n  \"effectiveFrom\": \"2027-04-01\",\n  \"replaceSavedCopy\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/source-alerts/{{alertId}}/change",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "source-alerts",
+                "{{alertId}}",
+                "change"
+              ]
+            },
+            "description": "Record a regulatory change from an open alert and close the alert\n\n`OPERATOR` or `ANALYST`, signed in as themselves.\n\nRecords a regulatory change under the rules of `POST\n/v1/regulatory-changes` and closes the alert with it: both, or neither.\nThe jurisdiction, authority, citation, URL, document digest and discovery\ntime come from the alert; the change is detected by `MONITOR` and its\n`monitorRef` is the alert's id. The person gives the kind, title, edition\nand dates; none is assumed. Only an alert with a `changeCheckId` can be\nclosed so: one whose checks read a page that differs from the saved copy.\n\n`expectedVersion` is the alert version the person read. A check recorded\nsince is `409 VERSION_CONFLICT` and nothing is recorded.\n`replaceSavedCopy` makes the page of `replacementCheckId` the saved copy;\nwith no such check it is `400`. No tax rule or rate changes.\n\n**Idempotent**: the same request by the same person returns the closed\nalert with `200`."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('recordSourceAlertChange returns a status the contract declares', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 201, 400, 404]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /v1/source-alerts/{alertId}/dismissal — Close an open alert with a reason and no change",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/problem+json, application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": 1,\n  \"reason\": \"Only the page's contact address changed.\",\n  \"replaceSavedCopy\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/source-alerts/{{alertId}}/dismissal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "source-alerts",
+                "{{alertId}}",
+                "dismissal"
+              ]
+            },
+            "description": "Close an open alert with a reason and no change\n\n`ANALYST`, signed in as themselves.\n\n`expectedVersion` is the alert version the person read. A check recorded\nsince is `409 VERSION_CONFLICT` and nothing is recorded.\n`replaceSavedCopy` makes the page of `replacementCheckId` the saved copy;\nwith no such check it is `400`. The same request by the same person\nreturns the closed alert again."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('dismissSourceAlert returns a status the contract declares', function () {",
                   "  pm.expect(pm.response.code).to.be.oneOf([200, 403]);",
                   "});"
                 ]
@@ -19134,6 +19664,16 @@
       "type": "string"
     },
     {
+      "key": "sourceId",
+      "value": "us-ny-tax-186-e",
+      "type": "string"
+    },
+    {
+      "key": "alertId",
+      "value": "00000000-0000-7000-8000-000000000000",
+      "type": "string"
+    },
+    {
       "key": "bridgeId",
       "value": "",
       "type": "string"
@@ -19260,7 +19800,7 @@
     },
     {
       "key": "contractDigest",
-      "value": "sha256:6439fad43e70add03af0b83713493d1dd170d01ee9030c1fdf1db88c192931f3",
+      "value": "sha256:90d5e7506f7fadd5bd219211679410343670c5b7fee803da86031de3f2f673d7",
       "type": "string"
     }
   ]
