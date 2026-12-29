@@ -105,6 +105,8 @@ type ContentComponent struct {
 	Name         string
 	Services     []string // empty for every service of the regime
 	From, To     string   // the version in force: its legal interval
+	RateKind     string   // how the version in force charges: AD_VALOREM, ...
+	Rate         string   // its rate, canonical
 	Citation     string
 }
 

@@ -239,7 +239,7 @@ export const EMPTY_CHANGE: ChangeForm = {
   sha256: '', publishedOn: '', effectiveFrom: '', detectedBy: 'HUMAN', monitorRef: '', services: '', taxTypes: '',
 }
 
-const codes = (s: string) => [...new Set(s.split(/[\s,]+/).map((x) => x.trim().toUpperCase()).filter((x) => x !== ''))]
+export const codes = (s: string) => [...new Set(s.split(/[\s,]+/).map((x) => x.trim().toUpperCase()).filter((x) => x !== ''))]
 
 /** The record body the change form sends, or why it cannot be sent. */
 export function changeBody(f: ChangeForm): ChangeRequest | { invalid: string } {

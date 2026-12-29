@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -82,7 +81,7 @@ func newDecisionCall(t *testing.T) *decisionCall {
 	// the obligation path's reply, which carries explanation_guard@1.
 	fake.fields["validator_version"] = "decision_rules_guard@1"
 	logbuf := &bytes.Buffer{}
-	rt := NewRouter(nil, nil, nil, nil, slog.New(slog.NewTextHandler(logbuf, &slog.HandlerOptions{Level: slog.LevelDebug})), idgen.V7{})
+	rt := NewRouter(nil, nil, nil, nil, timelessLog(logbuf), idgen.V7{})
 	rt.Cell = testCell
 	rt.DecisionExplanation = app.NewDecisionExplanationService(fake, decisionRows{row.Record.DecisionID: row})
 	return &decisionCall{rt: rt, row: row, fake: fake, logbuf: logbuf}

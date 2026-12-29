@@ -115,6 +115,28 @@ func TestIntegrationContentWorkbench(t *testing.T) {
 	if err != nil || back.Revision() != 2 || back.TestEvidence == nil || back.OriginRef != "feed:1" || back.BaseVersion != p.BaseVersion {
 		t.Fatalf("rule change read back: %+v %v", back, err)
 	}
+	if back.NewRate != nil {
+		t.Fatalf("a rate nobody stated: %+v", back.NewRate)
+	}
+	// What a rate change sets is kept as it was given, and is found with the
+	// others that one recommendation prompted, in its own tenant only.
+	q := p
+	origin := "ztx-rcr:" + uuid.NewString()
+	q.ID, q.IntakeKey, q.OriginRef = id.NewRuleChangeID(uuid.Must(uuid.NewV7())), "k-"+uuid.NewString(), origin
+	q.NewRate = &rulechange.NewRate{Component: "us-ny.excise-186e-mobile", Rate: "0.031"}
+	if err := rc.CreateRuleChange(ctxA, q, rulechange.Open(q, nil)); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := rc.RuleChangesByOrigin(ctxA, []string{origin, "ztx-rcr:none"}); err != nil || len(got) != 1 || got[0].ID != q.ID ||
+		got[0].NewRate == nil || *got[0].NewRate != *q.NewRate {
+		t.Fatalf("by origin: %+v %v", got, err)
+	}
+	if got, err := rc.RuleChangesByOrigin(ctxB, []string{origin}); err != nil || len(got) != 0 {
+		t.Fatalf("another tenant found it: %+v %v", got, err)
+	}
+	if got, err := rc.RuleChangesByOrigin(ctxA, nil); err != nil || len(got) != 0 {
+		t.Fatalf("no origin: %+v %v", got, err)
+	}
 	// The schema refuses a release-eligible status reached by anything but
 	// an approval.
 	bad := rulechange.Event{Seq: 3, Kind: rulechange.EventRecommended, Status: rulechange.StatusApprovedForRelease,

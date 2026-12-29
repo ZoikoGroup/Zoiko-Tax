@@ -52,6 +52,7 @@ type RegulatoryChangeService struct {
 	tx            port.TxManager
 	clock         clock.Clock
 	ids           idgen.Generator
+	ruleChanges   port.RuleChangeOrigins // nil when rule updates are not followed
 }
 
 // NewRegulatoryChangeService wires the service.
@@ -60,6 +61,13 @@ func NewRegulatoryChangeService(store port.RegulatoryChangeRepository, coverage 
 	clk clock.Clock, ids idgen.Generator) *RegulatoryChangeService {
 	return &RegulatoryChangeService{store: store, coverage: coverage, registrations: registrations, obligations: obligations,
 		tx: tx, clock: clk, ids: ids}
+}
+
+// WithRuleChanges lets the service read, and only read, the rule approval queue,
+// so an accepted recommendation shows where its rule update stands.
+func (s *RegulatoryChangeService) WithRuleChanges(r port.RuleChangeOrigins) *RegulatoryChangeService {
+	s.ruleChanges = r
+	return s
 }
 
 var (
@@ -106,6 +114,7 @@ func (b BundleCoverage) CoverageAt(t time.Time) (regchange.ContentSnapshot, erro
 			out.Components = append(out.Components, regchange.ContentComponent{
 				ID: c.ID, Regime: rg.ID, Jurisdiction: c.Jurisdiction, Authority: c.Authority, TaxType: c.TaxType,
 				Name: c.Name, Services: append([]string(nil), c.Services...), From: c.From, To: c.To, Citation: c.Citation,
+				RateKind: c.RateKind, Rate: c.Rate,
 			})
 		}
 	}
@@ -151,13 +160,34 @@ type ChangeInput struct {
 // Idempotency-Key already recorded this request, or the same source
 // edition's change of this kind is already recorded as reported.
 func (s *RegulatoryChangeService) RecordChange(ctx context.Context, in ChangeInput) (ChangeView, bool, error) {
-	sc, err := requirePerson(ctx, regChangeRecorders...)
+	c, err := s.newChange(ctx, in)
 	if err != nil {
 		return ChangeView{}, false, err
 	}
+	var (
+		out     regchange.Change
+		created bool
+	)
+	if err := s.inTx(ctx, func(ctx context.Context) error {
+		out, created, err = s.record(ctx, c)
+		return err
+	}); err != nil {
+		return ChangeView{}, false, err
+	}
+	v, err := s.changeView(ctx, out, true)
+	return v, created, err
+}
+
+// newChange is the change a person asks to record, checked and keyed. It writes
+// nothing.
+func (s *RegulatoryChangeService) newChange(ctx context.Context, in ChangeInput) (regchange.Change, error) {
+	sc, err := requirePerson(ctx, regChangeRecorders...)
+	if err != nil {
+		return regchange.Change{}, err
+	}
 	key := strings.TrimSpace(in.IntakeKey)
 	if err := checkIntakeKey(key); err != nil {
-		return ChangeView{}, false, err
+		return regchange.Change{}, err
 	}
 	now := s.now()
 	c := regchange.Change{
@@ -177,65 +207,58 @@ func (s *RegulatoryChangeService) RecordChange(ctx context.Context, in ChangeInp
 		c.DiscoveredAt = now
 	}
 	if err := c.Validate(now); err != nil {
-		return ChangeView{}, false, err
+		return regchange.Change{}, err
 	}
 	if c.SourceKey, c.DedupeKey, err = c.Keys(); err != nil {
-		return ChangeView{}, false, internal(err, "The change could not be keyed.")
+		return regchange.Change{}, internal(err, "The change could not be keyed.")
 	}
 	if c.IntakeHash, err = canonical.Sum(c.Payload()); err != nil {
-		return ChangeView{}, false, internal(err, "The change could not be hashed.")
+		return regchange.Change{}, internal(err, "The change could not be hashed.")
 	}
-	var (
-		out     regchange.Change
-		created bool
-	)
-	err = s.inTx(ctx, func(ctx context.Context) error {
-		if err := s.store.Lock(ctx, "intake/"+key); err != nil {
-			return err
+	c.CreatedAt = now
+	return c, nil
+}
+
+// record writes a change from newChange inside the caller's transaction, or
+// returns the one already recorded.
+func (s *RegulatoryChangeService) record(ctx context.Context, c regchange.Change) (regchange.Change, bool, error) {
+	if err := s.store.Lock(ctx, "intake/"+c.IntakeKey); err != nil {
+		return regchange.Change{}, false, err
+	}
+	if prior, found, err := s.store.ChangeByIntakeKey(ctx, c.IntakeKey); err != nil {
+		return regchange.Change{}, false, err
+	} else if found {
+		if !prior.IntakeHash.Equal(c.IntakeHash) {
+			return regchange.Change{}, false, keyReuse()
 		}
-		if prior, found, err := s.store.ChangeByIntakeKey(ctx, key); err != nil {
-			return err
-		} else if found {
-			if !prior.IntakeHash.Equal(c.IntakeHash) {
-				return keyReuse()
-			}
-			out = prior
-			return nil
+		return prior, false, nil
+	}
+	if err := s.store.Lock(ctx, "dedupe/"+c.DedupeKey.String()); err != nil {
+		return regchange.Change{}, false, err
+	}
+	if prior, found, err := s.store.ChangeByDedupeKey(ctx, c.DedupeKey); err != nil {
+		return regchange.Change{}, false, err
+	} else if found {
+		if !prior.IntakeHash.Equal(c.IntakeHash) {
+			return regchange.Change{}, false, errs.New(errs.CategoryConflict, regchange.ReasonDedupeConflict,
+				fmt.Sprintf("Change %s already records this source edition's %s with different particulars.", prior.ID, c.Kind))
 		}
-		if err := s.store.Lock(ctx, "dedupe/"+c.DedupeKey.String()); err != nil {
-			return err
-		}
-		if prior, found, err := s.store.ChangeByDedupeKey(ctx, c.DedupeKey); err != nil {
-			return err
-		} else if found {
-			if !prior.IntakeHash.Equal(c.IntakeHash) {
-				return errs.New(errs.CategoryConflict, regchange.ReasonDedupeConflict,
-					fmt.Sprintf("Change %s already records this source edition's %s with different particulars.", prior.ID, c.Kind))
-			}
-			out = prior
-			return nil
-		}
-		cid, err := idgen.RegulatoryChangeID(s.ids)
-		if err != nil {
-			return internal(err, "The change could not be recorded.")
-		}
-		c.ID, c.CreatedAt = cid, now
-		events, err := regchange.Open(c, now)
-		if err != nil {
-			return err
-		}
-		if err := s.store.CreateChange(ctx, c, events); err != nil {
-			return err
-		}
-		created = true
-		out, err = s.store.Change(ctx, cid)
-		return err
-	})
+		return prior, false, nil
+	}
+	cid, err := idgen.RegulatoryChangeID(s.ids)
 	if err != nil {
-		return ChangeView{}, false, err
+		return regchange.Change{}, false, internal(err, "The change could not be recorded.")
 	}
-	v, err := s.changeView(ctx, out, true)
-	return v, created, err
+	c.ID = cid
+	events, err := regchange.Open(c, c.CreatedAt)
+	if err != nil {
+		return regchange.Change{}, false, err
+	}
+	if err := s.store.CreateChange(ctx, c, events); err != nil {
+		return regchange.Change{}, false, err
+	}
+	out, err := s.store.Change(ctx, cid)
+	return out, true, err
 }
 
 func (s *RegulatoryChangeService) changeView(ctx context.Context, c regchange.Change, detail bool) (ChangeView, error) {
@@ -559,6 +582,9 @@ func severityRank(s regchange.Severity) int {
 type RecommendationView struct {
 	regchange.Recommendation
 	CurrentAssessment id.ImpactAssessmentID
+	// RuleUpdate is where the rule update of an accepted recommendation to change
+	// a rule stands now, and nil for any other.
+	RuleUpdate *RuleUpdateView
 }
 
 // Stale reports whether the change has been reassessed since.
@@ -666,7 +692,8 @@ func (s *RegulatoryChangeService) DraftRecommendation(ctx context.Context, in Re
 	if err != nil {
 		return RecommendationView{}, false, err
 	}
-	return RecommendationView{Recommendation: out, CurrentAssessment: current}, created, nil
+	v, err := s.followed(ctx, RecommendationView{Recommendation: out, CurrentAssessment: current})
+	return v, created, err
 }
 
 // Recommendations lists recommendations, newest first.
@@ -705,6 +732,9 @@ func (s *RegulatoryChangeService) Recommendations(ctx context.Context, f regchan
 		}
 		out = append(out, RecommendationView{Recommendation: r, CurrentAssessment: cur})
 	}
+	if err := s.followRuleUpdates(ctx, out); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -721,7 +751,7 @@ func (s *RegulatoryChangeService) Recommendation(ctx context.Context, recommenda
 	if err != nil {
 		return RecommendationView{}, err
 	}
-	return RecommendationView{Recommendation: r, CurrentAssessment: a.ID}, nil
+	return s.followed(ctx, RecommendationView{Recommendation: r, CurrentAssessment: a.ID})
 }
 
 // ReviseRecommendation replaces what a DRAFT or CHANGES_REQUESTED
@@ -801,5 +831,5 @@ func (s *RegulatoryChangeService) actRecommendation(ctx context.Context, recomme
 	if err != nil {
 		return RecommendationView{}, err
 	}
-	return RecommendationView{Recommendation: out, CurrentAssessment: current.ID}, nil
+	return s.followed(ctx, RecommendationView{Recommendation: out, CurrentAssessment: current.ID})
 }

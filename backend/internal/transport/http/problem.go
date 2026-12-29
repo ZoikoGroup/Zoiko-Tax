@@ -229,8 +229,10 @@ func asError(err error, target **errs.Error) bool {
 // is the common shape of a real integration bug, and it was accepted until
 // exactKeys was added. A duplicated key is refused for the same reason: two
 // documents that differ only in which duplicate comes last are two requests.
-func decodeJSON(r *http.Request, dst any) error {
-	const maxBody = 1 << 20
+func decodeJSON(r *http.Request, dst any) error { return decodeJSONWithin(r, dst, 1<<20) }
+
+// decodeJSONWithin is decodeJSON for a route whose body may be larger.
+func decodeJSONWithin(r *http.Request, dst any, maxBody int64) error {
 	body, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, maxBody))
 	if err != nil {
 		return malformed(err)

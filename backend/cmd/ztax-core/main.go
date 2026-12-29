@@ -18,6 +18,7 @@ import (
 	nethttp "net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 	"time"
 
@@ -28,6 +29,7 @@ import (
 	"github.com/zoikogroup/zoikotax/backend/internal/adapter/gateway"
 	"github.com/zoikogroup/zoikotax/backend/internal/adapter/mailer"
 	"github.com/zoikogroup/zoikotax/backend/internal/adapter/postgres"
+	"github.com/zoikogroup/zoikotax/backend/internal/adapter/testsite"
 	"github.com/zoikogroup/zoikotax/backend/internal/app"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/errs"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/evidence"
@@ -36,6 +38,7 @@ import (
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/privacy"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/rule"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/security"
+	"github.com/zoikogroup/zoikotax/backend/internal/domain/watch"
 	"github.com/zoikogroup/zoikotax/backend/internal/platform/canonical"
 	"github.com/zoikogroup/zoikotax/backend/internal/platform/clock"
 	"github.com/zoikogroup/zoikotax/backend/internal/platform/config"
@@ -196,9 +199,18 @@ func run() error {
 	// own records; it recomputes no tax, so it needs only the store.
 	router.CTC = app.NewCTCService(store.CTC(), store.Documents(), store.LegalEntities(), store, clk, ids)
 	// Regulatory change intelligence reads the active content's coverage,
-	// registrations and obligations, and writes only its own ledgers.
+	// registrations, obligations and the rule approval queue, and writes only its
+	// own ledgers.
 	router.RegulatoryChanges = app.NewRegulatoryChangeService(store.RegulatoryChanges(), app.BundleCoverage{Holder: content},
-		store.Registrations(), store.Obligations(), store, clk, ids)
+		store.Registrations(), store.Obligations(), store, clk, ids).WithRuleChanges(store.RuleChanges())
+	watchList, err := loadWatchList(cfg, log)
+	if err != nil {
+		return err
+	}
+	router.SourceWatch = app.NewSourceWatchService(watchList, store.SourceWatch(), router.RegulatoryChanges, store, clk, ids)
+	if err := startSourceWatcher(ctx, cfg, router.SourceWatch, store, log); err != nil {
+		return err
+	}
 	if router.Determination != nil {
 		// Compliance packages execute the obligations commits assess, and
 		// move them only on filing evidence, so they are served wherever the
@@ -688,6 +700,80 @@ func loadLegalMatrix(cfg config.Config, log *slog.Logger) (legal.Matrix, error) 
 	}
 	log.Info("legal authorization matrix loaded", "version", m.Version, "digest", m.Digest.String(), "rules", len(m.Rules), "draft", m.Draft)
 	return m, nil
+}
+
+// loadWatchList reads the source watch list. With none configured the cell
+// watches no source. One that is configured and cannot be read is fatal: a cell
+// that started without it would look as though nothing needed watching.
+func loadWatchList(cfg config.Config, log *slog.Logger) (watch.List, error) {
+	if cfg.WatchList == "" {
+		log.Warn("no source watch list configured; no official source is watched")
+		return watch.List{}, nil
+	}
+	// #nosec G304 -- a path from this process's own configuration.
+	b, err := os.ReadFile(cfg.WatchList)
+	if err != nil {
+		return watch.List{}, fmt.Errorf("watch list: %w", err)
+	}
+	l, err := watch.ParseList(b)
+	if err != nil {
+		return watch.List{}, err
+	}
+	log.Info("source watch list loaded", "pack", l.Pack, "sources", len(l.Sources), "approved", l.Approved)
+	if !l.Approved {
+		log.Warn("the source watch list is a placeholder: its limits and priorities are not approved", "pack", l.Pack)
+	}
+	return l, nil
+}
+
+// startSourceWatcher checks the watched sources on their schedule until ctx ends,
+// when ZTAX_WATCH_AUTO turns it on. It reads the test website and no other. Every
+// replica may run one: a source is read by one of them at a time. A site or tenant
+// it cannot use stops the process, because a cell that started without the
+// watcher it was told to run would only look watched.
+func startSourceWatcher(ctx context.Context, cfg config.Config, svc *app.SourceWatchService, store *postgres.Store, log *slog.Logger) error {
+	if !cfg.WatchAuto {
+		log.Info("automatic source watch is off; people check the sources")
+		return nil
+	}
+	reader, err := testsite.New(cfg.WatchAutoSite, app.WatchPageLimit, testsite.Timeout)
+	if err != nil {
+		return fmt.Errorf("ZTAX_WATCH_AUTO_SITE: %w", err)
+	}
+	auto := app.AutomaticWatch{Poll: cfg.WatchAutoInterval, TrialEvery: cfg.WatchAutoTrialEvery}
+	for _, slug := range cfg.WatchAutoTenants {
+		t, err := store.Tenants().BySlug(ctx, slug)
+		if err != nil {
+			return fmt.Errorf("ZTAX_WATCH_AUTO_TENANTS: tenant %q: %w", slug, err)
+		}
+		if !slices.Contains(auto.Tenants, t.ID) {
+			auto.Tenants = append(auto.Tenants, t.ID)
+		}
+	}
+	w := app.NewSourceWatcher(svc.WithAutomatic(auto), store.Tenants(), reader, cfg.Cell)
+	go runSourceWatcher(ctx, w, cfg.WatchAutoInterval, log)
+	log.Warn("automatic source watch is on; it reads a test website only", "site", cfg.WatchAutoSite, "tenants", len(auto.Tenants),
+		"interval", cfg.WatchAutoInterval.String(), "trial_every", cfg.WatchAutoTrialEvery.String())
+	return nil
+}
+
+func runSourceWatcher(ctx context.Context, w *app.SourceWatcher, every time.Duration, log *slog.Logger) {
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		pass, err := w.Work(ctx)
+		if err != nil && ctx.Err() == nil {
+			log.Warn("automatic source watch: some sources were not checked", "error", err.Error())
+		}
+		for outcome, n := range pass {
+			log.Info("automatic source watch: checked", "outcome", string(outcome), "sources", n)
+		}
+	}
 }
 
 // loadMarketCatalogue reads the market research catalogue. With none

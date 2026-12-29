@@ -204,6 +204,7 @@ export const NAV_DOMAINS: readonly NavDomain[] = [
       { id: 'intelligence.coverage', label: 'Coverage Intelligence', target: at('locations', 'gaps') },
       { id: 'intelligence.assistant', label: AI_ASSISTANT_NAME, target: at('intelligence') },
       { id: 'intelligence.recommendations', label: 'Review Recommendations', target: at('regulatory-intelligence', 'recommendations') },
+      { id: 'intelligence.sources', label: 'Source Watch', target: at('regulatory-intelligence', 'sources') },
     ],
   },
   {

@@ -51,4 +51,12 @@ type RuleChangeRepository interface {
 	// RuleChanges returns the tenant's proposals, newest first, at most
 	// limit.
 	RuleChanges(ctx context.Context, limit int) ([]rulechange.Proposal, error)
+	RuleChangeOrigins
+}
+
+// RuleChangeOrigins reads proposals by what prompted them.
+type RuleChangeOrigins interface {
+	// RuleChangesByOrigin returns the tenant's proposals with one of these origin
+	// references, newest first.
+	RuleChangesByOrigin(ctx context.Context, origins []string) ([]rulechange.Proposal, error)
 }

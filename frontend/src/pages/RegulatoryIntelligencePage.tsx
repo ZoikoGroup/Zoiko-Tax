@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 
 import { AI_ENTERED_BY_HAND } from '../components/ai/aiLabel'
 import { ztax } from '../platform/client'
@@ -11,6 +11,12 @@ import {
   type Assessment, type Change, type ChangeForm, type ChangeKind, type ChangeStatus, type HoldReason, type Priority,
   type RecAction, type Recommendation, type RecStatus, type Severity,
 } from './regchange/model'
+import { Tag } from './regchange/finding'
+import { MAY_READ_NAMES, namesOf, Who, type Names } from './regchange/people'
+import { RelatedChangeView } from './regchange/RelatedChange'
+import { openDraft, prepareDraft, updateMeaning } from './regchange/ruleUpdate'
+import { RuleUpdateView } from './regchange/RuleUpdateView'
+import { SourceWatch } from './regchange/SourceWatch'
 import { useRoutedTab } from './routedTab'
 import type { PageProps } from './types'
 import { hasRole, Tiles, words } from './workspace'
@@ -21,12 +27,13 @@ import { hasRole, Tiles, words } from './workspace'
 // content and the tenant's own records, and runs the specialist recommend /
 // independent review. Nothing here publishes content or changes a tax result.
 
-type Tab = 'feed' | 'impact' | 'recommendations'
+type Tab = 'feed' | 'impact' | 'recommendations' | 'sources'
 
 const TABS: readonly { value: Tab; label: string }[] = [
   { value: 'feed', label: 'Regulatory Change Feed' },
   { value: 'impact', label: 'Tax Impact Analysis' },
   { value: 'recommendations', label: 'Review Recommendations' },
+  { value: 'sources', label: 'Source Watch' },
 ]
 
 const Refusal = ({ error }: { error: unknown }) => {
@@ -36,12 +43,20 @@ const Refusal = ({ error }: { error: unknown }) => {
     : <p className="ztax-error-note" role="alert">{text} <span className="mono muted">{errorText(error)}</span></p>
 }
 
-export const RegulatoryIntelligencePage = ({ session, route, onTabChange }: PageProps) => {
+export const RegulatoryIntelligencePage = ({ session, route, onTabChange, onNavigate }: PageProps) => {
   const [tab, setTab] = useRoutedTab(TABS.map((t) => t.value), 'feed', route, onTabChange)
   const [assessment, setAssessment] = useState<string | null>(null)
   const [recommendation, setRecommendation] = useState<string | null>(null)
+  // A change asked for from another tab, until the feed has opened it.
+  const [wanted, setWanted] = useState<string | null>(null)
   const roles = session.user.roles
   const me = session.user.id
+  // An OPERATOR may not read the user list: others' ids stay ids for them.
+  const { load: users } = useLoad(
+    (signal) => (hasRole(roles, ...MAY_READ_NAMES) ? ztax.listUsers({ limit: 500 }, signal) : Promise.resolve({ ok: true as const, data: { users: [] } })),
+    [me],
+  )
+  const names = namesOf([...(users.status === 'ready' ? users.data.users : []), session.user])
 
   return (
     <div className="ztax-page">
@@ -52,12 +67,16 @@ export const RegulatoryIntelligencePage = ({ session, route, onTabChange }: Page
       <p className="ztax-note">{ADVISORY}</p>
       <TabBar label="Regulatory intelligence" tabs={TABS} current={tab} onSelect={setTab} />
       {tab === 'feed' ? (
-        <Feed roles={roles} onAssessed={(id) => { setAssessment(id); setTab('impact') }} />
+        <Feed roles={roles} names={names} opening={wanted} onOpened={() => { setWanted(null) }}
+          onAssessed={(id) => { setAssessment(id); setTab('impact') }} />
       ) : tab === 'impact' ? (
         <Impact roles={roles} selected={assessment} setSelected={setAssessment}
           onDrafted={(id) => { setRecommendation(id); setTab('recommendations') }} />
+      ) : tab === 'sources' ? (
+        <SourceWatch roles={roles} names={names} onOpenChange={(id) => { setWanted(id); setTab('feed') }} />
       ) : (
-        <Recommendations roles={roles} me={me} selected={recommendation} setSelected={setRecommendation} />
+        <Recommendations roles={roles} me={me} names={names} selected={recommendation} setSelected={setRecommendation}
+          onOpenChange={(id) => { setWanted(id); setTab('feed') }} onRuleApprovals={(draft) => { onNavigate('content', { tab: 'approvals', draft }) }} />
       )}
     </div>
   )
@@ -67,12 +86,19 @@ export const RegulatoryIntelligencePage = ({ session, route, onTabChange }: Page
 // feed
 // ---------------------------------------------------------------------------
 
-const Feed = ({ roles, onAssessed }: { roles: readonly string[]; onAssessed: (assessmentId: string) => void }) => {
+const Feed = ({ roles, names, opening, onOpened, onAssessed }: {
+  roles: readonly string[]
+  names: Names
+  opening: string | null
+  onOpened: () => void
+  onAssessed: (assessmentId: string) => void
+}) => {
   const [status, setStatus] = useState<ChangeStatus | ''>('')
   const [kind, setKind] = useState<ChangeKind | ''>('')
   const [priority, setPriority] = useState<Priority | ''>('')
-  const [selected, setSelected] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(opening)
   const [recording, setRecording] = useState(false)
+  useEffect(() => { if (opening !== null) onOpened() }, [])
   const { load, reload } = useLoad(
     (signal) => ztax.listRegulatoryChanges({
       ...(status === '' ? {} : { status }), ...(kind === '' ? {} : { kind }), ...(priority === '' ? {} : { priority }), limit: 500,
@@ -159,7 +185,7 @@ const Feed = ({ roles, onAssessed }: { roles: readonly string[]; onAssessed: (as
       </Card>
       {recording ? <RecordForm onRecorded={(id) => { setRecording(false); setSelected(id); reload() }} /> : null}
       {selected === null ? null : (
-        <ChangeDetail key={selected} id={selected} roles={roles} onChanged={reload} onAssessed={onAssessed}
+        <ChangeDetail key={selected} id={selected} roles={roles} names={names} onChanged={reload} onAssessed={onAssessed}
           onClose={() => { setSelected(null) }} />
       )}
     </>
@@ -264,9 +290,10 @@ const RecordForm = ({ onRecorded }: { onRecorded: (id: string) => void }) => {
   )
 }
 
-const ChangeDetail = ({ id, roles, onChanged, onAssessed, onClose }: {
+const ChangeDetail = ({ id, roles, names, onChanged, onAssessed, onClose }: {
   id: string
   roles: readonly string[]
+  names: Names
   onChanged: () => void
   onAssessed: (assessmentId: string) => void
   onClose: () => void
@@ -370,7 +397,7 @@ const ChangeDetail = ({ id, roles, onChanged, onAssessed, onClose }: {
                   <div style={{ gridColumn: '1 / -1' }}><Refusal error={move.error} /></div>
                 </form>
               )}
-              <History rows={c.history.map((e) => ({
+              <History names={names} rows={c.history.map((e) => ({
                 key: e.seq, what: words(e.kind), status: e.status,
                 detail: [e.priority, e.holdReason, e.disposition].filter((x) => x !== undefined).map((x) => words(x)).join(' · '),
                 reason: e.reason, at: e.recordedAt, by: e.recordedBy,
@@ -383,7 +410,8 @@ const ChangeDetail = ({ id, roles, onChanged, onAssessed, onClose }: {
   )
 }
 
-const History = ({ rows }: {
+const History = ({ rows, names }: {
+  names: Names
   rows: readonly { key: number; what: string; status: string; detail: string; reason: string | undefined; at: string; by: string }[]
 }) => (
   <div style={{ overflowX: 'auto' }}>
@@ -393,7 +421,7 @@ const History = ({ rows }: {
         {rows.map((r) => (
           <tr key={r.key}>
             <td>{r.key}</td><td>{r.what}</td><td><Status value={r.status} /></td><td>{r.detail}</td><td>{r.reason ?? ''}</td>
-            <td className="mono">{r.at}</td><td><Id value={r.by} /></td>
+            <td className="mono">{r.at}</td><td><Who id={r.by} names={names} /></td>
           </tr>
         ))}
       </tbody>
@@ -599,11 +627,14 @@ const DraftForm = ({ assessment, onDrafted }: { assessment: Assessment; onDrafte
 // recommendations
 // ---------------------------------------------------------------------------
 
-const Recommendations = ({ roles, me, selected, setSelected }: {
+const Recommendations = ({ roles, me, names, selected, setSelected, onOpenChange, onRuleApprovals }: {
   roles: readonly string[]
   me: string
+  names: Names
   selected: string | null
   setSelected: (id: string | null) => void
+  onOpenChange: (changeId: string) => void
+  onRuleApprovals: (draft: string) => void
 }) => {
   const [status, setStatus] = useState<RecStatus | ''>('')
   const { load, reload } = useLoad(
@@ -642,7 +673,7 @@ const Recommendations = ({ roles, me, selected, setSelected }: {
           ) : (
             <div style={{ overflowX: 'auto' }}>
               <table className="ztax-action-table">
-                <thead><tr><th>Action</th><th>Change</th><th>Origin</th><th>Status</th><th>Hand-off</th><th>Drafted</th><th>Open</th></tr></thead>
+                <thead><tr><th>Action</th><th>Change</th><th>Origin</th><th>Status</th><th>Rule update</th><th>Hand-off</th><th>Drafted</th><th>Open</th></tr></thead>
                 <tbody>
                   {data.recommendations.map((r) => (
                     <tr key={r.id} className={r.id === selected ? 'ztax-row-selected' : undefined}>
@@ -650,6 +681,7 @@ const Recommendations = ({ roles, me, selected, setSelected }: {
                       <td><Id value={r.changeId} /></td>
                       <td>{r.origin === 'AI_ASSISTED' ? 'AI-assisted' : 'Human'}</td>
                       <td><Status value={r.status} />{r.stale ? <span className="muted"> · stale</span> : null}</td>
+                      <td>{r.ruleUpdate === undefined ? '—' : <Tag meaning={updateMeaning(r.ruleUpdate.state)} />}</td>
                       <td className="mono">{r.handoffRef ?? '—'}</td>
                       <td className="mono">{r.createdAt}</td>
                       <td>
@@ -664,18 +696,27 @@ const Recommendations = ({ roles, me, selected, setSelected }: {
         </Loaded>
       </Card>
       {selected === null ? null : (
-        <RecommendationDetail key={selected} id={selected} roles={roles} me={me} onChanged={reload} onClose={() => { setSelected(null) }} />
+        <RecommendationDetail key={selected} id={selected} roles={roles} me={me} names={names} onChanged={reload} onClose={() => { setSelected(null) }}
+          onOpenChange={onOpenChange} onRuleApprovals={onRuleApprovals} />
       )}
     </>
   )
 }
 
-const RecommendationDetail = ({ id, roles, me, onChanged, onClose }: {
+const RelatedChange = ({ changeId, onOpen }: { changeId: string; onOpen: (changeId: string) => void }) => {
+  const { load, reload } = useLoad((signal) => ztax.getRegulatoryChange(changeId, signal), [changeId])
+  return <RelatedChangeView load={load} onRetry={reload} onOpen={() => { onOpen(changeId) }} />
+}
+
+const RecommendationDetail = ({ id, roles, me, names, onChanged, onClose, onOpenChange, onRuleApprovals }: {
   id: string
   roles: readonly string[]
   me: string
+  names: Names
   onChanged: () => void
   onClose: () => void
+  onOpenChange: (changeId: string) => void
+  onRuleApprovals: (draft: string) => void
 }) => {
   const { load, reload } = useLoad((signal) => ztax.getReviewRecommendation(id, signal), [id])
   const [act, setAct] = useState<string | null>(null)
@@ -704,6 +745,7 @@ const RecommendationDetail = ({ id, roles, me, onChanged, onClose }: {
             <>
               <p><strong>{words(r.action)}</strong> <Status value={r.status} />{r.stale ? <span className="muted"> · the change was reassessed since</span> : null}</p>
               <p>{r.rationale}</p>
+              <RelatedChange changeId={r.changeId} onOpen={onOpenChange} />
               <dl className="ztax-dl">
                 <dt>Recommendation id</dt><dd className="mono">{r.id}</dd>
                 <dt>About</dt><dd>{r.targets.length === 0 ? 'No specific item' : r.targets.map((t) => `${words(t.kind)} ${t.ref}`).join('; ')}</dd>
@@ -716,10 +758,15 @@ const RecommendationDetail = ({ id, roles, me, onChanged, onClose }: {
                     <dt>Model's original text</dt><dd>{r.ai.draft}</dd>
                   </>
                 )}
-                {r.recommendedBy === undefined ? null : <><dt>Recommended by</dt><dd><Id value={r.recommendedBy} /></dd></>}
-                {r.reviewedBy === undefined ? null : <><dt>Independently reviewed by</dt><dd><Id value={r.reviewedBy} /></dd></>}
+                {r.recommendedBy === undefined ? null : <><dt>Recommended by</dt><dd><Who id={r.recommendedBy} names={names} /></dd></>}
+                {r.reviewedBy === undefined ? null : <><dt>Independently reviewed by</dt><dd><Who id={r.reviewedBy} names={names} /></dd></>}
                 {r.handoffRef === undefined ? null : <><dt>Hand-off reference</dt><dd className="mono">{r.handoffRef}</dd></>}
               </dl>
+              {r.ruleUpdate === undefined ? null : (
+                <RuleUpdateView update={r.ruleUpdate} names={names} mayPrepare={hasRole(roles, 'OPERATOR', 'ANALYST')}
+                  onPrepare={() => { onRuleApprovals(prepareDraft(r.id)) }} onOpen={(c) => { onRuleApprovals(openDraft(c)) }}
+                  onRefresh={() => { reload(); onChanged() }} />
+              )}
               {r.status === 'ACCEPTED' ? <p className="ztax-note">{ADVISORY}</p> : null}
               {offers.length === 0 ? null : (
                 <div className="ztax-filter-bar">
@@ -750,7 +797,7 @@ const RecommendationDetail = ({ id, roles, me, onChanged, onClose }: {
                   <div style={{ gridColumn: '1 / -1' }}><Refusal error={step.error} /></div>
                 </form>
               )}
-              <History rows={r.history.map((e) => ({
+              <History names={names} rows={r.history.map((e) => ({
                 key: e.seq, what: words(e.kind), status: e.status,
                 detail: [e.action === undefined ? '' : words(e.action), e.rationale ?? '', e.handoffRef ?? ''].filter((x) => x !== '').join(' · '),
                 reason: e.reason, at: e.recordedAt, by: e.recordedBy,
