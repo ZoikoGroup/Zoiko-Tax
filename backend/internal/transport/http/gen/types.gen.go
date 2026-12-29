@@ -5364,9 +5364,13 @@ func (e RuleUpdateState) Valid() bool {
 // Defines values for RunningRuleCheck.
 const (
 	RunningRuleCheckABSENT        RunningRuleCheck = "ABSENT"
+	RunningRuleCheckCHECKBYHAND   RunningRuleCheck = "CHECK_BY_HAND"
 	RunningRuleCheckDIFFERS       RunningRuleCheck = "DIFFERS"
 	RunningRuleCheckMATCHES       RunningRuleCheck = "MATCHES"
 	RunningRuleCheckNOTCOMPARABLE RunningRuleCheck = "NOT_COMPARABLE"
+	RunningRuleCheckOTHERDATE     RunningRuleCheck = "OTHER_DATE"
+	RunningRuleCheckOTHERPACK     RunningRuleCheck = "OTHER_PACK"
+	RunningRuleCheckPACKUNKNOWN   RunningRuleCheck = "PACK_UNKNOWN"
 	RunningRuleCheckUNAVAILABLE   RunningRuleCheck = "UNAVAILABLE"
 )
 
@@ -5375,11 +5379,19 @@ func (e RunningRuleCheck) Valid() bool {
 	switch e {
 	case RunningRuleCheckABSENT:
 		return true
+	case RunningRuleCheckCHECKBYHAND:
+		return true
 	case RunningRuleCheckDIFFERS:
 		return true
 	case RunningRuleCheckMATCHES:
 		return true
 	case RunningRuleCheckNOTCOMPARABLE:
+		return true
+	case RunningRuleCheckOTHERDATE:
+		return true
+	case RunningRuleCheckOTHERPACK:
+		return true
+	case RunningRuleCheckPACKUNKNOWN:
 		return true
 	case RunningRuleCheckUNAVAILABLE:
 		return true
@@ -15294,15 +15306,23 @@ type RuleSemanticID = string
 // is not stored and cannot be set.
 type RuleUpdate struct {
 	// MissingRules The rules the recommendation names that no rule change states a new rate for. While there is one, the update is not live.
-	MissingRules []ImpactText     `json:"missingRules"`
-	RuleChanges  []RuleUpdateItem `json:"ruleChanges"`
+	MissingRules []ImpactText `json:"missingRules"`
+
+	// ReportedEffectiveFrom The day the reported regulatory change takes effect.
+	ReportedEffectiveFrom CivilDate        `json:"reportedEffectiveFrom"`
+	RuleChanges           []RuleUpdateItem `json:"ruleChanges"`
 
 	// RunningBundleID The rule bundle this cell runs. Absent when it runs none.
 	RunningBundleID *string `json:"runningBundleId,omitempty"`
 
+	// RunningPackID The rule pack that bundle is a release of. Absent when the cell cannot tell.
+	RunningPackID *RulePackID `json:"runningPackId,omitempty"`
+
 	// State `WAITING`: no proposal, or it was sent back. `PREPARED`: proposed, in
 	// review. `APPROVED`: approved for release by a different person. `LIVE`:
-	// approved, and the rules this cell runs hold it.
+	// approved, it starts on the day the reported change takes effect, and the
+	// rules this cell runs are of its pack and hold it. An update that adds or
+	// retires a rule is never `LIVE`: a person checks it.
 	State RuleUpdateState `json:"state"`
 }
 
@@ -15340,7 +15360,11 @@ type RuleUpdateItem struct {
 	// `MATCHES`: they hold that rate, starting on that day. `DIFFERS`: they hold
 	// another rate or another start. `ABSENT`: they hold no such rule that day.
 	// `NOT_COMPARABLE`: the proposal states no `newRate`. `UNAVAILABLE`: the
-	// cell runs no rules.
+	// cell runs no rules. The rest are not compared. `CHECK_BY_HAND`: the
+	// recommendation adds or retires a rule. `OTHER_DATE`: the proposal starts on
+	// another day than `reportedEffectiveFrom`. `OTHER_PACK`: the proposal is for
+	// another pack than `runningPackId`. `PACK_UNKNOWN`: the rules this cell runs
+	// do not say which pack they are.
 	RunningCheck RunningRuleCheck `json:"runningCheck"`
 
 	// RunningFrom A calendar date, `YYYY-MM-DD`, in a legal calendar the enclosing
@@ -15353,14 +15377,18 @@ type RuleUpdateItem struct {
 
 	// State `WAITING`: no proposal, or it was sent back. `PREPARED`: proposed, in
 	// review. `APPROVED`: approved for release by a different person. `LIVE`:
-	// approved, and the rules this cell runs hold it.
+	// approved, it starts on the day the reported change takes effect, and the
+	// rules this cell runs are of its pack and hold it. An update that adds or
+	// retires a rule is never `LIVE`: a person checks it.
 	State  RuleUpdateState  `json:"state"`
 	Status RuleChangeStatus `json:"status"`
 }
 
 // RuleUpdateState `WAITING`: no proposal, or it was sent back. `PREPARED`: proposed, in
 // review. `APPROVED`: approved for release by a different person. `LIVE`:
-// approved, and the rules this cell runs hold it.
+// approved, it starts on the day the reported change takes effect, and the
+// rules this cell runs are of its pack and hold it. An update that adds or
+// retires a rule is never `LIVE`: a person checks it.
 type RuleUpdateState string
 
 // RunID defines model for RunId.
@@ -15370,7 +15398,11 @@ type RunID = string
 // `MATCHES`: they hold that rate, starting on that day. `DIFFERS`: they hold
 // another rate or another start. `ABSENT`: they hold no such rule that day.
 // `NOT_COMPARABLE`: the proposal states no `newRate`. `UNAVAILABLE`: the
-// cell runs no rules.
+// cell runs no rules. The rest are not compared. `CHECK_BY_HAND`: the
+// recommendation adds or retires a rule. `OTHER_DATE`: the proposal starts on
+// another day than `reportedEffectiveFrom`. `OTHER_PACK`: the proposal is for
+// another pack than `runningPackId`. `PACK_UNKNOWN`: the rules this cell runs
+// do not say which pack they are.
 type RunningRuleCheck string
 
 // ScreeningCheckResult defines model for ScreeningCheckResult.

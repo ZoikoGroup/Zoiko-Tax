@@ -175,6 +175,10 @@ export function crosswalkOffers(v: CrosswalkVersion, roles: readonly string[], m
   }
 }
 
+/** The rule a change is about, in words when it names none. */
+export const ruleOf = (c: Pick<RuleChange, 'ruleId' | 'changeType' | 'newRate'>): string =>
+  c.ruleId ?? (c.changeType === 'RATE_CHANGE' ? c.newRate?.componentId ?? 'not named' : 'new rule')
+
 /** The acts a rule change admits for this person. */
 export function ruleChangeOffers(c: RuleChange, roles: readonly string[], me: string): Offer[] {
   const proposerRole = has(roles, 'OPERATOR', 'ANALYST')

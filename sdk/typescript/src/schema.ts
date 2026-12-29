@@ -12410,7 +12410,9 @@ export interface components {
          * RuleUpdateState
          * @description `WAITING`: no proposal, or it was sent back. `PREPARED`: proposed, in
          *     review. `APPROVED`: approved for release by a different person. `LIVE`:
-         *     approved, and the rules this cell runs hold it.
+         *     approved, it starts on the day the reported change takes effect, and the
+         *     rules this cell runs are of its pack and hold it. An update that adds or
+         *     retires a rule is never `LIVE`: a person checks it.
          * @enum {string}
          */
         RuleUpdateState: "WAITING" | "PREPARED" | "APPROVED" | "LIVE";
@@ -12420,10 +12422,14 @@ export interface components {
          *     `MATCHES`: they hold that rate, starting on that day. `DIFFERS`: they hold
          *     another rate or another start. `ABSENT`: they hold no such rule that day.
          *     `NOT_COMPARABLE`: the proposal states no `newRate`. `UNAVAILABLE`: the
-         *     cell runs no rules.
+         *     cell runs no rules. The rest are not compared. `CHECK_BY_HAND`: the
+         *     recommendation adds or retires a rule. `OTHER_DATE`: the proposal starts on
+         *     another day than `reportedEffectiveFrom`. `OTHER_PACK`: the proposal is for
+         *     another pack than `runningPackId`. `PACK_UNKNOWN`: the rules this cell runs
+         *     do not say which pack they are.
          * @enum {string}
          */
-        RunningRuleCheck: "MATCHES" | "DIFFERS" | "ABSENT" | "NOT_COMPARABLE" | "UNAVAILABLE";
+        RunningRuleCheck: "MATCHES" | "DIFFERS" | "ABSENT" | "NOT_COMPARABLE" | "UNAVAILABLE" | "CHECK_BY_HAND" | "OTHER_DATE" | "OTHER_PACK" | "PACK_UNKNOWN";
         /**
          * RuleUpdateItem
          * @description One proposal of a rule update.
@@ -12452,8 +12458,12 @@ export interface components {
          */
         RuleUpdate: {
             state: components["schemas"]["RuleUpdateState"];
+            /** @description The day the reported regulatory change takes effect. */
+            reportedEffectiveFrom: components["schemas"]["CivilDate"];
             /** @description The rule bundle this cell runs. Absent when it runs none. */
             runningBundleId?: string;
+            /** @description The rule pack that bundle is a release of. Absent when the cell cannot tell. */
+            runningPackId?: components["schemas"]["RulePackId"];
             ruleChanges: components["schemas"]["RuleUpdateItem"][];
             /** @description The rules the recommendation names that no rule change states a new rate for. While there is one, the update is not live. */
             missingRules: components["schemas"]["ImpactText"][];

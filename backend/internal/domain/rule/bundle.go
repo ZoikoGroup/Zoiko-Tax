@@ -21,6 +21,7 @@ type Bundle struct {
 	id        string
 	digest    string
 	irVersion int
+	pack      content.PackID
 
 	nodes map[NodeID]Node
 	// order is the topological order Load computed. Evaluation walks it rather
@@ -66,6 +67,10 @@ func (b *Bundle) ID() string { return b.id }
 
 // Digest returns the bundle's content digest (ADR-0011 §2.3).
 func (b *Bundle) Digest() string { return b.digest }
+
+// Pack returns the pack the bundle says it is a release of, and "" for a bundle
+// that names none. Nothing is evaluated with it.
+func (b *Bundle) Pack() content.PackID { return b.pack }
 
 // IRVersion returns the instruction-set version the bundle was compiled for.
 func (b *Bundle) IRVersion() int { return b.irVersion }
@@ -113,9 +118,10 @@ type Manifest struct {
 	//
 	// Optional, and absent from the canonical bytes when nil, so that a bundle
 	// compiled before packs existed still decodes, re-encodes to the same bytes
-	// and verifies. Load does not read it: what a pack depends on and whom it
-	// may be distributed to are release questions, answered before the bundle
-	// is signed, and the evaluator has no use for either.
+	// and verifies. Load keeps only the pack's id, to report which pack a cell
+	// runs: what a pack depends on and whom it may be distributed to are release
+	// questions, answered before the bundle is signed, and the evaluator has no
+	// use for any of it.
 	Pack *content.PackManifest `json:"pack,omitempty"`
 	// Fiscal is what a committed decision does beyond being recorded: the
 	// accumulators it contributes to and how it posts to the Tax Control
@@ -217,6 +223,9 @@ func Load(m Manifest) (*Bundle, error) {
 		return nil, err
 	}
 	b.order = order
+	if m.Pack != nil {
+		b.pack = m.Pack.ID
+	}
 	if m.Taxation != nil {
 		// Compiled here, with the graph, so a bundle whose taxation content
 		// is incoherent is refused whole and the cell keeps the bundle it had

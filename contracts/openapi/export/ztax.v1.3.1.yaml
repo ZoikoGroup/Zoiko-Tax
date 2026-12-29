@@ -35379,7 +35379,9 @@ components:
       description: |
         `WAITING`: no proposal, or it was sent back. `PREPARED`: proposed, in
         review. `APPROVED`: approved for release by a different person. `LIVE`:
-        approved, and the rules this cell runs hold it.
+        approved, it starts on the day the reported change takes effect, and the
+        rules this cell runs are of its pack and hold it. An update that adds or
+        retires a rule is never `LIVE`: a person checks it.
       enum:
         - WAITING
         - PREPARED
@@ -35395,13 +35397,21 @@ components:
         `MATCHES`: they hold that rate, starting on that day. `DIFFERS`: they hold
         another rate or another start. `ABSENT`: they hold no such rule that day.
         `NOT_COMPARABLE`: the proposal states no `newRate`. `UNAVAILABLE`: the
-        cell runs no rules.
+        cell runs no rules. The rest are not compared. `CHECK_BY_HAND`: the
+        recommendation adds or retires a rule. `OTHER_DATE`: the proposal starts on
+        another day than `reportedEffectiveFrom`. `OTHER_PACK`: the proposal is for
+        another pack than `runningPackId`. `PACK_UNKNOWN`: the rules this cell runs
+        do not say which pack they are.
       enum:
         - MATCHES
         - DIFFERS
         - ABSENT
         - NOT_COMPARABLE
         - UNAVAILABLE
+        - CHECK_BY_HAND
+        - OTHER_DATE
+        - OTHER_PACK
+        - PACK_UNKNOWN
     RuleUpdateItem:
       type: object
       title: RuleUpdateItem
@@ -35453,16 +35463,25 @@ components:
       additionalProperties: false
       required:
         - state
+        - reportedEffectiveFrom
         - ruleChanges
         - missingRules
       properties:
         state:
           $ref: "#/components/schemas/RuleUpdateState"
+        reportedEffectiveFrom:
+          description: The day the reported regulatory change takes effect.
+          allOf:
+            - $ref: "#/components/schemas/CivilDate"
         runningBundleId:
           x-ztax-privacy:
             class: P0
           type: string
           description: The rule bundle this cell runs. Absent when it runs none.
+        runningPackId:
+          description: The rule pack that bundle is a release of. Absent when the cell cannot tell.
+          allOf:
+            - $ref: "#/components/schemas/RulePackId"
         ruleChanges:
           type: array
           items:

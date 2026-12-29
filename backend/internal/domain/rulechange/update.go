@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zoikogroup/zoikotax/backend/internal/domain/content"
 	"github.com/zoikogroup/zoikotax/backend/internal/domain/errs"
 )
 
@@ -65,9 +66,25 @@ type RunningRate struct {
 	From, To string
 }
 
-// RunningRules are the rules in use: what they hold for a component on a day,
-// and false when they hold nothing. Nil is a cell with no rules.
-type RunningRules func(component string, on time.Time) (RunningRate, bool)
+// RunningRules are the rules in use. The zero value is a cell with no rules.
+type RunningRules struct {
+	// Pack is the pack they are a release of, empty when they do not say.
+	Pack content.PackID
+	// RateOn is what they hold for a component on a day, and false when they hold
+	// nothing.
+	RateOn func(component string, on time.Time) (RunningRate, bool)
+}
+
+// Asked is what the accepted recommendation asks of its rule update.
+type Asked struct {
+	// EffectiveFrom is the day the reported regulatory change takes effect.
+	EffectiveFrom time.Time
+	// Components are the rules to update.
+	Components []string
+	// ByHand is a rule to add or to retire. One rate in the rules in use does not
+	// show that either was done, so a person has to check.
+	ByHand bool
+}
 
 // RunningCheck is how the rules in use compare with what a proposal sets.
 type RunningCheck string
@@ -85,18 +102,35 @@ const (
 	RunningNotComparable RunningCheck = "NOT_COMPARABLE"
 	// RunningUnavailable is a cell with no rules loaded.
 	RunningUnavailable RunningCheck = "UNAVAILABLE"
+	// RunningByHand is a rule to add or to retire, which is not compared.
+	RunningByHand RunningCheck = "CHECK_BY_HAND"
+	// RunningOtherDate is a proposal that starts on another day than the reported
+	// change takes effect.
+	RunningOtherDate RunningCheck = "OTHER_DATE"
+	// RunningOtherPack is a proposal for another pack than the one in use.
+	RunningOtherPack RunningCheck = "OTHER_PACK"
+	// RunningPackUnknown is rules in use that do not say which pack they are.
+	RunningPackUnknown RunningCheck = "PACK_UNKNOWN"
 )
 
-// CheckRunning compares what the proposal sets with the rules in use on its
-// first day.
-func (p Proposal) CheckRunning(rules RunningRules) (RunningCheck, RunningRate) {
+// CheckRunning compares what the proposal sets with what was asked and with the
+// rules in use on its first day.
+func (p Proposal) CheckRunning(asked Asked, rules RunningRules) (RunningCheck, RunningRate) {
 	switch {
+	case asked.ByHand:
+		return RunningByHand, RunningRate{}
+	case p.EffectiveFrom.Format(time.DateOnly) != asked.EffectiveFrom.Format(time.DateOnly):
+		return RunningOtherDate, RunningRate{}
 	case p.NewRate == nil:
 		return RunningNotComparable, RunningRate{}
-	case rules == nil:
+	case rules.RateOn == nil:
 		return RunningUnavailable, RunningRate{}
+	case rules.Pack == "":
+		return RunningPackUnknown, RunningRate{}
+	case rules.Pack != p.Pack:
+		return RunningOtherPack, RunningRate{}
 	}
-	got, ok := rules(p.NewRate.Component, p.EffectiveFrom)
+	got, ok := rules.RateOn(p.NewRate.Component, p.EffectiveFrom)
 	if !ok {
 		return RunningAbsent, RunningRate{}
 	}
@@ -142,10 +176,10 @@ type Update struct {
 }
 
 // Track works out a rule update from the proposals that name its recommendation,
-// the components the recommendation is about, and the rules in use. A rejected,
+// what the recommendation asks, and the rules in use. A rejected,
 // withdrawn or superseded proposal carries nothing. An update is as far as the
 // proposal that is furthest behind.
-func Track(proposals []Proposal, components []string, rules RunningRules) Update {
+func Track(proposals []Proposal, asked Asked, rules RunningRules) Update {
 	u := Update{State: UpdateLive}
 	stated := map[string]bool{}
 	for _, p := range proposals {
@@ -160,7 +194,7 @@ func Track(proposals []Proposal, components []string, rules RunningRules) Update
 		default:
 			continue
 		}
-		it.Check, it.Running = p.CheckRunning(rules)
+		it.Check, it.Running = p.CheckRunning(asked, rules)
 		if it.State == UpdateApproved && it.Check == RunningMatches {
 			it.State = UpdateLive
 		}
@@ -173,7 +207,7 @@ func Track(proposals []Proposal, components []string, rules RunningRules) Update
 	if len(u.Items) == 0 {
 		return Update{State: UpdateWaiting}
 	}
-	for _, c := range components {
+	for _, c := range asked.Components {
 		if !stated[c] && !slices.Contains(u.Missing, c) {
 			u.Missing = append(u.Missing, c)
 		}

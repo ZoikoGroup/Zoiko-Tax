@@ -6,7 +6,7 @@ import { fractionOf, percentOf, startFrom, type Handover, type RuleChangeStart }
 import { sha256Hex } from '../registrations/model'
 import {
   AUTHORITY_CLASSES, CHANGE_TYPES, NOT_PUBLISHED, RULE_CHANGE_MEANING, RULE_CHANGE_STATUSES,
-  reasonOf, refusalText, ruleChangeOffers,
+  reasonOf, refusalText, ruleChangeOffers, ruleOf,
   type AuthorityClass, type Offer, type RuleChange, type RuleChangeStatus, type RuleChangeType,
 } from './model'
 
@@ -99,7 +99,7 @@ const ChangeDetail = ({ id, roles, me, onChanged, onRevise }: {
           <Card title={`${c.packId}@${c.baseVersion} · ${c.summary}`} aside={<Status value={c.status} />}>
             <p className="muted">{RULE_CHANGE_MEANING[c.status]}</p>
             <dl className="ztax-kv">
-              <dt>Rule</dt><dd className="mono">{c.ruleId ?? 'new rule'}</dd>
+              <dt>Rule</dt><dd className="mono">{ruleOf(c)}</dd>
               <dt>Change type</dt><dd>{CHANGE_TYPES.find((t) => t.value === c.changeType)?.label}</dd>
               <dt>Jurisdiction</dt><dd>{c.jurisdiction}</dd>
               <dt>Source</dt>

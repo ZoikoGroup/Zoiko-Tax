@@ -133,6 +133,7 @@ func toRuleUpdate(u *app.RuleUpdateView) *gen.RuleUpdate {
 		return nil
 	}
 	out := gen.RuleUpdate{State: gen.RuleUpdateState(u.State), RunningBundleID: optStr(u.BundleID),
+		RunningPackID: optStr(string(u.Pack)), ReportedEffectiveFrom: u.ReportedFrom.Format(time.DateOnly),
 		RuleChanges: make([]gen.RuleUpdateItem, len(u.Items)), MissingRules: append([]string{}, u.Missing...)}
 	for i, it := range u.Items {
 		p := it.Proposal
