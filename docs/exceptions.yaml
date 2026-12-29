@@ -276,7 +276,7 @@ exceptions:
       contributes 0.11 of levy), and TestEffectivePriorSkipsRefusalsInTheLineage. Second and third walls,
       per ZTAX-US-CI-001 Part 3: levy responsibility is not recorded for a refused decision
       (app/responsibility.go), a fiscal document cannot bill tax from one (app/documents.go decidedTax), and
-      migration 000045 makes the database refuse it: tax_decision.postable is an allowlist (AUTHORITATIVE,
+      migration 000048 makes the database refuse it: tax_decision.postable is an allowlist (AUTHORITATIVE,
       ADVISORY), and contribution_event, threshold_crossing, obligation_contribution, tcsl_journal_line,
       levy_responsibility, fiscal_line_tax and refund each carry a foreign key that only a postable decision
       satisfies. Verified by TestIntegrationTheDatabaseRefusesEffectsOfARefusedDecision (direct inserts

@@ -2,7 +2,7 @@
 -- ZTAX-US-CI-001 Part 3, steps 3 and 5).
 --
 -- Read-only. Run as the owner role, which reads every tenant, after migration
--- 000045 (it reads tax_decision.postable):
+-- 000048 (it reads tax_decision.postable):
 --
 --   psql "$ZTAX_MIGRATE_DATABASE_URL" -f docs/tools/refused_decision_effects.sql
 --
@@ -11,7 +11,7 @@
 -- they touch. No rows back means none were found; report that too. Rows found
 -- here are corrected by linked reversals agreed with Finance, never deleted
 -- or edited; then a migration runs VALIDATE CONSTRAINT on each
--- *_decision_may_post key 000045 added NOT VALID.
+-- *_decision_may_post key 000048 added NOT VALID.
 
 WITH effects AS (
   SELECT 'contribution_event' AS table_name, e.tenant_id, e.source_decision_id AS decision_id, e.amount, e.currency

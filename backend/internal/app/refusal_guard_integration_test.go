@@ -13,7 +13,7 @@ import (
 
 // ZTAX-EXC-2026-0010 and ZTAX-US-CI-001 Part 3: a refused decision has no
 // fiscal effect, held by the database as well as the service, so a direct
-// write that skips the service is refused too (migration 000045).
+// write that skips the service is refused too (migration 000048).
 
 // A fiscal document cannot present tax from a refused decision: the figures
 // the evidence keeps from before the refusal are not billable.
@@ -43,7 +43,7 @@ func TestIntegrationTheDatabaseRefusesEffectsOfARefusedDecision(t *testing.T) {
 
 	// A threshold crossing needs the contribution that caused it
 	// (threshold_crossing_contribution_fk), so the contribution's guard holds
-	// it too; 000045's key on it is the same rule stated directly.
+	// it too; 000048's key on it is the same rule stated directly.
 	writes := []struct {
 		name, constraint, sql string
 	}{
