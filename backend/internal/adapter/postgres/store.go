@@ -50,6 +50,32 @@ func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
 // which claims rows outside any request's transaction.
 func (s *Store) Pool() *pgxpool.Pool { return s.pool }
 
+// Alone runs fn while no other server of this database runs one under the same
+// name, and reports whether it ran. When another does, it returns at once.
+//
+// The lock belongs to a connection kept for it and not to a transaction, because fn
+// may take longer than a transaction may stand idle. It goes when fn returns, or
+// with the connection if this server dies.
+func (s *Store) Alone(ctx context.Context, name string, fn func() error) (bool, error) {
+	conn, err := s.pool.Acquire(ctx)
+	if err != nil {
+		return false, mapError(err, "acquire a connection")
+	}
+	defer conn.Release()
+	key, free := "ztax/alone/"+name, false
+	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtextextended($1, 0))`, key).Scan(&free); err != nil || !free {
+		return false, mapError(err, "try to lock "+name)
+	}
+	defer func() {
+		// A connection that may still hold the lock is closed, never reused. The
+		// unlock runs also when ctx has ended.
+		if _, err := conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock(hashtextextended($1, 0))`, key); err != nil {
+			_ = conn.Conn().Close(context.WithoutCancel(ctx))
+		}
+	}()
+	return true, fn()
+}
+
 // txKey carries a transaction on a context.
 type txKey struct{}
 

@@ -240,8 +240,8 @@ func (s *SourceWatchService) dueNow(ctx context.Context, src watch.Source) (due,
 //
 // An official page is read before the transaction: the pauses its site is due are
 // longer than the database lets a transaction wait. Only one server may read the
-// official sites, which holds because config allows it on a developer's own machine
-// only.
+// official sites at a time, so the caller of Work holds a lock for the whole pass
+// (postgres.Store.Alone).
 func (s *SourceWatchService) checkItself(ctx context.Context, src watch.Source, reader port.SourceReader) (watch.Check, bool, error) {
 	sc, err := requireRoleOrSystem(ctx)
 	if err != nil {
