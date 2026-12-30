@@ -37,6 +37,10 @@ func parse(parts ...string) (*html.Node, error) {
 type metered struct {
 	left  string
 	start uint64
+	// piece is how much of left may still be handed over before the next few tags
+	// are looked for. A piece can be the whole page, and looking for its end again
+	// at each read would take longer the larger the page is.
+	piece int
 }
 
 func (m *metered) Read(p []byte) (int, error) {
@@ -46,15 +50,18 @@ func (m *metered) Read(p []byte) (int, error) {
 	if m.left == "" {
 		return 0, io.EOF
 	}
-	n := copy(p, m.left[:m.piece()])
-	m.left = m.left[n:]
+	if m.piece == 0 {
+		m.piece = m.next()
+	}
+	n := copy(p, m.left[:m.piece])
+	m.left, m.piece = m.left[n:], m.piece-n
 	return n, nil
 }
 
-// piece is how much is handed over next: a few tags. What stands between two tags
+// next is how much is handed over next: a few tags. What stands between two tags
 // goes in one piece however long it is, because the parser moves what it holds of
 // an unfinished one each time it is given more.
-func (m *metered) piece() int {
+func (m *metered) next() int {
 	const (
 		tags  = 64
 		least = 512
