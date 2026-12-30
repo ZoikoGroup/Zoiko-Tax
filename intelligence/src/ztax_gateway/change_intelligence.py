@@ -89,7 +89,9 @@ Design rules
 
 from __future__ import annotations
 
+import difflib
 import hashlib
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
@@ -651,16 +653,10 @@ class ChangeIntelligenceEngine:
         authorise(registry, provenance)
 
         # 2. Index prior corpus.
-        prior: dict[tuple[str, str], CorpusEntry] = {}
-        for entry in prior_corpus:
-            key = (entry.document_id, entry.section_id)
-            prior[key] = entry
+        prior = _index_corpus(prior_corpus, "prior")
 
         # 3. Index incoming corpus.
-        incoming: dict[tuple[str, str], CorpusEntry] = {}
-        for entry in incoming_corpus:
-            key = (entry.document_id, entry.section_id)
-            incoming[key] = entry
+        incoming = _index_corpus(incoming_corpus, "incoming")
 
         candidates: list[ChangeCandidate] = []
 
@@ -819,7 +815,7 @@ class ChangeIntelligenceEngine:
 
 # Keywords that suggest a numeric rate changed (case-insensitive).
 _RATE_KEYWORDS: frozenset[str] = frozenset(
-    {"%", "rate", "percent", "vat", "gst", "withholding", "levy"}
+    {"%", "rate", "percent", "vat", "gst", "withholding", "levy", "levies"}
 )
 
 # Keywords that suggest a numeric threshold changed (case-insensitive).
@@ -834,19 +830,103 @@ _EFFECTIVE_DATE_KEYWORDS: frozenset[str] = frozenset(
 )
 
 
+def _keyword_pattern(keywords: frozenset[str]) -> re.Pattern[str]:
+    """Match whole words only, with an optional plural ("rate" matches "rates").
+
+    "corporate" no longer contains "rate" and "limited" no longer contains
+    "limit".  Symbols such as ``%`` have no word edges, so they match as is.
+    """
+    words = sorted((k for k in keywords if k[0].isalnum()), key=len, reverse=True)
+    symbols = [re.escape(k) for k in keywords if not k[0].isalnum()]
+    alternatives = "|".join(re.escape(w).replace(r"\ ", r"\s+") for w in words)
+    parts = [rf"(?<![a-z0-9])(?:{alternatives})(?:e?s)?(?![a-z0-9])", *symbols]
+    return re.compile("|".join(parts))
+
+
+_RATE_PATTERN: Final = _keyword_pattern(_RATE_KEYWORDS)
+_THRESHOLD_PATTERN: Final = _keyword_pattern(_THRESHOLD_KEYWORDS)
+_EFFECTIVE_DATE_PATTERN: Final = _keyword_pattern(_EFFECTIVE_DATE_KEYWORDS)
+
+# "may" is left out on purpose: it is also an ordinary word ("you may apply").
+_MONTHS: Final[frozenset[str]] = frozenset(
+    {"january", "february", "march", "april", "june", "july", "august",
+     "september", "october", "november", "december"}
+)
+_YEAR: Final = re.compile(r"(?:19|20)\d\d")
+
+
+def _index_corpus(
+    entries: Sequence[CorpusEntry], side: str
+) -> dict[tuple[str, str], CorpusEntry]:
+    """Index entries by (document, section); refuse a repeated key.
+
+    A repeated key used to drop all but the last entry without a word, so a
+    real change could go unseen.
+    """
+    indexed: dict[tuple[str, str], CorpusEntry] = {}
+    for entry in entries:
+        key = (entry.document_id, entry.section_id)
+        if key in indexed:
+            raise ChangeCandidateError(
+                f"change: duplicate section {key!r} in the {side} corpus"
+            )
+        indexed[key] = entry
+    return indexed
+
+
+def _words(text: str) -> list[str]:
+    stripped = (w.strip(".,;:()\"'") for w in text.lower().split())
+    return [w for w in stripped if w]
+
+
+def _only_a_date_changed(prior_content: str, incoming_content: str) -> bool:
+    """True when every word that differs is part of a date (month, day or year).
+
+    A year on its own counts only when the text has no rate or threshold word,
+    or says when it applies, so "threshold: 2000 -> 2050" is not read as a date.
+    """
+    before, after = _words(prior_content), _words(incoming_content)
+    changed: list[str] = []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(
+        None, before, after, autojunk=False
+    ).get_opcodes():
+        if tag != "equal":
+            changed += before[i1:i2] + after[j1:j2]
+    if not changed:
+        return False
+    combined = " ".join(before + after)
+    has_month = any(w in _MONTHS for w in before + after)
+    years_ok = bool(_EFFECTIVE_DATE_PATTERN.search(combined)) or not (
+        _RATE_PATTERN.search(combined) or _THRESHOLD_PATTERN.search(combined)
+    )
+
+    def is_date_word(word: str) -> bool:
+        if word in _MONTHS:
+            return True
+        if _YEAR.fullmatch(word):
+            return years_ok
+        return has_month and word.isdigit() and 1 <= int(word) <= 31
+
+    return all(is_date_word(w) for w in changed)
+
+
 def _classify_content_change(prior_content: str, incoming_content: str) -> ChangeType:
     """Heuristically classify a content change as RATE, THRESHOLD,
     EFFECTIVE_DATE, or OTHER.
 
-    Checks the combined content for keyword signals.  A production deployment
+    OTHER also means "unknown": the engine does not guess.  If only a date
+    changed, the answer is EFFECTIVE_DATE whatever else the text mentions.
+    Otherwise whole-word keyword signals decide.  A production deployment
     would substitute a structured diff algorithm and/or a specialist model;
     this interface is stable regardless of what sits inside it.
     """
+    if _only_a_date_changed(prior_content, incoming_content):
+        return ChangeType.EFFECTIVE_DATE
     combined = (prior_content + " " + incoming_content).lower()
-    if any(kw in combined for kw in _RATE_KEYWORDS):
+    if _RATE_PATTERN.search(combined):
         return ChangeType.RATE
-    if any(kw in combined for kw in _THRESHOLD_KEYWORDS):
+    if _THRESHOLD_PATTERN.search(combined):
         return ChangeType.THRESHOLD
-    if any(kw in combined for kw in _EFFECTIVE_DATE_KEYWORDS):
+    if _EFFECTIVE_DATE_PATTERN.search(combined):
         return ChangeType.EFFECTIVE_DATE
     return ChangeType.OTHER
