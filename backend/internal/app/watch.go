@@ -163,8 +163,9 @@ const WatchPageLimit = sourcewatch.MaxBytes
 
 // sampleMark is written on the sample pages made for testing. Until Legal agrees
 // that copies of official pages may be kept, a person may upload no other page. The
-// one exception is a developer's own machine set to read the official pages
-// (AutomaticWatch.Official), which keeps what it read there.
+// one exception is a cell set to read the official pages (AutomaticWatch.Official),
+// which keeps what it read, for the tenants it reads for. Its other tenants go on
+// with samples.
 const sampleMark = "SAMPLE. Written by Zoiko for testing."
 
 func isSample(page []byte) bool { return bytes.Contains(page, []byte(sampleMark)) }
