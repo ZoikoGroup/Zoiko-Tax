@@ -390,6 +390,10 @@ func (r *Reader) get(ctx context.Context, u *url.URL, accept string, limit int64
 	}
 	defer func() { s.asked = r.clock.Now() }()
 
+	// The time limit is held here as well as in the client, so that it can be asked
+	// below whether it ran out.
+	ctx, cancel := context.WithTimeout(ctx, r.client.Timeout)
+	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return answer{}, "the address is not one that can be asked for"
@@ -417,6 +421,12 @@ func (r *Reader) get(ctx context.Context, u *url.URL, accept string, limit int64
 		return answer{}, "the website sent the page packed in a way the system does not read"
 	}
 	a.body, err = io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if err == nil {
+		// When the time is up the connection says goodbye before it closes, and a
+		// website may end its answer in between. That end looks like the real one,
+		// but the page may not be whole.
+		err = ctx.Err()
+	}
 	switch {
 	case err != nil:
 		return answer{}, noAnswer(err, "the page stopped before its end")

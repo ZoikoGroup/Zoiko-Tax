@@ -289,6 +289,53 @@ func TestASlowSiteIsGivenUpOn(t *testing.T) {
 	}
 }
 
+// slowToClose is a connection that takes a moment to close once it has said goodbye,
+// as one does on a busy machine.
+type slowToClose struct{ net.Conn }
+
+func (c slowToClose) Close() error {
+	time.Sleep(200 * time.Millisecond)
+	return c.Conn.Close()
+}
+
+// When the time is up the check says goodbye to the website before it closes the
+// connection. A website that ends its answer at that moment has not sent all of it,
+// though the end looks like any other.
+func TestAnAnswerThatEndsWhenTheTimeIsUpIsNotTaken(t *testing.T) {
+	half := func(start http.HandlerFunc) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			start(w, r)
+			_ = http.NewResponseController(w).Flush()
+			<-r.Context().Done()
+		}
+	}
+	for name, pages := range map[string]map[string]http.HandlerFunc{
+		"half a page":       {"law.example/a": half(html("<html><body>186"))},
+		"half a robots.txt": {"law.example/a": html(page), "law.example/robots.txt": half(plain("User-agent: *\n"))},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newWeb(t, pages)
+			dial := func(ctx context.Context, network, address string) (net.Conn, error) {
+				c, err := w.dial(ctx, network, address)
+				if err != nil {
+					return nil, err
+				}
+				return slowToClose{c}, nil
+			}
+			r, err := build(listOf(map[string]string{"a": "https://law.example/a"}), limit, w, dial, w.trust, w.wait,
+				func(context.Context, string) error { return nil })
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.client.Timeout = 500 * time.Millisecond
+			if got := r.Read(context.Background(), "a", watch.HTML); !strings.Contains(got.Problem, "too slow") || got.Status != 0 || got.Body != nil {
+				t.Errorf("status %d, problem %q, body %q", got.Status, got.Problem, got.Body)
+			}
+		})
+	}
+}
+
 // The sites are asked one request at a time, with a pause between two to one site.
 func TestASiteIsNotHurried(t *testing.T) {
 	w := newWeb(t, map[string]http.HandlerFunc{
