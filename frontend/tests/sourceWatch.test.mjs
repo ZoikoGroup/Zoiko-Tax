@@ -132,6 +132,11 @@ describe('source watch', () => {
     const attention = html(Attention, { list, alerts, onOpenAlert: () => {}, onOpenSource: () => {} })
     assert.ok(attention.includes('178 open alerts need a person'))
     assert.equal(attention.match(/raised by/g).length, 178)
+    // Folded away, but not a change among them. A short list is open.
+    assert.ok(attention.includes('<details><summary') && !attention.includes('with a possible change'))
+    const changed = alerts.map((a, i) => i === 170 ? { ...a, changeCheckId: 'c1' } : a)
+    assert.match(html(Attention, { list, alerts: changed, onOpenAlert: () => {}, onOpenSource: () => {} }), /178 open alerts need a person, 1 with a possible change/)
+    assert.ok(html(Attention, { list: { ...list, sources: sources.slice(0, 10) }, alerts, onOpenAlert: () => {}, onOpenSource: () => {} }).includes('<details open=""'))
   })
 
   test('an alert lists every check with who made it', () => {

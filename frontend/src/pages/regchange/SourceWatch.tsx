@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 
 import { ztax } from '../../platform/client'
 import { Card, Empty, ErrorNote, errorText, Field, Loaded, newKey, Outcome, Submit, useAction, useLoad, type Load } from '../../ui/kit'
@@ -32,6 +32,16 @@ export const Unreachable = ({ list }: { list: WatchedSourceList }) => list.unrea
   <p className="ztax-error-note" role="alert"><strong>The website cannot be reached.</strong> {unreachableText(list.unreachableSince, list.official)}</p>
 )
 
+/** A longer list than this is folded away under its count, so that the sources stay in reach. */
+const UNFOLDED = 10
+
+const Folded = ({ count, title, children }: { count: number; title: string; children: ReactNode }) => (
+  <details open={count <= UNFOLDED}>
+    <summary style={{ cursor: 'pointer' }}><strong>{title}</strong></summary>
+    <ul>{children}</ul>
+  </details>
+)
+
 /** What a person has to look at now: open alerts and overdue sources, by name. */
 export const Attention = ({ list, alerts, onOpenAlert, onOpenSource }: {
   list: WatchedSourceList
@@ -41,43 +51,40 @@ export const Attention = ({ list, alerts, onOpenAlert, onOpenSource }: {
 }) => {
   const alerted = list.sources.filter((s) => s.openAlertId !== undefined)
   const overdue = list.sources.filter((s) => s.overdue)
+  // Where the alerts are folded away, a change among them must not be.
+  const changes = alerted.length <= UNFOLDED ? 0 : alerted.filter((s) => alerts.find((a) => a.id === s.openAlertId)?.changeCheckId !== undefined).length
   if (list.pack === undefined) return null
   if (alerted.length + overdue.length === 0) return <p className="ztax-note" role="status">No open alert and no overdue source.</p>
   return (
     <section className="ztax-error-note" aria-label="Needs attention">
       {alerted.length === 0 ? null : (
-        <>
-          <p><strong>{alerted.length === 1 ? '1 open alert needs a person' : `${alerted.length} open alerts need a person`}</strong></p>
-          <ul>
-            {alerted.map((s) => {
-              const a = alerts.find((x) => x.id === s.openAlertId)
-              const story = a === undefined ? null : alertStory(a)
-              return (
-                <li key={s.id}>
-                  {a !== undefined && isNew(a, list.asOf) ? <><Tag meaning={NEW} /> </> : null}
-                  {s.title}
-                  {a === undefined || story === null ? null : (
-                    <>: raised by <strong>{story.raisedBy}</strong> on {when(a.openedAt)}{a.history[0]?.bySystem === true ? ', found by the system' : ''}.
-                      {story.since === null ? '' : ` ${story.since}`} {story.latest}</>
-                  )}{' '}
-                  <button type="button" className="ztax-btn-quiet" onClick={() => { if (s.openAlertId !== undefined) onOpenAlert(s.openAlertId) }}>Open the alert</button>
-                </li>
-              )
-            })}
-          </ul>
-        </>
+        <Folded count={alerted.length} title={(alerted.length === 1 ? '1 open alert needs a person' : `${alerted.length} open alerts need a person`)
+          + (changes === 0 ? '' : `, ${changes} with a possible change`)}>
+          {alerted.map((s) => {
+            const a = alerts.find((x) => x.id === s.openAlertId)
+            const story = a === undefined ? null : alertStory(a)
+            return (
+              <li key={s.id}>
+                {a !== undefined && isNew(a, list.asOf) ? <><Tag meaning={NEW} /> </> : null}
+                {s.title}
+                {a === undefined || story === null ? null : (
+                  <>: raised by <strong>{story.raisedBy}</strong> on {when(a.openedAt)}{a.history[0]?.bySystem === true ? ', found by the system' : ''}.
+                    {story.since === null ? '' : ` ${story.since}`} {story.latest}</>
+                )}{' '}
+                <button type="button" className="ztax-btn-quiet" onClick={() => { if (s.openAlertId !== undefined) onOpenAlert(s.openAlertId) }}>Open the alert</button>
+              </li>
+            )
+          })}
+        </Folded>
       )}
       {overdue.length === 0 ? null : (
-        <>
-          <p><strong>{overdue.length === 1 ? '1 source is overdue' : `${overdue.length} sources are overdue`}</strong></p>
-          <ul>
-            {overdue.map((s) => (
-              <li key={s.id}>{s.title}: {overdueText(s)}{' '}
-                <button type="button" className="ztax-btn-quiet" onClick={() => { onOpenSource(s.id) }}>Open the source</button>
-              </li>
-            ))}
-          </ul>
-        </>
+        <Folded count={overdue.length} title={overdue.length === 1 ? '1 source is overdue' : `${overdue.length} sources are overdue`}>
+          {overdue.map((s) => (
+            <li key={s.id}>{s.title}: {overdueText(s)}{' '}
+              <button type="button" className="ztax-btn-quiet" onClick={() => { onOpenSource(s.id) }}>Open the source</button>
+            </li>
+          ))}
+        </Folded>
       )}
     </section>
   )
@@ -348,6 +355,8 @@ export const SourceWatch = ({ roles, names, onOpenChange }: {
   const shown = useKept(sources.load)
   const shownAlerts = useKept(alerts.load)
   const refresh = () => { sources.reload(); alerts.reload() }
+  // It opens below the table of alerts, which may be long.
+  const openAlert = (id: string) => { setOpened(id); scrollTo('alert-detail') }
   const automatic = shown.status === 'ready' && shown.data.automatic
   const { reload: readSources } = sources
   const { reload: readAlerts } = alerts
@@ -370,7 +379,7 @@ export const SourceWatch = ({ roles, names, onOpenChange }: {
             {list.pack === undefined ? null : <p className="ztax-note" role="note" aria-label="Automatic checks">{automaticText(list)}</p>}
             <Unreachable list={list} />
             <Attention list={list} alerts={shownAlerts.status === 'ready' ? shownAlerts.data.alerts : []}
-              onOpenAlert={(id) => { setOpened(id); scrollTo('source-alerts') }} onOpenSource={(id) => { setSelected(id); scrollTo('source-detail') }} />
+              onOpenAlert={openAlert} onOpenSource={(id) => { setSelected(id); scrollTo('source-detail') }} />
             <Tiles tiles={[
               { label: 'Watched sources', count: list.sources.length },
               { label: 'Overdue', count: list.sources.filter((s) => s.overdue).length, tone: 'bad' },
@@ -385,7 +394,6 @@ export const SourceWatch = ({ roles, names, onOpenChange }: {
             {source === undefined ? null : (
               <SourceDetail key={source.id} source={source} official={list.official === true} roles={roles} names={names} onChecked={refresh} onClose={() => { setSelected(null) }} />
             )}
-            <div id="source-alerts" />
             <Card title="Alerts">
               <NotRefreshed load={shownAlerts.status === 'ready' ? alerts.load : { status: 'loading' }} onRetry={refresh} />
               <Loaded load={shownAlerts}>
@@ -405,12 +413,13 @@ export const SourceWatch = ({ roles, names, onOpenChange }: {
                                 <td>{a.history[0]?.check === undefined ? '—' : <Tag meaning={outcomeMeaning(a.history[0].check.outcome)} />}</td>
                                 <td>{a.history.filter((e) => e.check !== undefined).length}</td>
                                 <td><Tag meaning={ALERT_STATUS[a.status]} /></td>
-                                <td><button type="button" className="ztax-table-action-btn" aria-pressed={a.id === opened} onClick={() => { setOpened(a.id) }}>Open</button></td>
+                                <td><button type="button" className="ztax-table-action-btn" aria-pressed={a.id === opened} onClick={() => { openAlert(a.id) }}>Open</button></td>
                               </tr>
                             ))}
                           </tbody>
                         </table>
                       </div>
+                      <div id="alert-detail" />
                       {alert === undefined ? null : (
                         <AlertDetail key={alert.id} alert={alert} source={sourceOf(alert.sourceId)} title={sourceOf(alert.sourceId)?.title ?? alert.sourceId}
                           roles={roles} names={names} onReload={refresh} onOpenChange={onOpenChange} onClose={() => { setOpened(null) }} />
