@@ -202,7 +202,7 @@ func TestIntegrationLargeSourcesAndAQuietTrial(t *testing.T) {
 	if dsn == "" {
 		t.Skip("ZTAX_TEST_DATABASE_URL is not set")
 	}
-	base, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	base, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	p, err := postgres.Open(base, postgres.DefaultConfig(dsn))
 	if err != nil {

@@ -150,9 +150,13 @@ func TestTheWaysAPDFSpellsItsText(t *testing.T) {
 // Files and pages of the largest size, each made to be slow to read, are compared
 // quickly: a check holds its source's lock meanwhile.
 func TestTheLargestPageIsComparedQuickly(t *testing.T) {
-	// Each takes well under a second. Reading any of them in more than one pass
-	// would take minutes, so a slow machine does not fail this.
-	const most = 10 * time.Second
+	// Each takes a second or two. Reading any of them in more than one pass would
+	// take minutes, so a slow machine does not fail this. The race detector makes
+	// the HTML parser about ten times slower.
+	most := 10 * time.Second
+	if raceDetector {
+		most = 40 * time.Second
+	}
 	const size = sourcewatch.MaxBytes - 10 // room for the difference
 	fill := func(head, unit, tail string) string {
 		return head + strings.Repeat(unit, (size-len(head)-len(tail))/len(unit)) + tail
