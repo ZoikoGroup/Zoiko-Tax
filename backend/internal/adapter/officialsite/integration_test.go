@@ -92,7 +92,7 @@ func TestIntegrationOfficialPagesAreRecorded(t *testing.T) {
 	}
 	ctx := security.Into(base, security.New(tenant, id.NewUserID(uuid.Must(uuid.NewV7())), id.NewSessionID(uuid.Must(uuid.NewV7())),
 		[]security.Role{security.RoleAnalyst}, w.now))
-	for source, reason := range map[string]string{"blocked": "error 403", "private": "robots.txt says", "large": "larger than 2 MB", "human": "expected text"} {
+	for source, reason := range map[string]string{"blocked": "error 403", "private": "robots.txt says", "large": "larger than 2 MB", "human": "proof that a person is reading"} {
 		got, err := svc.Checks(ctx, source, 10)
 		if err != nil || len(got) != 1 || got[0].Outcome != watch.CheckFailed || !strings.Contains(got[0].Reason, reason) || got[0].PageSHA256 != "" {
 			t.Errorf("%s: %+v, %v", source, got, err)

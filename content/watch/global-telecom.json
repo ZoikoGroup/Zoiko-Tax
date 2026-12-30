@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "pack": "global-telecom",
   "approved": false,
-  "note": "PLACEHOLDER, NOT APPROVED BY THE TAX LEAD. The limits, the priorities and the choice of sources are for a local trial with sample pages written by Zoiko. No official website is read unless a developer switches that on for their own laptop. Each expected text is a number the rules cite; none has been checked on the official page.",
+  "note": "PLACEHOLDER, NOT APPROVED BY THE TAX LEAD. The limits, the priorities and the choice of sources are for a local trial with sample pages written by Zoiko. No official website is read unless a developer switches that on for their own laptop. Each expected text is a number the rules cite and has not been checked on the official page, except six that are written the way the system reads the official page: Maryland 11-101, 11-104 and COMAR 03.06.01.40, Louisiana 25-007, Minnesota 26-04 and Vermont TB-49.",
   "limits": {
     "P0": { "everyDays": 1, "graceDays": 1 },
     "P1": { "everyDays": 7, "graceDays": 7 },
@@ -238,7 +238,7 @@
       "jurisdiction": "US-LA",
       "url": "https://dam.ldr.la.gov/lawspolicies/RIB%2025-007%20-%20State%20Sales%20Tax%20Rate.pdf",
       "format": "PDF",
-      "mustContain": "25-007",
+      "mustContain": "25 - 007",
       "rules": ["us-la.sales-goods"],
       "priority": "P1",
       "owner": "NOT ASSIGNED"
@@ -277,7 +277,7 @@
       "jurisdiction": "US-MD",
       "url": "https://regs.maryland.gov/us/md/exec/comar/03.06.01.40",
       "format": "HTML",
-      "mustContain": "03.06.01.40",
+      "mustContain": ".40 Sourcing Cellular Telephone",
       "rules": ["us-md.sales-telecom"],
       "priority": "P1",
       "owner": "NOT ASSIGNED"
@@ -290,7 +290,7 @@
       "jurisdiction": "US-MD",
       "url": "https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=gtg&section=11-101&enactments=false",
       "format": "HTML",
-      "mustContain": "11-101",
+      "mustContain": "§11–101.",
       "rules": ["us-md.telecom-untaxed"],
       "priority": "P1",
       "owner": "NOT ASSIGNED"
@@ -303,7 +303,7 @@
       "jurisdiction": "US-MD",
       "url": "https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=gtg&section=11-104&enactments=false",
       "format": "HTML",
-      "mustContain": "11-104",
+      "mustContain": "§11–104.",
       "rules": ["us-md.sales-telecom", "us-md.sales-goods"],
       "priority": "P1",
       "owner": "NOT ASSIGNED"
@@ -355,7 +355,7 @@
       "jurisdiction": "US-MN",
       "url": "https://www.revenue.state.mn.us/sites/default/files/2026-10/rn-26-04-sales-and-use-tax-voip-and-isp-rn-02-14.pdf",
       "format": "PDF",
-      "mustContain": "26-04",
+      "mustContain": "26 - 04",
       "rules": ["us-mn.sales-telecom"],
       "priority": "P1",
       "owner": "NOT ASSIGNED"
@@ -589,7 +589,7 @@
       "jurisdiction": "US-VT",
       "url": "https://tax.vermont.gov/sites/tax/files/documents/TB49.revised.01212010.pdf",
       "format": "PDF",
-      "mustContain": "TB-49",
+      "mustContain": "TB \u0096 49",
       "rules": ["us-vt.sales-telecom"],
       "priority": "P1",
       "owner": "NOT ASSIGNED"

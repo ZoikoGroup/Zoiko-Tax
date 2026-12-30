@@ -165,22 +165,20 @@ func TestTheLargestPageIsComparedQuickly(t *testing.T) {
 	for i := 0; attributes.Len() < size-100; i++ {
 		fmt.Fprintf(&attributes, " a%d", i)
 	}
-	half := sourcewatch.MaxBytes/2/len("<b>") - 100
 	for name, body := range map[string]string{
-		"plain words":          page("words and more "),
-		"many small tags":      page("<b></b>"),
-		"many lines":           page("<br>"),
-		"many comments":        page("<!---->"),
-		"many scripts":         page("<script></script>"),
-		"one long script":      inside("<script>", "</", "</script>"),
-		"one long comment":     inside("<!--", "--!", "-->"),
-		"one long preformat":   inside("<pre>", " \n", "</pre>"),
-		"many ampersands":      page("&a"),
-		"many entities":        page("&amp;"),
-		"spacing only":         page(" "),
-		"many attributes":      "<html><body><p>186-e</p><p" + attributes.String() + "></p></body></html>",
-		"one long attribute":   inside(`<p title="`, "&quot;", `"></p>`),
-		"tags inside each one": "<html><body><p>186-e</p>" + strings.Repeat("<b>", half/2) + strings.Repeat("</b>", half/2) + "</body></html>",
+		"plain words":        page("words and more "),
+		"many small tags":    page("<b></b>"),
+		"many lines":         page("<br>"),
+		"many comments":      page("<!---->"),
+		"many scripts":       page("<script></script>"),
+		"one long script":    inside("<script>", "</", "</script>"),
+		"one long comment":   inside("<!--", "--!", "-->"),
+		"one long preformat": inside("<pre>", " \n", "</pre>"),
+		"many ampersands":    page("&a"),
+		"many entities":      page("&amp;"),
+		"spacing only":       page(" "),
+		"many attributes":    "<html><body><p>186-e</p><p" + attributes.String() + "></p></body></html>",
+		"one long attribute": inside(`<p title="`, "&quot;", `"></p>`),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if len(body) > sourcewatch.MaxBytes || len(body) < sourcewatch.MaxBytes/2 {

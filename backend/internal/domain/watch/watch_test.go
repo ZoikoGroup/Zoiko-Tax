@@ -106,6 +106,17 @@ func TestEverySourceIsCitedByTheRulesItNames(t *testing.T) {
 			}
 		}
 	}
+	// These documents write their own number another way than the rules do. The text
+	// is the one the system reads in the official document. U+0096 is how a PDF of
+	// the older Western set spells a dash.
+	asWritten := map[string]string{
+		"us-la-rib-25-007":           "25 - 007",
+		"us-md-comar-03-06-01-40":    ".40 Sourcing Cellular Telephone",
+		"us-md-tax-gen-11-101":       "§11–101.",
+		"us-md-tax-gen-11-104":       "§11–104.",
+		"us-mn-revenue-notice-26-04": "26 - 04",
+		"us-vt-tb-49":                "TB \u0096 49",
+	}
 	watched := map[string]bool{}
 	for i, s := range list(t).Sources {
 		watched[s.URL] = true
@@ -125,7 +136,9 @@ func TestEverySourceIsCitedByTheRulesItNames(t *testing.T) {
 		if !slices.ContainsFunc(s.Rules, func(r string) bool { return strings.Contains(cites[r], s.Citation) }) {
 			t.Errorf("%s: no rule says %q", s.ID, s.Citation)
 		}
-		if !strings.HasSuffix(s.Title, ": "+s.Citation) || !strings.Contains(s.Citation, s.MustContain) || len(s.MustContain) < 4 ||
+		expected, special := asWritten[s.ID]
+		if !strings.HasSuffix(s.Title, ": "+s.Citation) || special && s.MustContain != expected ||
+			!special && !strings.Contains(s.Citation, s.MustContain) || len(s.MustContain) < 4 ||
 			!strings.Contains(digits(s.URL), digits(s.MustContain)) || digits(s.MustContain) == "" {
 			t.Errorf("%s: %q, expecting %q", s.ID, s.Title, s.MustContain)
 		}

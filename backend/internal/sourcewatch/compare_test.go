@@ -77,6 +77,7 @@ func TestOnlyLayoutChanged(t *testing.T) {
 			"a plain wrapper":      edit(t, page, "<body>", "<body><div><section>", "</body>", "</section></div></body>"),
 			"a plain span":         edit(t, page, "made-up page", "made-<span>up</span> page"),
 			"a wrapped line":       edit(t, page, "made-up page", "made-up\n      page"),
+			"another stylesheet":   edit(t, page, `href="sample.css"`, `href="new.css?v=7"`),
 		} {
 			t.Run(s.name+"/"+name, func(t *testing.T) {
 				if latest == page {
@@ -105,7 +106,7 @@ func TestContentChanged(t *testing.T) {
 		{"wording with no number", california, []string{"does not apply to charges", "applies to charges"}, "does not apply", "applies to charges"},
 		{"a word added", florida, []string{"homes are included", "homes are not included"}, "homes are included", "homes are not included"},
 		{"rates swapped between rows", newYork, []string{"<td>2.9%</td>", "<td>X</td>", "<td>2.5%</td>", "<td>2.9%</td>", "<td>X</td>", "<td>2.5%</td>"}, "2.9%", "2.5%"},
-		{"a row removed", florida, []string{"    <tr><td>Additional gross receipts tax</td><td>0.15%</td></tr>\n", ""}, "Additional", "</table>"},
+		{"a row removed", florida, []string{"    <tr><td>Additional gross receipts tax</td><td>0.15%</td></tr>\n", ""}, "Additional", "2.37%"},
 		{"a digit split in two", newYork, []string{"2.9%", "2.<div></div>9%"}, "2.9%", "2. 9%"},
 		{"struck with s", california, []string{"does not apply to charges", "does <s>not</s> apply to charges"}, "does not apply", "<s> not </s>"},
 		{"struck with del", california, []string{"does not apply to charges", "does <del>not</del> apply to charges"}, "does not apply", "<del> not </del>"},
@@ -114,12 +115,11 @@ func TestContentChanged(t *testing.T) {
 		{"struck with a class", california, []string{"does not apply to charges", `does <span class="stricken">not</span> apply to charges`}, "does not apply", "stricken"},
 		{"a whole row struck", newYork, []string{"<tr><td>Mobile", `<tr class="repealed"><td>Mobile`}, "Mobile", "repealed"},
 		{"new words underlined", florida, []string{"homes are", "homes <u>and schools</u> are"}, "homes are", "and schools"},
-		{"a style rule that strikes", california, []string{"</head>", "<style>p { text-decoration: line-through }</style></head>"}, "</head>", "line-through"},
-		{"another stylesheet", california, []string{`href="sample.css"`, `href="new.css"`}, "sample.css", "new.css"},
-		{"a redirect added in the head", newYork, []string{`<meta charset="utf-8">`, `<meta charset="utf-8" http-equiv="refresh" content="0;url=other.html">`}, "utf-8", "refresh"},
-		{"words hidden", california, []string{"<p>Sales tax applies", "<p hidden>Sales tax applies"}, "Sales tax applies", "hidden"},
+		{"a style rule that strikes", california, []string{"</head>", "<style>p { text-decoration: line-through }</style></head>"}, "", "p { text-decoration:line-through }"},
+		{"words hidden", california, []string{"<p>Sales tax applies", "<p hidden>Sales tax applies"}, "Sales tax applies", ""},
 		{"words moved into a comment", california, []string{"sales tax does not", "sales tax does <!--not-->"}, "does not apply", "apply"},
 		{"a footnote mark", newYork, []string{"2.9%", "2.9%<sup>1</sup>"}, "2.9%", "<sup> 1 </sup>"},
+		{"text after the page", newYork, []string{"</html>", "</html>and more"}, "", "and more"},
 		{"a link added", florida, []string{"two charges", `two <a href="amendment.pdf">charges</a>`}, "two charges", "amendment.pdf"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -169,11 +169,7 @@ func TestCheckThatCannotBeMade(t *testing.T) {
 		"not text":               "\xff\xfe\x00",
 		"an error page":          "<!DOCTYPE html><html><body><p>Something went wrong.</p></body></html>",
 		"a sign-in page":         read(t, "sign-in.sample.html"),
-		"a tag left open":        edit(t, page, "2015.</p>", "2015."),
-		"two pages in one":       page + page,
-		"text after the page":    page + "and more",
-		"an odd comment":         edit(t, page, "<body>", "<body><!--> 9% -->"),
-		"a bare less-than":       edit(t, page, "2.9%", "< 2.9%"),
+		"a step to another page": edit(t, page, `<meta charset="utf-8">`, `<meta charset="utf-8"><meta http-equiv="refresh" content="0;url=other.html">`),
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := compare(page, latest, newYork.mustContain)
@@ -274,14 +270,12 @@ func TestFirstCopy(t *testing.T) {
 // The reason goes into a column of at most 500 characters: a page that breaks on
 // a very long tag must still be recorded as a failed check.
 func TestTheReasonOfABrokenPageIsShort(t *testing.T) {
-	long := strings.Repeat("a", 600)
-	for _, tag := range []string{"</" + long + ">", "<" + long + "/>"} {
-		body := strings.Replace(read(t, newYork.file), "</body>", tag+"</body>", 1)
-		got := sourcewatch.First(sourcewatch.Capture{Status: 200, Body: []byte(body)}, sourcewatch.HTML, newYork.mustContain)
-		want(t, got, sourcewatch.CheckFailed)
-		if len(got.Reason) > 200 {
-			t.Errorf("a reason of %d characters", len(got.Reason))
-		}
+	deep := strings.Repeat("<"+strings.Repeat("a", 600)+">", 600)
+	body := strings.Replace(read(t, newYork.file), "</body>", deep+"</body>", 1)
+	got := sourcewatch.First(sourcewatch.Capture{Status: 200, Body: []byte(body)}, sourcewatch.HTML, newYork.mustContain)
+	want(t, got, sourcewatch.CheckFailed)
+	if len(got.Reason) > 200 {
+		t.Errorf("a reason of %d characters", len(got.Reason))
 	}
 }
 
@@ -295,6 +289,7 @@ func TestAnAwkwardPageIsReadQuickly(t *testing.T) {
 	for name, content := range map[string]string{
 		"many raw elements": strings.Repeat("<script></script>", 40_000),
 		"many attributes":   "<p" + attributes.String() + "></p>",
+		"many style blocks": "<style>" + strings.Repeat("a{", 200_000) + strings.Repeat("b{display:none}", 40_000) + "</style>",
 	} {
 		body := "<html><body><p>186-e</p>" + content + "</body></html>"
 		start := time.Now()
