@@ -1,5 +1,7 @@
-// Package officialsite reads the official pages on the source watch list, for a
-// developer's own machine. It is off unless ZTAX_WATCH_AUTO_OFFICIAL turns it on.
+// Package officialsite reads the official pages on the source watch list. It is off
+// unless ZTAX_WATCH_AUTO_OFFICIAL turns it on, and on a hosted server unless
+// ZTAX_WATCH_AUTO_OFFICIAL_HOSTED allows it there as well. It reads in the same way
+// wherever it runs.
 //
 // It asks for the addresses on the list and for the robots.txt of their sites, and
 // for nothing else. It is a guest there: it says who it is, keeps to robots.txt,

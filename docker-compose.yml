@@ -174,8 +174,15 @@ services:
       # state from the content in force and the legal gate.
       ZTAX_MARKET_CATALOGUE: /etc/ztax/markets/catalogue.json
 
-      # The official sources the source watch lists and checks.
+      # The official sources the source watch lists and checks. People check
+      # them, unless .env has the cell read the official websites itself for
+      # the tenants it names (see .env.example). A hosted server also needs
+      # the _HOSTED line; without it the cell refuses to start.
       ZTAX_WATCH_LIST: /etc/ztax/watch/global-telecom.json
+      ZTAX_WATCH_AUTO: ${ZTAX_WATCH_AUTO:-false}
+      ZTAX_WATCH_AUTO_OFFICIAL: ${ZTAX_WATCH_AUTO_OFFICIAL:-false}
+      ZTAX_WATCH_AUTO_OFFICIAL_HOSTED: ${ZTAX_WATCH_AUTO_OFFICIAL_HOSTED:-false}
+      ZTAX_WATCH_AUTO_TENANTS: ${ZTAX_WATCH_AUTO_TENANTS:-}
 
       # Content, evidence and period seals: off unless .env turns them on (see
       # .env.example). A cell with no content is a legitimate deployment
