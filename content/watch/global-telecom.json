@@ -701,12 +701,12 @@
     {
       "id": "ae-fta-vat",
       "title": "United Arab Emirates: value added tax",
-      "authority": "mof.gov.ae",
+      "authority": "tax.gov.ae",
       "citation": "UAE VAT",
       "jurisdiction": "AE",
-      "url": "https://mof.gov.ae/en/public-finance/tax/value-added-tax-vat/",
+      "url": "https://tax.gov.ae/en/taxes/Vat.aspx",
       "format": "HTML",
-      "mustContain": "Value Added Tax (VAT) was introduced",
+      "mustContain": "Value Added Tax",
       "rules": ["regime:ae-vat"],
       "priority": "P1",
       "owner": "NOT ASSIGNED"
