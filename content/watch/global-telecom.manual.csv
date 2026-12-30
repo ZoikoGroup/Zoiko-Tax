@@ -21,3 +21,26 @@ ch-vat-rates-development,https://www.estv.admin.ch/estv/en/home/value-added-tax/
 ca-bc-pst-telecom,https://www2.gov.bc.ca/gov/content/taxes/sales-taxes/pst/publications/telecommunication-services,"From where the system ran, the website did not answer."
 ca-bc-pst-small-business-guide,https://www2.gov.bc.ca/gov/content/taxes/sales-taxes/pst/publications/small-business-guide,"From where the system ran, the website did not answer."
 ca-qc-qst-basic-rules,https://www.revenuquebec.ca/en/businesses/consumption-taxes/gsthst-and-qst/basic-rules-for-applying-the-gsthst-and-qst/,The website refuses the system (error 403).
+us-ak-dor-programs,https://tax.alaska.gov/programs/programs/index.aspx?10002,The website refuses the system (error 403).
+us-ak-sales-tax-information,https://www.commerce.alaska.gov/web/dcra/OfficeoftheStateAssessor/AlaskaSalesTaxInformation,The website refuses the system (error 403).
+us-ca-tax-matrix,https://www.cdtfa.ca.gov/taxes-and-fees/tax-matrix.htm,The page is gone (error 404). No page with the same tax matrix that the system can read was found.
+us-ca-los-angeles-cut-faq,https://finance.lacity.gov/communications-users-tax-cut-information-faq,The website refuses the system (error 403).
+us-ca-los-angeles-cut-ordinance,https://finance.lacity.gov/sites/g/files/wph1721/files/2021-04/CUTOrdinance.pdf,The website refuses the system (error 403).
+us-ca-los-angeles-cut-2008,https://finance.lacity.gov/communications-users-tax-cut-information-effective-march-15-2008,The website refuses the system (error 403).
+us-co-telecom-topics,https://tax.colorado.gov/sales-use-tax-topics-telecommunications,The website refuses the system (error 403).
+us-co-sales-tax-rate-changes,https://tax.colorado.gov/sales-tax-rate-changes,The website refuses the system (error 403).
+us-ga-lr-sut-2015-19,https://dor.georgia.gov/document/sut-lr/lr-sut-2015-19/download,"The PDF is locked (encrypted), so its text cannot be read safely."
+us-ga-lr-sut-2013-09-16-01,https://dor.georgia.gov/document/sut-lr/lr-sut-2013-16/download,"The PDF is locked (encrypted), so its text cannot be read safely."
+us-hi-hrs-237-13,https://data.capitol.hawaii.gov/hrscurrent/Vol04_Ch0201-0257/HRS0237/HRS_0237-0013.htm,"From where the system ran, the website did not answer."
+us-il-ilcs-35-630-4,https://lig.ilga.gov/legislation/ilcs/documents/003506300K4.htm,"From where the system ran, the website did not answer."
+us-il-ilcs-35-120-2-10,https://witnessslips.ilga.gov/legislation/ilcs/documents/003501200K2-10.htm,"From where the system ran, the website did not answer."
+us-il-chicago-telecom-tax,https://www.chicago.gov/city/en/depts/fin/supp_info/revenue/tax_list/telecommunicationstax.html,The website refuses the system (error 403).
+us-in-sales-tax-history,https://www.in.gov/dor/resources/tax-rates-and-reports/rates-fees-and-penalties/corporate-sales-tax-history/,"From where the system ran, the website did not answer."
+us-la-act-11-2024,https://legis.la.gov/Legis/ViewDocument.aspx?d=1392517,"From where the system ran, the name of the website could not be looked up."
+us-la-rs-47-301-1,https://www.legis.la.gov/Legis/Law.aspx?d=453088,"From where the system ran, the name of the website could not be looked up."
+us-ma-sales-tax-telecom,https://www.mass.gov/info-details/massachusetts-sales-tax-on-telecommunications,"The website refuses the system (error 403). The page of the law, on malegislature.gov, did not answer."
+us-mi-use-tax,https://www.michigan.gov/en/taxes/business-taxes/sales-use-tax/use-tax-1,The website refuses the system (error 403).
+us-mo-telecom-tax-matrix,https://dor.mo.gov/taxation/business/documents/Telecommunications.pdf,The website refuses the system (error 403).
+us-mo-sales-use-tax,https://dor.mo.gov/business/sales/,The website refuses the system (error 403).
+us-ms-sales-tax-rates,https://www.dor.ms.gov/business/sales-use-tax/sales-tax-rates,The website refuses the system (error 403).
+us-mt-general-sales-tax,https://mtrevenue.gov/taxes/general-sales-tax,"The website's robots.txt is on another website, so it is not known whether programs may read this page."
