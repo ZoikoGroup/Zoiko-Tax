@@ -142,25 +142,25 @@ Owner: Lead Engineer + domain owners. Source, with findings, evidence and propos
 
 | ID | Sev. | Kind | Title | Owner | Decision authority | Target | Status |
 |---|---|---|---|---|---|---|---|
-| `ZTAX-EXC-2026-0001` | P0 | CONTROL_GAP | The register gate and the other governance gates stopped running in CI on 2026-11-04 | Lead Engineer | CTO | 2026-12-28 | OPEN |
-| `ZTAX-EXC-2026-0002` | P0 | MISSING_EVIDENCE | The STR-003 and ARCH-001 VERIFY gaps lapsed and were re-dated, not closed | CTO / Chief Architect | CTO | 2026-12-28 | OPEN |
-| `ZTAX-EXC-2026-0003` | P0 | AUTHORITY_CONFLICT | Stack authority: Kotlin/JVM and Rust guidance versus the Go fiscal core that exists | CTO / Chief Architect | CTO / Founder | 2026-12-28 | OPEN |
-| `ZTAX-EXC-2026-0004` | P0 | MISSING_SOURCE | The twenty cited ADRs are not held in the repository | CTO / Chief Architect | CTO | 2026-12-28 | OPEN |
-| `ZTAX-EXC-2026-0005` | P0 | MISSING_SOURCE | 611 requirements cite a Master Specification the repository does not hold | CTO / Chief Architect | CTO | 2026-12-28 | OPEN |
-| `ZTAX-EXC-2026-0006` | P0 | REGISTER_DEFECT | Engineering-authored requirements filed under documents that do not contain them | Lead Engineer | CTO + document owners | 2026-12-28 | OPEN |
-| `ZTAX-EXC-2026-0007` | P0 | MISSING_EVIDENCE | DET-001 and JUR-001 are unapproved drafts with no approvers named | Head of Determination | CTO + Tax Content + Legal | 2026-12-28 | OPEN |
-| `ZTAX-EXC-2026-0008` | P0 | MISSING_EVIDENCE | None of the thirteen docx specifications held here has recorded approval | CTO / Chief Architect | Founder / CTO | 2026-12-28 | OPEN |
-| `ZTAX-EXC-2026-0009` | P0 | SEMANTIC_CONFLICT | Outcome protocol: the spec says "200, never an error"; the code does otherwise | Head of Determination | CTO + Head of Determination | 2026-12-28 | OPEN |
-| `ZTAX-EXC-2026-0010` | P0 | SEMANTIC_CONFLICT | A refused rule-graph decision can still contribute, assess and post | Lead Engineer | Head of Determination + Head of Finance Systems | 2026-12-28 | OPEN |
-| `ZTAX-EXC-2026-0011` | P0 | SEMANTIC_CONFLICT | Tax-on-tax always compounds on the rounded prior component | Head of Determination | Tax Content + Legal | 2026-12-28 | OPEN |
-| `ZTAX-EXC-2026-0012` | P0 | SEMANTIC_CONFLICT | CAP crossing defaults silently to SPLIT; corrections pick their rule version by endpoint | Head of Determination | Tax Content + Legal | 2026-12-28 | OPEN |
-| `ZTAX-EXC-2026-0013` | P0 | SEMANTIC_CONFLICT | Overlapping districts and apportionment are undeclared; JUR-001 contradicts itself | Head of Determination | Tax Content + Legal | 2026-12-28 | OPEN |
-| `ZTAX-EXC-2026-0014` | P0 | SEMANTIC_CONFLICT | No single A0-A4 authority matrix; AI requirements contradict each other | Head of AI + CCRO | CTO + CCRO + General Counsel | 2026-12-28 | OPEN |
-| `ZTAX-EXC-2026-0015` | P0 | SEMANTIC_CONFLICT | AI-REQ-0010 reads as a blanket ban on retaining raw evidence | Head of AI + DPO | CTO + DPO + General Counsel | 2026-12-28 | OPEN |
-| `ZTAX-EXC-2026-0016` | P0 | CONTROL_GAP | Secrets: requirement wording fixed; both scanners still allowlist whole files | CISO | CISO | 2026-12-28 | OPEN |
-| `ZTAX-EXC-2026-0017` | P0 | CONTROL_GAP | Idempotency is not scoped by seller, and a crashed claim never releases | Lead Engineer | CTO | 2026-12-28 | OPEN |
-| `ZTAX-EXC-2026-0018` | P0 | CONTROL_GAP | Filing and remittance: the authority adapter maps 2xx to ACCEPTED; no payment mandate gate | Head of Global Compliance | CFO + Reg Ops + General Counsel | 2026-12-28 | OPEN |
-| `ZTAX-EXC-2026-0019` | P0 | MISSING_EVIDENCE | 1,589 requirements have no verification reference, and none has execution evidence | Head of Quality Engineering | Independent QA | 2026-12-28 | OPEN |
-| `ZTAX-EXC-2026-0020` | P1 | COVERAGE | NFR, DEVOPS, CTC, UX and COM have no registered requirements | Product + SRE | CTO + CPO | 2026-12-28 | OPEN |
-| `ZTAX-EXC-2026-0021` | P1 | MISSING_EVIDENCE | Thirteen mandatory document reviews lapsed on 2026-11-29 and were re-dated, not held | Lead Engineer | CTO + document owners | 2026-12-28 | OPEN |
-| `ZTAX-EXC-2026-0022` | P1 | MISSING_EVIDENCE | Forty register dates lapsed on 2026-12-11 and were re-dated, not resolved | Lead Engineer | CTO + document owners | 2026-12-28 | OPEN |
+| `ZTAX-EXC-2026-0001` | P0 | CONTROL_GAP | The register gate and the other governance gates stopped running in CI on 2026-11-04 | Lead Engineer | CTO | 2027-01-15 | OPEN |
+| `ZTAX-EXC-2026-0002` | P0 | MISSING_EVIDENCE | The STR-003 and ARCH-001 VERIFY gaps lapsed and were re-dated, not closed | CTO / Chief Architect | CTO | 2027-01-15 | OPEN |
+| `ZTAX-EXC-2026-0003` | P0 | AUTHORITY_CONFLICT | Stack authority: Kotlin/JVM and Rust guidance versus the Go fiscal core that exists | CTO / Chief Architect | CTO / Founder | 2027-01-15 | OPEN |
+| `ZTAX-EXC-2026-0004` | P0 | MISSING_SOURCE | The twenty cited ADRs are not held in the repository | CTO / Chief Architect | CTO | 2027-01-15 | OPEN |
+| `ZTAX-EXC-2026-0005` | P0 | MISSING_SOURCE | 611 requirements cite a Master Specification the repository does not hold | CTO / Chief Architect | CTO | 2027-01-15 | OPEN |
+| `ZTAX-EXC-2026-0006` | P0 | REGISTER_DEFECT | Engineering-authored requirements filed under documents that do not contain them | Lead Engineer | CTO + document owners | 2027-01-15 | OPEN |
+| `ZTAX-EXC-2026-0007` | P0 | MISSING_EVIDENCE | DET-001 and JUR-001 are unapproved drafts with no approvers named | Head of Determination | CTO + Tax Content + Legal | 2027-01-15 | OPEN |
+| `ZTAX-EXC-2026-0008` | P0 | MISSING_EVIDENCE | None of the thirteen docx specifications held here has recorded approval | CTO / Chief Architect | Founder / CTO | 2027-01-15 | OPEN |
+| `ZTAX-EXC-2026-0009` | P0 | SEMANTIC_CONFLICT | Outcome protocol: the spec says "200, never an error"; the code does otherwise | Head of Determination | CTO + Head of Determination | 2027-01-15 | OPEN |
+| `ZTAX-EXC-2026-0010` | P0 | SEMANTIC_CONFLICT | A refused rule-graph decision can still contribute, assess and post | Lead Engineer | Head of Determination + Head of Finance Systems | 2027-01-15 | OPEN |
+| `ZTAX-EXC-2026-0011` | P0 | SEMANTIC_CONFLICT | Tax-on-tax always compounds on the rounded prior component | Head of Determination | Tax Content + Legal | 2027-01-15 | OPEN |
+| `ZTAX-EXC-2026-0012` | P0 | SEMANTIC_CONFLICT | CAP crossing defaults silently to SPLIT; corrections pick their rule version by endpoint | Head of Determination | Tax Content + Legal | 2027-01-15 | OPEN |
+| `ZTAX-EXC-2026-0013` | P0 | SEMANTIC_CONFLICT | Overlapping districts and apportionment are undeclared; JUR-001 contradicts itself | Head of Determination | Tax Content + Legal | 2027-01-15 | OPEN |
+| `ZTAX-EXC-2026-0014` | P0 | SEMANTIC_CONFLICT | No single A0-A4 authority matrix; AI requirements contradict each other | Head of AI + CCRO | CTO + CCRO + General Counsel | 2027-01-15 | OPEN |
+| `ZTAX-EXC-2026-0015` | P0 | SEMANTIC_CONFLICT | AI-REQ-0010 reads as a blanket ban on retaining raw evidence | Head of AI + DPO | CTO + DPO + General Counsel | 2027-01-15 | OPEN |
+| `ZTAX-EXC-2026-0016` | P0 | CONTROL_GAP | Secrets: requirement wording fixed; both scanners still allowlist whole files | CISO | CISO | 2027-01-15 | OPEN |
+| `ZTAX-EXC-2026-0017` | P0 | CONTROL_GAP | Idempotency is not scoped by seller, and a crashed claim never releases | Lead Engineer | CTO | 2027-01-15 | OPEN |
+| `ZTAX-EXC-2026-0018` | P0 | CONTROL_GAP | Filing and remittance: the authority adapter maps 2xx to ACCEPTED; no payment mandate gate | Head of Global Compliance | CFO + Reg Ops + General Counsel | 2027-01-15 | OPEN |
+| `ZTAX-EXC-2026-0019` | P0 | MISSING_EVIDENCE | 1,589 requirements have no verification reference, and none has execution evidence | Head of Quality Engineering | Independent QA | 2027-01-15 | OPEN |
+| `ZTAX-EXC-2026-0020` | P1 | COVERAGE | NFR, DEVOPS, CTC, UX and COM have no registered requirements | Product + SRE | CTO + CPO | 2027-01-15 | OPEN |
+| `ZTAX-EXC-2026-0021` | P1 | MISSING_EVIDENCE | Thirteen mandatory document reviews lapsed on 2026-11-29 and were re-dated, not held | Lead Engineer | CTO + document owners | 2027-01-15 | OPEN |
+| `ZTAX-EXC-2026-0022` | P1 | MISSING_EVIDENCE | Forty register dates lapsed on 2026-12-11 and were re-dated, not resolved | Lead Engineer | CTO + document owners | 2027-01-15 | OPEN |
