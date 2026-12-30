@@ -144,8 +144,11 @@ func (r *Reader) Read(ctx context.Context, source string, format watch.Format) w
 
 // size is a limit in words.
 func size(bytes int64) string {
-	if bytes >= 1<<20 && bytes%(1<<20) == 0 {
+	switch {
+	case bytes >= 1<<20 && bytes%(1<<20) == 0:
 		return fmt.Sprintf("%d MB", bytes>>20)
+	case bytes >= 1<<20 && bytes%(1<<19) == 0:
+		return fmt.Sprintf("%d.5 MB", bytes>>20)
 	}
 	return fmt.Sprintf("%d bytes", bytes)
 }

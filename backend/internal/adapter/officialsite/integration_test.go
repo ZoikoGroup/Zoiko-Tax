@@ -42,6 +42,8 @@ func TestIntegrationOfficialPagesAreRecorded(t *testing.T) {
 	store := postgres.NewStore(pool)
 
 	law := "<html><head><title>Law</title></head><body><p>Section 186-e. The rate is 2.9%.</p></body></html>"
+	// A page of exactly the largest size, which the database has to take too.
+	full := "<html><body><p>186-e</p>" + strings.Repeat("x", app.WatchPageLimit-38) + "</body></html>"
 	w := newWeb(t, map[string]http.HandlerFunc{
 		"www.law.example/186-e": func(rw http.ResponseWriter, r *http.Request) {
 			time.Sleep(700 * time.Millisecond) // longer than the database lets a transaction wait
@@ -51,13 +53,14 @@ func TestIntegrationOfficialPagesAreRecorded(t *testing.T) {
 		"private.gov.example/a":          html(law),
 		"private.gov.example/robots.txt": plain("User-agent: *\nDisallow: /"),
 		"large.gov.example/a":            html(strings.Repeat("x", app.WatchPageLimit+1)),
+		"full.gov.example/a":             html(full),
 		"human.gov.example/a":            html("<html><body>Show that you are not a robot</body></html>"),
 	})
 	w.now = time.Now().UTC().Truncate(time.Microsecond)
 	list := watch.List{Pack: Pack, Limits: map[watch.Priority]watch.Limit{watch.P1: {Every: 7 * 24 * time.Hour, Grace: 7 * 24 * time.Hour}}}
 	for name, u := range map[string]string{"law": "https://www.law.example/186-e", "blocked": "https://blocked.gov.example/a",
 		"private": "https://private.gov.example/a", "large": "https://large.gov.example/a", "human": "https://human.gov.example/a",
-		"gone": "https://gone.gov.example/a"} {
+		"full": "https://full.gov.example/a", "gone": "https://gone.gov.example/a"} {
 		list.Sources = append(list.Sources, watch.Source{ID: name, URL: u, Format: watch.HTML, MustContain: "186-e", Priority: watch.P1})
 	}
 	reader, err := build(list, app.WatchPageLimit, w, w.dial, w.trust, w.wait, func(context.Context, string) error { return nil })
@@ -83,7 +86,7 @@ func TestIntegrationOfficialPagesAreRecorded(t *testing.T) {
 		}
 		return pass
 	}
-	if got := work(); got[watch.FirstCopy] != 1 || got[watch.Removed] != 1 || got[watch.CheckFailed] != 4 {
+	if got := work(); got[watch.FirstCopy] != 2 || got[watch.Removed] != 1 || got[watch.CheckFailed] != 4 {
 		t.Fatalf("first = %v", got)
 	}
 	w.log()
@@ -92,7 +95,7 @@ func TestIntegrationOfficialPagesAreRecorded(t *testing.T) {
 	}
 	ctx := security.Into(base, security.New(tenant, id.NewUserID(uuid.Must(uuid.NewV7())), id.NewSessionID(uuid.Must(uuid.NewV7())),
 		[]security.Role{security.RoleAnalyst}, w.now))
-	for source, reason := range map[string]string{"blocked": "error 403", "private": "robots.txt says", "large": "larger than 2 MB", "human": "proof that a person is reading"} {
+	for source, reason := range map[string]string{"blocked": "error 403", "private": "robots.txt says", "large": "larger than 2.5 MB", "human": "proof that a person is reading"} {
 		got, err := svc.Checks(ctx, source, 10)
 		if err != nil || len(got) != 1 || got[0].Outcome != watch.CheckFailed || !strings.Contains(got[0].Reason, reason) || got[0].PageSHA256 != "" {
 			t.Errorf("%s: %+v, %v", source, got, err)
@@ -112,8 +115,8 @@ func TestIntegrationOfficialPagesAreRecorded(t *testing.T) {
 		t.Fatalf("the list = %+v, %v", v, err)
 	}
 	for _, s := range v.Sources {
-		if s.OpenAlert.IsZero() {
-			t.Errorf("%s has no alert", s.ID)
+		if s.OpenAlert.IsZero() != (s.ID == "full") {
+			t.Errorf("%s: alert %v", s.ID, s.OpenAlert)
 		}
 		if s.ID != "law" {
 			continue
@@ -121,6 +124,22 @@ func TestIntegrationOfficialPagesAreRecorded(t *testing.T) {
 		a, err := svc.Alert(ctx, s.OpenAlert)
 		if err != nil || a.Status != watch.AlertOpen || a.CopyReplaced || !strings.Contains(a.Differing.New, "3.1%") {
 			t.Errorf("the alert = %+v, %v", a, err)
+		}
+		// Closed, the newest alert is listed after all the open ones, so a list with
+		// a limit loses it before any of them.
+		if _, _, err := svc.DismissAlert(ctx, a.ID, "sample", app.AlertClosing{Version: a.Version()}); err != nil {
+			t.Fatal(err)
+		}
+		for limit, closed := range map[int]int{5: 0, 6: 1} {
+			got, err := svc.Alerts(ctx, limit)
+			if err != nil || len(got) != limit {
+				t.Fatalf("%d alerts, %v", len(got), err)
+			}
+			for i, one := range got {
+				if (one.Status != watch.AlertOpen) != (i >= limit-closed) {
+					t.Errorf("of %d, alert %d is %s", limit, i, one.Status)
+				}
+			}
 		}
 	}
 	if saved, _, _, err := store.SourceWatch().Copy(ctx, Pack, "law"); err != nil || saved.Seq != 1 || !saved.SavedBy.IsZero() {

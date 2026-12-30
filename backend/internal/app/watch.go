@@ -157,7 +157,7 @@ const (
 	FoundFailure Found = "COULD_NOT_READ"
 )
 
-// WatchPageLimit is the largest page or PDF a check takes, in bytes: 2 MB,
+// WatchPageLimit is the largest page or PDF a check takes, in bytes: 2.5 MB,
 // whoever read it.
 const WatchPageLimit = sourcewatch.MaxBytes
 
@@ -192,7 +192,7 @@ func (in CheckInput) capture() (sourcewatch.Capture, error) {
 		case len(in.Page) == 0:
 			return sourcewatch.Capture{}, errs.Invalid("page", errs.ReasonInvalidValue, "The page is empty. Nothing was recorded.")
 		case len(in.Page) > WatchPageLimit:
-			return sourcewatch.Capture{}, errs.Invalid("page", errs.ReasonInvalidValue, "The page is larger than 2 MB. Nothing was recorded.")
+			return sourcewatch.Capture{}, errs.Invalid("page", errs.ReasonInvalidValue, "The page is larger than 2.5 MB. Nothing was recorded.")
 		case !isSample(in.Page):
 			return sourcewatch.Capture{}, errs.Invalid("page", errs.ReasonInvalidValue,
 				"Only the sample pages written for testing are accepted. Copies of official pages may not be kept until Legal agrees. Nothing was recorded.")
@@ -540,7 +540,7 @@ type AlertView struct {
 	CopyReplaced bool
 }
 
-// Alerts lists the pack's alerts, newest first, open or closed.
+// Alerts lists the pack's alerts, the open ones first, each kind newest first.
 func (s *SourceWatchService) Alerts(ctx context.Context, limit int) ([]AlertView, error) {
 	if _, err := requireRoleOrSystem(ctx, regChangeReaders...); err != nil {
 		return nil, err

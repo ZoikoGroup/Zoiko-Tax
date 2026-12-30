@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { AlertDetail, DismissForm, RecordChangeForm } from '../src/pages/regchange/AlertDetail.tsx'
 import { ApprovalNote, Attention, CheckAnswer, CheckForm, PauseForm, SourceList, SourcesTable, Unreachable } from '../src/pages/regchange/SourceWatch.tsx'
 import {
-  alertChangeBody, alertEntries, automaticText, base64, checkBody, dismissalBody, EMPTY_ALERT_CHANGE, filterSources, isNew, latestCheckWarning, outcomeMeaning, PAGE_LIMIT, pauseBody, placesOf, readable,
+  ALERTS_SHOWN, alertChangeBody, alertEntries, automaticText, base64, checkBody, dismissalBody, EMPTY_ALERT_CHANGE, filterSources, isNew, latestCheckWarning, outcomeMeaning, PAGE_LIMIT, pauseBody, placesOf, readable,
   stateMeaning, wentBack, when,
 } from '../src/pages/regchange/sources.ts'
 
@@ -119,6 +119,19 @@ describe('source watch', () => {
     const one = list({ search: 'utah', place: '' })
     assert.ok(one.includes('Showing 1 of 3 sources') && one.includes('>Clear<') && !one.includes('Notice 741A'))
     assert.match(list({ search: 'nothing like it', place: '' }), /Showing 0 of 3 sources.*No source matches/)
+  })
+
+  test('a long watch list is shown whole, each source with its open alert', () => {
+    const sources = Array.from({ length: 178 }, (_, i) => ({ ...SOURCE, id: `source-${i}`, title: `Source ${i}`, openAlertId: `alert-${i}`, overdue: false }))
+    const alerts = sources.map((s) => ({ ...alertOf(check('CHECK_FAILED')), id: s.openAlertId, sourceId: s.id }))
+    assert.ok(ALERTS_SHOWN >= 2 * sources.length)
+    const all = html(SourceList, { sources, selected: null, onSelect: () => {} })
+    assert.ok(all.includes('Showing 178 of 178 sources'))
+    assert.equal(all.match(/Source \d+</g).length, 178)
+    const list = { pack: 'global-telecom', sources, asOf: AT }
+    const attention = html(Attention, { list, alerts, onOpenAlert: () => {}, onOpenSource: () => {} })
+    assert.ok(attention.includes('178 open alerts need a person'))
+    assert.equal(attention.match(/raised by/g).length, 178)
   })
 
   test('an alert lists every check with who made it', () => {

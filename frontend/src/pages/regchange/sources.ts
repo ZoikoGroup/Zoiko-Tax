@@ -144,8 +144,14 @@ export function pauseBody(s: WatchedSource, reason: string): S['SourcePauseReque
   return text === '' ? { invalid: 'Give the reason.' } : { expectedVersion: s.pauseVersion, paused: s.state !== 'SUSPENDED', reason: text }
 }
 
-/** The largest page or PDF the cell takes, in bytes: 2 MB. */
-export const PAGE_LIMIT = 2 * 1024 * 1024
+/**
+ * How many alerts the screen asks for: the most the cell lists. Open ones come
+ * first and a source has at most one, so every open one is among them.
+ */
+export const ALERTS_SHOWN = 500
+
+/** The largest page or PDF the cell takes, in bytes: 2.5 MB. */
+export const PAGE_LIMIT = 2.5 * 1024 * 1024
 
 /** Bytes as base64. In pieces, because one call takes only so many arguments. */
 export function base64(bytes: Uint8Array): string {
@@ -159,7 +165,7 @@ export function checkBody(found: Found, page: Uint8Array | null): S['SourceCheck
   if (found !== 'PAGE') return { found }
   if (page === null) return { invalid: 'Choose the page you saved.' }
   if (page.length === 0) return { invalid: 'That file is empty.' }
-  if (page.length > PAGE_LIMIT) return { invalid: 'That file is larger than 2 MB.' }
+  if (page.length > PAGE_LIMIT) return { invalid: 'That file is larger than 2.5 MB.' }
   return { found, page: base64(page) }
 }
 

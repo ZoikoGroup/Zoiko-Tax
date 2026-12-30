@@ -8,7 +8,7 @@ import { CheckFinding, Tag } from './finding'
 import { reasonOf } from './model'
 import { By, Who, type Names } from './people'
 import {
-  ALERT_STATUS, automaticText, checkBody, filterSources, FOUND, isFound, isNew, alertStory, NO_FILTER, NOT_APPROVED, NOT_CHECKED_NOW, outcomeMeaning, overdueText, pauseBody,
+  ALERT_STATUS, ALERTS_SHOWN, automaticText, checkBody, filterSources, FOUND, isFound, isNew, alertStory, NO_FILTER, NOT_APPROVED, NOT_CHECKED_NOW, outcomeMeaning, overdueText, pauseBody,
   NO_UPLOADS, placesOf, SAMPLES_ONLY, stateMeaning, unreachableText, when, type Found, type SourceAlert, type SourceCheckResult, type SourceFilter, type WatchedSource, type WatchedSourceList,
 } from './sources'
 
@@ -208,7 +208,7 @@ export const CheckForm = ({ source, official = false, onChecked }: { source: Wat
         </Field>
         {found === 'PAGE' ? (
           <Field label={source.format === 'PDF' ? 'Sample PDF' : 'Sample page'}
-            help={`${source.format === 'PDF' ? 'A .pdf' : 'An .html'} file written for testing, up to 2 MB.`}>
+            help={`${source.format === 'PDF' ? 'A .pdf' : 'An .html'} file written for testing, up to 2.5 MB.`}>
             <input key={picked} type="file" accept={source.format === 'PDF' ? '.pdf,application/pdf' : '.html,.htm,text/html'} onChange={(e) => { void pick(e.target.files?.[0]) }} />
           </Field>
         ) : null}
@@ -342,7 +342,7 @@ export const SourceWatch = ({ roles, names, onOpenChange }: {
   onOpenChange: (changeId: string) => void
 }) => {
   const sources = useLoad((signal) => ztax.listWatchedSources(signal), [])
-  const alerts = useLoad((signal) => ztax.listSourceAlerts({ limit: 100 }, signal), [])
+  const alerts = useLoad((signal) => ztax.listSourceAlerts({ limit: ALERTS_SHOWN }, signal), [])
   const [selected, setSelected] = useState<string | null>(null)
   const [opened, setOpened] = useState<string | null>(null)
   const shown = useKept(sources.load)

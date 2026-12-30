@@ -5783,7 +5783,7 @@ export interface paths {
          *     text, is `CHECK_FAILED`.
          *
          *     Only the sample pages and PDFs written for testing are accepted, up to
-         *     2 MB (2,097,152 bytes); any other is `400` and nothing is recorded,
+         *     2.5 MB (2,621,440 bytes); any other is `400` and nothing is recorded,
          *     because copies of official pages may not be kept until Legal agrees.
          *     Where the cell reads the official pages itself (`official` in the list),
          *     every uploaded page is `400`, so that a sample never mixes with them.
@@ -5838,8 +5838,9 @@ export interface paths {
          * The alerts raised by source checks
          * @description `OPERATOR`, `ANALYST` or `AUDITOR`.
          *
-         *     The watch list's alerts, newest first, open or closed, each with the
-         *     checks it rests on. A source has at most one open alert.
+         *     The watch list's alerts, the open ones first and then the closed ones,
+         *     each kind newest first, with the checks each rests on. A source has at
+         *     most one open alert.
          */
         get: operations["listSourceAlerts"];
         put?: never;

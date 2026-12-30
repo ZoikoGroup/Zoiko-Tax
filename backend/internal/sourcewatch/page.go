@@ -24,8 +24,9 @@ import (
 // footer or a second version of a section. A browser shows that too, so it is read
 // and compared like the rest.
 
-// MaxBytes is the largest page or file that is read: 2 MB.
-const MaxBytes = 2 << 20
+// MaxBytes is the largest page or file that is read: 2.5 MB. The largest
+// official file on the watch list, a chapter of the Minnesota statutes, has 2.37.
+const MaxBytes = 5 << 19
 
 // token is one piece of a page's content: a mark or a run of text. The flag keeps
 // text that spells a mark apart from the mark.

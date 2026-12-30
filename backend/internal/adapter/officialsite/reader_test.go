@@ -516,7 +516,7 @@ func TestSleepStopsWithTheCell(t *testing.T) {
 }
 
 func TestTheLimitIsNamedInWords(t *testing.T) {
-	for bytes, want := range map[int64]string{100: "100 bytes", 512 << 10: "512 KB", 2 << 20: "2 MB", 2<<20 + 1: strconv.Itoa(2<<20+1) + " bytes"} {
+	for bytes, want := range map[int64]string{100: "100 bytes", 512 << 10: "512 KB", 2 << 20: "2 MB", 5 << 19: "2.5 MB", 2<<20 + 1: strconv.Itoa(2<<20+1) + " bytes"} {
 		if got := size(bytes); got != want {
 			t.Errorf("%d = %q", bytes, got)
 		}

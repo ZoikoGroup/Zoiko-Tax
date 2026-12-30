@@ -305,7 +305,7 @@ func captured(r watch.Reading, official bool) sourcewatch.Capture {
 	if c.Problem == "" && c.Status == http.StatusOK {
 		switch {
 		case len(c.Body) > WatchPageLimit:
-			c.Problem = "the page is larger than 2 MB"
+			c.Problem = "the page is larger than 2.5 MB"
 		case official && isSample(c.Body):
 			c.Problem = "the page is one of the sample pages written for testing, not an official page"
 		case !official && !isSample(c.Body):

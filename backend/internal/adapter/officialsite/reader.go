@@ -442,6 +442,8 @@ func size(bytes int64) string {
 	switch {
 	case bytes >= 1<<20 && bytes%(1<<20) == 0:
 		return fmt.Sprintf("%d MB", bytes>>20)
+	case bytes >= 1<<20 && bytes%(1<<19) == 0:
+		return fmt.Sprintf("%d.5 MB", bytes>>20)
 	case bytes >= 1<<10 && bytes%(1<<10) == 0:
 		return fmt.Sprintf("%d KB", bytes>>10)
 	}
