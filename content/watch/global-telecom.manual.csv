@@ -17,3 +17,7 @@ us-ut-code-59-12-103,https://le.utah.gov/xcode/Title59/Chapter12/C59-12-S103_202
 us-wv-tsd-300,https://tax.wv.gov/Documents/TSD/tsd300.pdf,"The PDF is locked (encrypted), so its text cannot be read safely."
 us-wv-code-11-15-8,https://code.wvlegislature.gov/11-15-8/,"The website sends the system to a page of the FBI instead of the law, which is a refusal."
 us-wi-stat-77-52,https://docs.legis.wisconsin.gov/statutes/statutes/77/iii/52/2/ag/9,"From where the system ran, the name of the website could not be looked up."
+ch-vat-rates-development,https://www.estv.admin.ch/estv/en/home/value-added-tax/vat-rates-switzerland/mwst-steuersaetze-entwicklung.html,"The page is gone (error 404). The website has a page on the same subject, https://www.estv.admin.ch/en/development-swiss-vat-rates, but its text shows no rates."
+ca-bc-pst-telecom,https://www2.gov.bc.ca/gov/content/taxes/sales-taxes/pst/publications/telecommunication-services,"From where the system ran, the website did not answer."
+ca-bc-pst-small-business-guide,https://www2.gov.bc.ca/gov/content/taxes/sales-taxes/pst/publications/small-business-guide,"From where the system ran, the website did not answer."
+ca-qc-qst-basic-rules,https://www.revenuquebec.ca/en/businesses/consumption-taxes/gsthst-and-qst/basic-rules-for-applying-the-gsthst-and-qst/,The website refuses the system (error 403).
