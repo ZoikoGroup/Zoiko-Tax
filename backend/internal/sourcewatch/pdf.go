@@ -15,9 +15,10 @@ import (
 // is it all there, and does it show the expected text. What the file says is never
 // compared: that takes a person. As with a web page, every doubt is an error.
 //
-// The text is found only where a file spells it in plain letters, packed or not.
-// Many real PDFs number the letters of their own fonts instead. Such a file does
-// not show the expected text here, so its check fails; it does not pass.
+// The text is found where a file spells it in plain letters, packed or not, and
+// where it numbers the letters of its own fonts and says which is which
+// (pdffont.go). Any other file does not show the expected text here, so its check
+// fails; it does not pass.
 
 // maxPDFOpened bounds what the packed parts of one file may open to in all. A
 // small file can be made to open to gigabytes.
@@ -34,7 +35,11 @@ var (
 	pdfWhole = regexp.MustCompile(`/L[\x00\s]+([0-9]{1,10})`)
 	// pdfNotText marks the packed parts that hold no text a page shows.
 	pdfNotText = regexp.MustCompile(`/(XRef|ObjStm|Image|Metadata|Length1|Length2|Length3|FontFile[23]?|DecodeParms)\b`)
-	pdfFilter  = regexp.MustCompile(`/Filter[\x00\s]*\[?[\x00\s]*(/[A-Za-z0-9]+)([\x00\s]*/[A-Za-z0-9]+Decode)?`)
+	pdfObjStm  = regexp.MustCompile(`/ObjStm\b`)
+	// pdfPacked is where the objects begin in a part that packs several.
+	pdfPacked      = regexp.MustCompile(`/First[\x00\s]+([0-9]{1,9})`)
+	pdfDecodeParms = regexp.MustCompile(`/DecodeParms\b`)
+	pdfFilter      = regexp.MustCompile(`/Filter[\x00\s]*\[?[\x00\s]*(/[A-Za-z0-9]+)([\x00\s]*/[A-Za-z0-9]+Decode)?`)
 )
 
 // readPDF returns a page with the text the file shows, and no tokens.
@@ -81,14 +86,66 @@ func readPDF(body []byte) (page, error) {
 	return page{visible: text}, nil
 }
 
+// pdfPart is one stream of the file, still packed, with what stands before it.
+type pdfPart struct {
+	number      int
+	about, data []byte
+}
+
+// pdfFile opens the parts of a file. left is what they may still open to in all.
+type pdfFile struct {
+	opener io.ReadCloser
+	left   int64
+}
+
+// open unpacks a part. known is false for one packed in a way this check does not
+// read, such as a picture's.
+func (f *pdfFile) open(p pdfPart) (data []byte, known bool, err error) {
+	packed := pdfFilter.FindSubmatch(p.about)
+	if packed == nil {
+		return p.data, true, nil
+	}
+	if string(packed[1]) != "/FlateDecode" || len(packed[2]) > 0 {
+		return nil, false, nil
+	}
+	if f.opener == nil {
+		f.opener, err = zlib.NewReader(bytes.NewReader(p.data))
+	} else {
+		err = f.opener.(zlib.Resetter).Reset(bytes.NewReader(p.data), nil)
+	}
+	if err == nil {
+		data, err = io.ReadAll(io.LimitReader(f.opener, f.left+1))
+	}
+	if err != nil {
+		return nil, true, errors.New("a part of it is damaged")
+	}
+	if f.left -= int64(len(data)); f.left < 0 {
+		return nil, true, errors.New("it unpacks to more than this check reads")
+	}
+	return data, true, nil
+}
+
 // pdfText is the text the file's parts show, spacing collapsed. It passes over
-// the file once.
+// the file once to find the parts, and once over what they hold.
 func pdfText(body []byte) (string, error) {
 	var (
 		out    strings.Builder
-		opener io.ReadCloser
-		left   = int64(maxPDFOpened)
+		file   = pdfFile{left: maxPDFOpened}
+		parts  []pdfPart
+		places = map[int]int{}
 	)
+	objects := newPDFObjects(func(number int) ([]byte, error) {
+		at, ok := places[number]
+		if !ok {
+			return nil, errCutOff
+		}
+		data, known, err := file.open(parts[at])
+		if err == nil && !known {
+			err = errors.New("it is packed in a way this check does not read")
+		}
+		return data, err
+	})
+	began := 0
 	for from := 0; ; {
 		i := bytes.Index(body[from:], []byte("stream"))
 		if i < 0 {
@@ -111,40 +168,56 @@ func pdfText(body []byte) (string, error) {
 			about = about[o:]
 		}
 		part := body[data : data+size]
+		number := objects.add(body[began:word])
 		from = data + size + len("endstream")
+		began = from
 		part = bytes.TrimPrefix(bytes.TrimPrefix(part, []byte("\r")), []byte("\n"))
-		if pdfNotText.Match(about) {
+		places[number] = len(parts)
+		parts = append(parts, pdfPart{number: number, about: about, data: part})
+	}
+	objects.add(body[began:])
+	for _, p := range parts {
+		if first := pdfPacked.FindSubmatch(p.about); first != nil && pdfObjStm.Match(p.about) && !pdfDecodeParms.Match(p.about) {
+			data, known, err := file.open(p)
+			if err != nil {
+				return "", err
+			}
+			if at, err := strconv.Atoi(string(first[1])); known && err == nil {
+				objects.addPacked(data, at)
+			}
+		}
+	}
+	fonts, err := objects.owners()
+	if err != nil {
+		return "", err
+	}
+	for _, p := range parts {
+		if pdfNotText.Match(p.about) {
 			continue
 		}
-		if f := pdfFilter.FindSubmatch(about); f != nil {
-			if string(f[1]) != "/FlateDecode" || len(f[2]) > 0 {
-				continue
-			}
-			var err error
-			if opener == nil {
-				opener, err = zlib.NewReader(bytes.NewReader(part))
-			} else {
-				err = opener.(zlib.Resetter).Reset(bytes.NewReader(part), nil)
-			}
-			if err == nil {
-				part, err = io.ReadAll(io.LimitReader(opener, left+1))
-			}
-			if err != nil {
-				return "", errors.New("a part of it is damaged")
-			}
-			if left -= int64(len(part)); left < 0 {
-				return "", errors.New("it unpacks to more than this check reads")
-			}
+		data, known, err := file.open(p)
+		if err != nil {
+			return "", err
 		}
-		showText(&out, part)
+		if known {
+			showText(&out, data, fonts[p.number])
+		}
 	}
 	return strings.Join(strings.Fields(out.String()), " "), nil
 }
 
 // showText adds the text a part of a page draws: the strings given to an operator
-// that shows them, between BT and ET. It passes over the part once.
-func showText(out *strings.Builder, src []byte) {
-	var pending strings.Builder
+// that shows them, between BT and ET, in the font set for them. It passes over the
+// part once.
+func showText(out *strings.Builder, src []byte, fonts pdfFonts) {
+	var (
+		pending strings.Builder
+		spelled []byte
+		name    string
+		font    *pdfFont
+		// kept is the fonts to go back to, one for each q without its Q.
+		kept []*pdfFont
+	)
 	drawing := false
 	for i := 0; i < len(src); {
 		c := src[i]
@@ -154,20 +227,19 @@ func showText(out *strings.Builder, src []byte) {
 				i++
 			}
 		case c == '(':
-			i = literal(&pending, src, i+1)
+			spelled, i = literal(spelled[:0], src, i+1)
+			font.write(&pending, spelled)
 		case c == '<' && i+1 < len(src) && src[i+1] != '<':
 			n := bytes.IndexByte(src[i:], '>')
 			if n < 0 {
 				return
 			}
-			spelled := strings.Join(strings.Fields(string(src[i+1:i+n])), "")
-			if len(spelled)%2 == 1 {
-				spelled += "0"
+			digits := strings.Join(strings.Fields(string(src[i+1:i+n])), "")
+			if len(digits)%2 == 1 {
+				digits += "0"
 			}
-			if letters, err := hex.DecodeString(spelled); err == nil {
-				for _, l := range letters {
-					pending.WriteRune(rune(l))
-				}
+			if letters, err := hex.DecodeString(digits); err == nil {
+				font.write(&pending, letters)
 			}
 			i += n + 1
 		case strings.IndexByte(pdfSpace+"[]<>{})", c) >= 0:
@@ -186,12 +258,25 @@ func showText(out *strings.Builder, src []byte) {
 					out.WriteByte(' ')
 				}
 				pending.Reset()
+			case "Tf":
+				font = fonts[name]
+				pending.Reset()
+			case "q":
+				kept = append(kept, font)
+				pending.Reset()
+			case "Q":
+				if len(kept) > 0 {
+					font, kept = kept[len(kept)-1], kept[:len(kept)-1]
+				}
+				pending.Reset()
 			default:
 				// In a list of strings, a number well below zero is a gap as wide
 				// as a space. Any other word is not one that shows text.
 				if strings.Trim(word, "+-.0123456789") != "" {
 					if c != '/' {
 						pending.Reset()
+					} else {
+						name = word[1:]
 					}
 				} else if n, _, _ := strings.Cut(word, "."); len(n) > 4 || len(n) == 4 && n[0] == '-' && n[1] >= '2' {
 					pending.WriteByte(' ')
@@ -201,9 +286,9 @@ func showText(out *strings.Builder, src []byte) {
 	}
 }
 
-// literal reads a string in brackets from after its first bracket, and returns
-// where it ends.
-func literal(out *strings.Builder, src []byte, i int) int {
+// literal adds the bytes of a string in brackets, read from after its first
+// bracket, and returns them with where it ends.
+func literal(out, src []byte, i int) ([]byte, int) {
 	for depth := 1; i < len(src); i++ {
 		c := src[i]
 		switch c {
@@ -211,11 +296,11 @@ func literal(out *strings.Builder, src []byte, i int) int {
 			depth++
 		case ')':
 			if depth--; depth == 0 {
-				return i + 1
+				return out, i + 1
 			}
 		case '\\':
 			if i++; i >= len(src) {
-				return i
+				return out, i
 			}
 			switch c = src[i]; {
 			case c >= '0' && c <= '7':
@@ -226,7 +311,7 @@ func literal(out *strings.Builder, src []byte, i int) int {
 				i--
 				c = byte(n & 0xff)
 			case strings.IndexByte("nrtbf", c) >= 0:
-				c = ' '
+				c = "\n\r\t\b\f"[strings.IndexByte("nrtbf", c)]
 			case c == '\r' || c == '\n':
 				if c == '\r' && i+1 < len(src) && src[i+1] == '\n' {
 					i++
@@ -234,7 +319,7 @@ func literal(out *strings.Builder, src []byte, i int) int {
 				continue
 			}
 		}
-		out.WriteRune(rune(c))
+		out = append(out, c)
 	}
-	return i
+	return out, i
 }
