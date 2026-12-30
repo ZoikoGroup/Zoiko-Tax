@@ -74,6 +74,9 @@ func (s *survey) look(n *html.Node) {
 }
 
 func (s *survey) element(n *html.Node) {
+	if len(n.Attr) == 0 && n.Data != "title" && n.Data != "h1" && n.Data != "style" {
+		return // the other signs are all in attributes
+	}
 	for _, name := range []string{"aria-controls", "commandfor", "data-bs-target", "data-target", "popovertarget"} {
 		for _, id := range strings.Fields(value(n, name)) {
 			s.opened[strings.TrimPrefix(id, "#")] = true
