@@ -17227,7 +17227,7 @@ type WatchedSourceList struct {
 	// Note A name, citation, reference or note of the watch list, or the fixed words a check ends with.
 	Note *SourceWatchText `json:"note,omitempty"`
 
-	// Official True when the cell reads the official pages themselves, which only a developer's own machine may be set to. Absent when it does not.
+	// Official True when the cell reads the official pages themselves for this tenant, which is off unless it is allowed by name. Absent when it does not.
 	Official *bool `json:"official,omitempty"`
 
 	// Pack A name, citation, reference or note of the watch list, or the fixed words a check ends with.

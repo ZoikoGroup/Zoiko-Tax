@@ -5785,8 +5785,9 @@ export interface paths {
          *     Only the sample pages and PDFs written for testing are accepted, up to
          *     2.5 MB (2,621,440 bytes); any other is `400` and nothing is recorded,
          *     because copies of official pages may not be kept until Legal agrees.
-         *     Where the cell reads the official pages itself (`official` in the list),
-         *     every uploaded page is `400`, so that a sample never mixes with them.
+         *     Where the cell reads the official pages itself for this tenant (`official`
+         *     in the list), every uploaded page is `400`, so that a sample never mixes
+         *     with them.
          *
          *     **Idempotent on the `Idempotency-Key`**: the same key and request return
          *     the check with `200`; the same key with a different request is
@@ -13614,7 +13615,7 @@ export interface components {
             asOf: components["schemas"]["Timestamp"];
             /** @description Whether the cell checks these sources itself. It reads a test website unless `official` is true. */
             automatic: boolean;
-            /** @description True when the cell reads the official pages themselves, which only a developer's own machine may be set to. Absent when it does not. */
+            /** @description True when the cell reads the official pages themselves for this tenant, which is off unless it is allowed by name. Absent when it does not. */
             official?: boolean;
             /**
              * Format: int32

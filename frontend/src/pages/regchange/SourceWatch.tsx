@@ -14,8 +14,8 @@ import {
 
 // The source watch (ZTAX-CONT-REQ-0018, -0019): the official pages behind the tax
 // rules, when each was last read, and the alerts checks raised. A person uploads
-// the page they found, or the system reads a test website or, on a developer's own
-// machine, the official pages on its schedule.
+// the page they found, or the system reads a test website or the official pages on
+// its schedule, for the tenants it is set to do that for.
 
 /** Says that the list is not approved, whenever it is not. */
 export const ApprovalNote = ({ list }: { list: WatchedSourceList }) => list.pack === undefined || list.approved ? null : (

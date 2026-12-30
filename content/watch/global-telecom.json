@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "pack": "global-telecom",
   "approved": false,
-  "note": "PLACEHOLDER, NOT APPROVED BY THE TAX LEAD. The limits, the priorities and the choice of sources are for a local trial. No official website is read unless a developer switches that on for their own laptop. Each expected text is written the way the system read it on the official page. For the sources in global-telecom.manual.csv, which the system cannot read, it has not been checked on the page. Where the address the rules cite could not be read and another official one could, global-telecom.replaced.csv names both.",
+  "note": "PLACEHOLDER, NOT APPROVED BY THE TAX LEAD. The limits, the priorities and the choice of sources are for a trial. No official website is read unless that is switched on, by name, for a developer's laptop or for a hosted server. Each expected text is written the way the system read it on the official page. For the sources in global-telecom.manual.csv, which the system cannot read, it has not been checked on the page. Where the address the rules cite could not be read and another official one could, global-telecom.replaced.csv names both.",
   "limits": {
     "P0": { "everyDays": 1, "graceDays": 1 },
     "P1": { "everyDays": 7, "graceDays": 7 },
