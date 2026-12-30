@@ -44,3 +44,16 @@ us-mo-telecom-tax-matrix,https://dor.mo.gov/taxation/business/documents/Telecomm
 us-mo-sales-use-tax,https://dor.mo.gov/business/sales/,The website refuses the system (error 403).
 us-ms-sales-tax-rates,https://www.dor.ms.gov/business/sales-use-tax/sales-tax-rates,The website refuses the system (error 403).
 us-mt-general-sales-tax,https://mtrevenue.gov/taxes/general-sales-tax,"The website's robots.txt is on another website, so it is not known whether programs may read this page."
+us-nh-communications-tax-faq,https://www.revenue.nh.gov/faq/communication-services.htm,The website refuses the system (error 403).
+us-nh-general-faq,https://revenue.nh.gov/resource-center/frequently-asked-questions/general-information,The website refuses the system (error 403).
+us-nj-sales-use-tax-act,https://nj.gov/treasury/taxation/pdf/amend_sales_use.pdf,"The PDF is locked (encrypted), so its text cannot be read safely."
+us-nv-nac-372,https://www.leg.state.nv.us/nac/nac-372.html,The website refuses the system (error 403).
+us-ok-statutes-title-68,https://www.oklegislature.gov/OK_Statutes/CompleteTitles/os68.pdf,The website's robots.txt says that programs may not read this page.
+us-ri-sales-use-tax,https://tax.ri.gov/tax-sections/sales-excise-taxes/sales-use-tax,The website refuses the system (error 403).
+us-sc-policy-manual-17,https://www.dor.sc.gov/sites/dor/files/Documents/Policy%20Manuals/Chapter%2017%20-%20Communications.pdf,"The PDF is locked (encrypted), so its text cannot be read safely."
+us-tn-telecom-tax,https://www.tn.gov/revenue/taxes/sales-and-use-tax/television-and-telecommunications-tax.html,"From where the system ran, the website did not answer."
+us-tn-notice-2002-rate-change,https://tn.gov/content/dam/tn/revenue/documents/notices/sales/2002tvratechg.pdf,"From where the system ran, the website did not answer."
+us-tn-support-360058139672,https://revenue.support.tn.gov/hc/en-us/articles/360058139672,The website refuses the system (error 403).
+us-tn-sales-use-tax,https://www.tn.gov/revenue/taxes/sales-and-use-tax,"From where the system ran, the website did not answer."
+us-wi-pub-201,https://www.revenue.wi.gov/DOR%20Publications/pb201.pdf,"From where the system ran, the website did not answer."
+us-wi-stat-77-52-2-ag-2,https://docs.legis.wisconsin.gov/statutes/statutes/77/iii/52/2/ag/2,"From where the system ran, the name of the website could not be looked up."

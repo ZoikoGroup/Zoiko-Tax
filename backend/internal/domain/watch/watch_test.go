@@ -165,16 +165,10 @@ func TestEverySourceIsCitedByTheRulesItNames(t *testing.T) {
 		}
 	}
 
-	// Every other link is on the list of those left out, with the reason.
-	for _, row := range table(t, "left-out", "url", "rules", "reason") {
-		if covered[row[0]] != "" || links[row[0]] == nil || row[2] == "" {
-			t.Errorf("left out, and watched, not cited or with no reason: %v", row)
-		}
-		covered[row[0]] = "left out"
-	}
+	// No link of the rules is left out.
 	for link := range links {
 		if covered[link] == "" {
-			t.Errorf("%s is cited, and neither watched nor listed as left out", link)
+			t.Errorf("%s is cited, and not watched", link)
 		}
 	}
 }
