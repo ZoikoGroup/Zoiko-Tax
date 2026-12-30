@@ -107,7 +107,11 @@ func TestAPDFWithLettersNobodyNames(t *testing.T) {
 
 // Files made to lead from part to part are read soon or refused soon.
 func TestAPDFMadeToBeTangled(t *testing.T) {
-	const most = 10 * time.Second
+	// The race detector is given what it is given for the largest page.
+	most := 10 * time.Second
+	if raceDetector {
+		most = 40 * time.Second
+	}
 	many := func(n int, each string) string { return strings.Repeat(each, n) }
 	// Each page names the same long list of fonts, or a long list of its own parts.
 	pages := []string{"<< /Font << " + many(40_000, "/F1 3 0 R ") + " >> >>", stream("", numbers), wideFont, stream("", table(runs)), "[" + many(40_000, "2 0 R ") + "]"}
