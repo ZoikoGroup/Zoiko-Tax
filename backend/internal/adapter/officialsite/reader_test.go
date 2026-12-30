@@ -421,6 +421,9 @@ func TestAPrivateAddressIsNeverContacted(t *testing.T) {
 		"8.8.8.8:443": true, "[2606:4700::1111]:443": true,
 		"127.0.0.1:443": false, "[::1]:443": false, "10.1.2.3:443": false, "172.18.0.4:443": false, "192.168.65.254:443": false, "100.64.0.1:443": false,
 		"169.254.169.254:443": false, "0.0.0.0:443": false, "[::ffff:127.0.0.1]:443": false, "[fd00::1]:443": false, "[fe80::1]:443": false, "nonsense": false,
+		// NAT64 is judged by the IPv4 address in it.
+		"[64:ff9b::808:808]:443": true, "[64:ff9b::a01:203]:443": false, "[64:ff9b::7f00:1]:443": false, "[64:ff9b::a9fe:a9fe]:443": false,
+		"[64:ff9b:1::808:808]:443": false,
 	} {
 		if got := onlyPublic(address) == nil; got != ok {
 			t.Errorf("%s allowed = %v", address, got)

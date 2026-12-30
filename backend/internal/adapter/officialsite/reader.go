@@ -165,10 +165,28 @@ func sleep(ctx context.Context, d time.Duration) error {
 // address that is not a public one, whatever name led to it.
 func onlyPublic(address string) error {
 	at, err := netip.ParseAddrPort(address)
-	if err != nil || webhook.Forbidden(at.Addr()) {
+	if err != nil || localNAT64.Contains(at.Addr()) || webhook.Forbidden(behindNAT64(at.Addr())) {
 		return errNotPublic
 	}
 	return nil
+}
+
+// nat64 is how a network without IPv4 writes the IPv4 address of a website that
+// has no other (RFC 6052). The last four bytes are that address.
+var nat64 = netip.MustParsePrefix("64:ff9b::/96")
+
+// localNAT64 is the same for a network's own use (RFC 8215). Where the IPv4
+// address stands in it is that network's choice, so none is read out of it.
+var localNAT64 = netip.MustParsePrefix("64:ff9b:1::/48")
+
+// behindNAT64 is the IPv4 address a NAT64 address leads to, which is the one to
+// judge: it may be a private one too. Any other address is returned as it is.
+func behindNAT64(ip netip.Addr) netip.Addr {
+	if !nat64.Contains(ip) {
+		return ip
+	}
+	b := ip.As16()
+	return netip.AddrFrom4([4]byte(b[12:]))
 }
 
 func hostOf(u *url.URL) string { return strings.ToLower(u.Hostname()) }
