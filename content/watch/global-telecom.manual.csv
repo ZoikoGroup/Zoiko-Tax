@@ -1,0 +1,19 @@
+source,address,reason
+us-ny-tax-186-e,https://www.nysenate.gov/legislation/laws/TAX/186-E,The website refuses the system (error 403).
+us-hi-tax-facts-37-1,https://files.hawaii.gov/tax/legal/taxfacts/tf2025-37-1.pdf,The website refuses the system (error 403).
+us-il-ilcs-35-630-3,https://lig.ilga.gov/legislation/ilcs/documents/003506300K3.htm,"From where the system ran, the website dropped the connection before it answered. So did ilga.gov."
+us-in-bulletin-51t,https://www.in.gov/dor/files/sib51t.pdf,"From where the system ran, the website dropped the connection before it answered."
+us-ks-notice-15-02,https://www.ksrevenue.gov/taxnotices/notice15-02.pdf,"From where the system ran, the website dropped the connection before it answered."
+us-ma-tir-09-11,https://www.mass.gov/technical-information-release/tir-09-11-change-in-rate-scope-and-computation-of-salesuse-taxes,The website refuses the system (error 403).
+us-nh-rsa-82-a-3,https://gc.nh.gov/rsa/html/V/82-A/82-A-3.htm,The website refuses the system (error 403).
+us-nh-rsa-82-a-4,https://www.gc.nh.gov/rsa/html/V/82-A/82-A-4.htm,The website refuses the system (error 403).
+us-ny-tax-1105,https://www.nysenate.gov/legislation/laws/TAX/1105,The website refuses the system (error 403).
+us-ny-tax-1109,https://www.nysenate.gov/legislation/laws/TAX/1109,The website refuses the system (error 403).
+us-oh-rc-5739-01,https://codes.ohio.gov/ohio-revised-code/section-5739.01,"From where the system ran, the website dropped the connection before it answered."
+us-oh-rc-5739-02,https://codes.ohio.gov/ohio-revised-code/section-5739.02,"From where the system ran, the website dropped the connection before it answered."
+us-pa-code-61-60-20,https://www.pacodeandbulletin.gov/secure/pacode/data/061/chapter60/s60.20.html,The website's robots.txt says that programs may not read this page.
+us-ri-laws-44-13-4,https://webserver.rilegislature.gov/Statutes/TITLE44/44-13/44-13-4.htm,"From where the system ran, the website dropped the connection before it answered."
+us-ut-code-59-12-103,https://le.utah.gov/xcode/Title59/Chapter12/C59-12-S103_2026050620260701.pdf,"From where the system ran, the website dropped the connection before it answered. The address also names one dated version of the section, so a later version would be at another address."
+us-wv-tsd-300,https://tax.wv.gov/Documents/TSD/tsd300.pdf,"The PDF is locked (encrypted), so its text cannot be read safely."
+us-wv-code-11-15-8,https://code.wvlegislature.gov/11-15-8/,"The website sends the system to a page of the FBI instead of the law, which is a refusal."
+us-wi-stat-77-52,https://docs.legis.wisconsin.gov/statutes/statutes/77/iii/52/2/ag/9,"From where the system ran, the name of the website could not be looked up."

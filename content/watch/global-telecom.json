@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "pack": "global-telecom",
   "approved": false,
-  "note": "PLACEHOLDER, NOT APPROVED BY THE TAX LEAD. The limits, the priorities and the choice of sources are for a local trial with sample pages written by Zoiko. No official website is read unless a developer switches that on for their own laptop. Each expected text is a number the rules cite and has not been checked on the official page, except six that are written the way the system reads the official page: Maryland 11-101, 11-104 and COMAR 03.06.01.40, Louisiana 25-007, Minnesota 26-04 and Vermont TB-49.",
+  "note": "PLACEHOLDER, NOT APPROVED BY THE TAX LEAD. The limits, the priorities and the choice of sources are for a local trial. No official website is read unless a developer switches that on for their own laptop. Each expected text is written the way the system read it on the official page. For the sources in global-telecom.manual.csv, which the system cannot read, it has not been checked on the page. Where the address the rules cite could not be read and another official one could, global-telecom.replaced.csv names both.",
   "limits": {
     "P0": { "everyDays": 1, "graceDays": 1 },
     "P1": { "everyDays": 7, "graceDays": 7 },
@@ -368,7 +368,7 @@
       "jurisdiction": "US-NE",
       "url": "https://revenue.nebraska.gov/sites/default/files/doc/legal/regs/1-065.pdf",
       "format": "PDF",
-      "mustContain": "1-065",
+      "mustContain": "065.01",
       "rules": ["us-ne.sales-telecom"],
       "priority": "P1",
       "owner": "NOT ASSIGNED"
@@ -433,7 +433,7 @@
       "jurisdiction": "US-ND",
       "url": "https://ndlegis.gov/cencode/t57c39-2.pdf",
       "format": "PDF",
-      "mustContain": "57-39.2",
+      "mustContain": "57 - 39.2",
       "rules": ["us-nd.sales-telecom", "us-nd.sales-goods"],
       "priority": "P1",
       "owner": "NOT ASSIGNED"
@@ -623,10 +623,10 @@
     {
       "id": "us-wa-rcw-82-08-020",
       "title": "Washington: RCW 82.08.020",
-      "authority": "app.leg.wa.gov",
+      "authority": "lawfilesext.leg.wa.gov",
       "citation": "RCW 82.08.020",
       "jurisdiction": "US-WA",
-      "url": "https://app.leg.wa.gov/RCW/default.aspx?cite=82.08.020",
+      "url": "https://lawfilesext.leg.wa.gov/Law/RCW/RCW%20%2082%20%20TITLE/RCW%20%2082%20.%2008%20%20CHAPTER/RCW%20%2082%20.%2008%20.020.htm",
       "format": "HTML",
       "mustContain": "82.08.020",
       "rules": ["us-wa.sales-telecom", "us-wa.sales-goods"],
@@ -636,10 +636,10 @@
     {
       "id": "us-wa-wac-458-20-245",
       "title": "Washington: WAC 458-20-245",
-      "authority": "app.leg.wa.gov",
+      "authority": "lawfilesext.leg.wa.gov",
       "citation": "WAC 458-20-245",
       "jurisdiction": "US-WA",
-      "url": "https://app.leg.wa.gov/wac/default.aspx?cite=458-20-245",
+      "url": "https://lawfilesext.leg.wa.gov/Law/WAC/WAC%20458%20%20TITLE/WAC%20458%20-%2020%20%20CHAPTER/WAC%20458%20-%2020%20-245.htm",
       "format": "HTML",
       "mustContain": "458-20-245",
       "rules": ["us-wa.sales-telecom"],
