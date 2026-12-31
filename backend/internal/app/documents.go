@@ -513,6 +513,13 @@ func (s *DocumentService) decidedTax(ctx context.Context, decisionID id.Decision
 	if err != nil {
 		return nil, err
 	}
+	// A refused decision posted nothing. The figures its evidence keeps from
+	// before the refusal explain it; they are not tax anybody may bill
+	// (ZTAX-EXC-2026-0010).
+	if d.Record.Outcome.Refused() {
+		return nil, errs.Invalid("lines.taxes.decision", errs.ReasonInvalidValue,
+			fmt.Sprintf("Decision %s was refused (%s), so it has no tax to present; bill a decision that resolved.", decisionID, d.Record.Outcome))
+	}
 	history, err := s.det.decisions.History(ctx, d.Record.BusinessKey)
 	if err != nil {
 		return nil, err

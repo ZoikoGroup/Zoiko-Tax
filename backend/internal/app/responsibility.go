@@ -39,9 +39,10 @@ func (s *DeterminationService) WithResponsibility(r port.ResponsibilityRepositor
 
 // decideResponsibility records the five-role decision for every levy of a
 // committed document decision. A decision with no document, or no levies,
-// records nothing.
+// records nothing; nor does a refused decision, even where some of its items
+// resolved, because a refusal has no fiscal effect (ZTAX-EXC-2026-0010).
 func (s *DeterminationService) decideResponsibility(ctx context.Context, b *rule.Bundle, d evidence.Decision) error {
-	if s.responsibility == nil || s.fiscal == nil {
+	if s.responsibility == nil || s.fiscal == nil || d.Result.Outcome.Refused() {
 		return nil
 	}
 	doc, res := d.Envelope.Document, d.Result.Document

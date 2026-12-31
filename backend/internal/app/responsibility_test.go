@@ -301,3 +301,30 @@ func TestTwoResellersConflictRatherThanOneBeingPicked(t *testing.T) {
 		}
 	}
 }
+
+// ZTAX-EXC-2026-0010: a refused document decision has no fiscal effect, so it
+// records no responsibility. Today the engine evaluates components only for a
+// document that resolved whole, so a refusal reaches decideResponsibility with
+// none; the outcome check there holds the rule if that ever changes. This test
+// pins the observable behaviour: one uncovered line refuses the document, and
+// nothing is recorded for the line that would have resolved.
+func TestARefusedDocumentDecidesNoResponsibility(t *testing.T) {
+	h, repo := responsibilityHarness(t)
+	doc := sectionSeven(t, "40.00")
+	doc.Lines = append(doc.Lines, taxation.Line{Key: "L2", SKU: "SAT-1", Amount: usd(t, "20.00"),
+		Parts: []taxation.Part{{Key: "sat", Service: "SATELLITE_CONNECTIVITY", Amount: usd(t, "20.00")}}})
+	s, err := h.svc.Commit(as(security.RoleOperator), documentCommit("resp-refused", doc))
+	if err != nil || s.ResultRef == nil {
+		t.Fatalf("commit: %v %d %s", err, s.Status, s.Body)
+	}
+	rd, err := h.svc.Decision(as(security.RoleAuditor), *s.ResultRef)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rd.Result.Outcome.Refused() {
+		t.Fatalf("precondition: outcome %s, want a refusal", rd.Result.Outcome)
+	}
+	if len(repo.rows) != 0 {
+		t.Fatalf("a refused decision recorded %d responsibility decisions", len(repo.rows))
+	}
+}
