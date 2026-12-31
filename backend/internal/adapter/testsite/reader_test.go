@@ -171,7 +171,7 @@ func TestReadingAPDF(t *testing.T) {
 }
 
 func TestTheLimitIsNamedInWords(t *testing.T) {
-	for bytes, want := range map[int64]string{100: "100 bytes", 2 << 20: "2 MB", 2<<20 + 1: "2097153 bytes"} {
+	for bytes, want := range map[int64]string{100: "100 bytes", 2 << 20: "2 MB", 5 << 19: "2.5 MB", 2<<20 + 1: "2097153 bytes"} {
 		if got := size(bytes); got != want {
 			t.Errorf("%d = %q", bytes, got)
 		}

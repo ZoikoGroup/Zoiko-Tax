@@ -74,8 +74,10 @@ const (
 	whereWatchCheckIntake = ` AND intake_key = $2`
 	whereWatchCheckOf     = ` AND pack_id = $2 AND source_id = $3 ORDER BY checked_at DESC, check_id DESC LIMIT $4`
 	whereWatchAlertID     = ` AND a.alert_id = $2`
-	whereWatchAlertRecent = ` AND a.pack_id = $2 ORDER BY a.opened_at DESC, a.alert_id DESC LIMIT $3`
-	whereWatchAlertOpen   = ` AND a.pack_id = $2 AND ($3 = '' OR a.source_id = $3) AND NOT EXISTS (
+	whereWatchAlertRecent = ` AND a.pack_id = $2 ORDER BY EXISTS (
+		SELECT 1 FROM ztax.source_watch_alert_event e WHERE e.tenant_id = a.tenant_id AND e.alert_id = a.alert_id
+		AND e.kind IN ('CHANGE_RECORDED', 'DISMISSED')), a.opened_at DESC, a.alert_id DESC LIMIT $3`
+	whereWatchAlertOpen = ` AND a.pack_id = $2 AND ($3 = '' OR a.source_id = $3) AND NOT EXISTS (
 		SELECT 1 FROM ztax.source_watch_alert_event e WHERE e.tenant_id = a.tenant_id AND e.alert_id = a.alert_id
 		AND e.kind IN ('CHANGE_RECORDED', 'DISMISSED')) ORDER BY a.opened_at DESC, a.alert_id DESC`
 )
@@ -419,7 +421,8 @@ func (r *SourceWatchRepo) OpenAlerts(ctx context.Context, pack string) ([]watch.
 	return r.readAlerts(ctx, whereWatchAlertOpen, pack, "")
 }
 
-// Alerts returns a pack's most recent alerts.
+// Alerts returns a pack's open alerts and then its most recent closed ones, so that
+// closed ones never push an open one off a list with a limit.
 func (r *SourceWatchRepo) Alerts(ctx context.Context, pack string, limit int) ([]watch.Alert, error) {
 	return r.readAlerts(ctx, whereWatchAlertRecent, pack, watchLimit(limit))
 }

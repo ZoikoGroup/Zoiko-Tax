@@ -28,6 +28,7 @@ import (
 	adapterevidence "github.com/zoikogroup/zoikotax/backend/internal/adapter/evidence"
 	"github.com/zoikogroup/zoikotax/backend/internal/adapter/gateway"
 	"github.com/zoikogroup/zoikotax/backend/internal/adapter/mailer"
+	"github.com/zoikogroup/zoikotax/backend/internal/adapter/officialsite"
 	"github.com/zoikogroup/zoikotax/backend/internal/adapter/postgres"
 	"github.com/zoikogroup/zoikotax/backend/internal/adapter/testsite"
 	"github.com/zoikogroup/zoikotax/backend/internal/app"
@@ -208,7 +209,7 @@ func run() error {
 		return err
 	}
 	router.SourceWatch = app.NewSourceWatchService(watchList, store.SourceWatch(), router.RegulatoryChanges, store, clk, ids)
-	if err := startSourceWatcher(ctx, cfg, router.SourceWatch, store, log); err != nil {
+	if err := startSourceWatcher(ctx, cfg, watchList, router.SourceWatch, store, clk, log); err != nil {
 		return err
 	}
 	if router.Determination != nil {
@@ -727,20 +728,23 @@ func loadWatchList(cfg config.Config, log *slog.Logger) (watch.List, error) {
 }
 
 // startSourceWatcher checks the watched sources on their schedule until ctx ends,
-// when ZTAX_WATCH_AUTO turns it on. It reads the test website and no other. Every
-// replica may run one: a source is read by one of them at a time. A site or tenant
-// it cannot use stops the process, because a cell that started without the
-// watcher it was told to run would only look watched.
-func startSourceWatcher(ctx context.Context, cfg config.Config, svc *app.SourceWatchService, store *postgres.Store, log *slog.Logger) error {
+// when ZTAX_WATCH_AUTO turns it on. It reads the test website, or with
+// ZTAX_WATCH_AUTO_OFFICIAL the official pages on the watch list. Every replica may
+// run one: a source of the test website is read by one of them at a time, and the
+// official websites are read by one server at a time, whatever the source. A
+// site or tenant it cannot use stops the process, because a cell that started
+// without the watcher it was told to run would only look watched.
+func startSourceWatcher(ctx context.Context, cfg config.Config, list watch.List, svc *app.SourceWatchService, store *postgres.Store,
+	clk clock.Clock, log *slog.Logger) error {
 	if !cfg.WatchAuto {
 		log.Info("automatic source watch is off; people check the sources")
 		return nil
 	}
-	reader, err := testsite.New(cfg.WatchAutoSite, app.WatchPageLimit, testsite.Timeout)
+	reader, err := sourceReader(cfg, list, clk)
 	if err != nil {
-		return fmt.Errorf("ZTAX_WATCH_AUTO_SITE: %w", err)
+		return err
 	}
-	auto := app.AutomaticWatch{Poll: cfg.WatchAutoInterval, TrialEvery: cfg.WatchAutoTrialEvery}
+	auto := app.AutomaticWatch{Poll: cfg.WatchAutoInterval, TrialEvery: cfg.WatchAutoTrialEvery, Official: cfg.WatchAutoOfficial}
 	for _, slug := range cfg.WatchAutoTenants {
 		t, err := store.Tenants().BySlug(ctx, slug)
 		if err != nil {
@@ -751,13 +755,57 @@ func startSourceWatcher(ctx context.Context, cfg config.Config, svc *app.SourceW
 		}
 	}
 	w := app.NewSourceWatcher(svc.WithAutomatic(auto), store.Tenants(), reader, cfg.Cell)
-	go runSourceWatcher(ctx, w, cfg.WatchAutoInterval, log)
+	if err := w.Ready(ctx); err != nil {
+		return fmt.Errorf("ZTAX_WATCH_AUTO_TENANTS: %w", err)
+	}
+	if cfg.WatchAutoOfficial {
+		go runSourceWatcher(ctx, oneServer(store, w.Work), cfg.WatchAutoInterval, log)
+		log.Warn("automatic source watch is on; it READS THE OFFICIAL WEBSITES on the watch list", "pack", list.Pack,
+			"sources", len(list.Sources), "tenants", len(auto.Tenants), "interval", cfg.WatchAutoInterval.String(),
+			"hosted", cfg.WatchAutoOfficialHosted)
+		return nil
+	}
+	go runSourceWatcher(ctx, w.Work, cfg.WatchAutoInterval, log)
 	log.Warn("automatic source watch is on; it reads a test website only", "site", cfg.WatchAutoSite, "tenants", len(auto.Tenants),
 		"interval", cfg.WatchAutoInterval.String(), "trial_every", cfg.WatchAutoTrialEvery.String())
 	return nil
 }
 
-func runSourceWatcher(ctx context.Context, w *app.SourceWatcher, every time.Duration, log *slog.Logger) {
+// sourceReader is what the watcher reads with: the official pages when that was
+// asked for by name, and otherwise the test website.
+func sourceReader(cfg config.Config, list watch.List, clk clock.Clock) (port.SourceReader, error) {
+	if cfg.WatchAutoOfficial {
+		r, err := officialsite.New(list, app.WatchPageLimit, clk)
+		if err != nil {
+			return nil, fmt.Errorf("ZTAX_WATCH_AUTO_OFFICIAL: %w", err)
+		}
+		return r, nil
+	}
+	r, err := testsite.New(cfg.WatchAutoSite, app.WatchPageLimit, testsite.Timeout)
+	if err != nil {
+		return nil, fmt.Errorf("ZTAX_WATCH_AUTO_SITE: %w", err)
+	}
+	return r, nil
+}
+
+// watchPass is one pass over the watched sources (app.SourceWatcher.Work).
+type watchPass func(context.Context) (app.WatchPass, error)
+
+// oneServer makes a pass only when no other server of this database is making one.
+// Each server paces its own requests, so two of them would ask one official website
+// at the same time. The one that finds the other at work tries again later.
+func oneServer(store *postgres.Store, pass watchPass) watchPass {
+	return func(ctx context.Context) (app.WatchPass, error) {
+		var got app.WatchPass
+		_, err := store.Alone(ctx, "official-websites", func() (err error) {
+			got, err = pass(ctx)
+			return err
+		})
+		return got, err
+	}
+}
+
+func runSourceWatcher(ctx context.Context, work watchPass, every time.Duration, log *slog.Logger) {
 	ticker := time.NewTicker(every)
 	defer ticker.Stop()
 	for {
@@ -766,7 +814,7 @@ func runSourceWatcher(ctx context.Context, w *app.SourceWatcher, every time.Dura
 			return
 		case <-ticker.C:
 		}
-		pass, err := w.Work(ctx)
+		pass, err := work(ctx)
 		if err != nil && ctx.Err() == nil {
 			log.Warn("automatic source watch: some sources were not checked", "error", err.Error())
 		}

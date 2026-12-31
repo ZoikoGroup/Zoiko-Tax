@@ -11,7 +11,15 @@ import (
 	"github.com/zoikogroup/zoikotax/backend/internal/platform/canonical"
 )
 
-const nyMobile = "us-ny.excise-186e-mobile"
+const (
+	nyMobile    = "us-ny.excise-186e-mobile"
+	telecomPack = "ZTAX-CP-GLOBAL-TELECOM"
+)
+
+// asked is an update of components for a reported change of the proposals' day.
+func asked(components ...string) rulechange.Asked {
+	return rulechange.Asked{EffectiveFrom: civil("2027-04-01"), Components: components}
+}
 
 func civil(s string) time.Time {
 	t, err := time.Parse(time.DateOnly, s)
@@ -22,7 +30,7 @@ func civil(s string) time.Time {
 }
 
 func rateProposal(s rulechange.Status, component, rate string) rulechange.Proposal {
-	p := rulechange.Proposal{Status: s, ChangeType: rulechange.ChangeRate, EffectiveFrom: civil("2027-04-01")}
+	p := rulechange.Proposal{Pack: telecomPack, Status: s, ChangeType: rulechange.ChangeRate, EffectiveFrom: civil("2027-04-01")}
 	if component != "" {
 		p.NewRate = &rulechange.NewRate{Component: component, Rate: rate}
 	}
@@ -30,9 +38,9 @@ func rateProposal(s rulechange.Status, component, rate string) rulechange.Propos
 }
 
 func running(r rulechange.RunningRate) rulechange.RunningRules {
-	return func(component string, on time.Time) (rulechange.RunningRate, bool) {
+	return rulechange.RunningRules{Pack: telecomPack, RateOn: func(component string, on time.Time) (rulechange.RunningRate, bool) {
 		return r, component == nyMobile && on.Equal(civil("2027-04-01"))
-	}
+	}}
 }
 
 // Only the exact rate from the exact day is a match.
@@ -62,11 +70,19 @@ func TestCheckRunning(t *testing.T) {
 		"the same end":          {until, with(func(r *rulechange.RunningRate) { r.To = "2028-04-01" }), rulechange.RunningMatches},
 		"another rule":          {rateProposal(rulechange.StatusApprovedForRelease, "us-ny.excise-186e", "0.031"), running(good), rulechange.RunningAbsent},
 		"no rate stated":        {rateProposal(rulechange.StatusApprovedForRelease, "", ""), running(good), rulechange.RunningNotComparable},
-		"no rules":              {p, nil, rulechange.RunningUnavailable},
+		"no rules":              {p, rulechange.RunningRules{}, rulechange.RunningUnavailable},
+		"another pack":          {p, rulechange.RunningRules{Pack: "ZTAX-CP-OTHER", RateOn: running(good).RateOn}, rulechange.RunningOtherPack},
+		"a pack not known":      {p, rulechange.RunningRules{RateOn: running(good).RateOn}, rulechange.RunningPackUnknown},
 	} {
-		if got, _ := tc.p.CheckRunning(tc.rules); got != tc.want {
+		if got, _ := tc.p.CheckRunning(asked(nyMobile), tc.rules); got != tc.want {
 			t.Errorf("%s: %s, want %s", name, got, tc.want)
 		}
+	}
+	if got, _ := p.CheckRunning(rulechange.Asked{EffectiveFrom: civil("2027-05-01")}, running(good)); got != rulechange.RunningOtherDate {
+		t.Errorf("another day than the reported change: %s", got)
+	}
+	if got, _ := p.CheckRunning(rulechange.Asked{EffectiveFrom: civil("2027-04-01"), ByHand: true}, running(good)); got != rulechange.RunningByHand {
+		t.Errorf("a rule to add or retire: %s", got)
 	}
 }
 
@@ -94,12 +110,12 @@ func TestTrack(t *testing.T) {
 		"as far as the last one":   {[]rulechange.Proposal{at(rulechange.StatusApprovedForRelease), at(rulechange.StatusProposed)}, about, rulechange.UpdatePrepared, 2, 0},
 		"a rule nobody updated":    {[]rulechange.Proposal{at(rulechange.StatusApprovedForRelease)}, []string{nyMobile, "us-ny.excise-186e"}, rulechange.UpdateApproved, 1, 1},
 	} {
-		got := rulechange.Track(tc.proposals, tc.about, live)
+		got := rulechange.Track(tc.proposals, asked(tc.about...), live)
 		if got.State != tc.want || len(got.Items) != tc.items || len(got.Missing) != tc.missing {
 			t.Errorf("%s: %s with %d items, missing %v", name, got.State, len(got.Items), got.Missing)
 		}
 	}
-	if got := rulechange.Track([]rulechange.Proposal{at(rulechange.StatusApprovedForRelease)}, about, nil); got.State != rulechange.UpdateApproved {
+	if got := rulechange.Track([]rulechange.Proposal{at(rulechange.StatusApprovedForRelease)}, asked(about...), rulechange.RunningRules{}); got.State != rulechange.UpdateApproved {
 		t.Errorf("live in a cell with no rules: %s", got.State)
 	}
 }

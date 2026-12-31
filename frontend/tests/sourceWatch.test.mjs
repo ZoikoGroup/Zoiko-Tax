@@ -6,9 +6,9 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { AlertDetail, DismissForm, RecordChangeForm } from '../src/pages/regchange/AlertDetail.tsx'
-import { ApprovalNote, Attention, CheckAnswer, PauseForm, SourceList, SourcesTable, Unreachable } from '../src/pages/regchange/SourceWatch.tsx'
+import { ApprovalNote, Attention, CheckAnswer, CheckForm, PauseForm, SourceList, SourcesTable, Unreachable } from '../src/pages/regchange/SourceWatch.tsx'
 import {
-  alertChangeBody, alertEntries, automaticText, base64, checkBody, dismissalBody, EMPTY_ALERT_CHANGE, filterSources, isNew, latestCheckWarning, outcomeMeaning, PAGE_LIMIT, pauseBody, placesOf, readable,
+  ALERTS_SHOWN, alertChangeBody, alertEntries, automaticText, base64, checkBody, dismissalBody, EMPTY_ALERT_CHANGE, filterSources, isNew, latestCheckWarning, outcomeMeaning, PAGE_LIMIT, pauseBody, placesOf, readable,
   stateMeaning, wentBack, when,
 } from '../src/pages/regchange/sources.ts'
 
@@ -121,6 +121,24 @@ describe('source watch', () => {
     assert.match(list({ search: 'nothing like it', place: '' }), /Showing 0 of 3 sources.*No source matches/)
   })
 
+  test('a long watch list is shown whole, each source with its open alert', () => {
+    const sources = Array.from({ length: 178 }, (_, i) => ({ ...SOURCE, id: `source-${i}`, title: `Source ${i}`, openAlertId: `alert-${i}`, overdue: false }))
+    const alerts = sources.map((s) => ({ ...alertOf(check('CHECK_FAILED')), id: s.openAlertId, sourceId: s.id }))
+    assert.ok(ALERTS_SHOWN >= 2 * sources.length)
+    const all = html(SourceList, { sources, selected: null, onSelect: () => {} })
+    assert.ok(all.includes('Showing 178 of 178 sources'))
+    assert.equal(all.match(/Source \d+</g).length, 178)
+    const list = { pack: 'global-telecom', sources, asOf: AT }
+    const attention = html(Attention, { list, alerts, onOpenAlert: () => {}, onOpenSource: () => {} })
+    assert.ok(attention.includes('178 open alerts need a person'))
+    assert.equal(attention.match(/raised by/g).length, 178)
+    // Folded away, but not a change among them. A short list is open.
+    assert.ok(attention.includes('<details><summary') && !attention.includes('with a possible change'))
+    const changed = alerts.map((a, i) => i === 170 ? { ...a, changeCheckId: 'c1' } : a)
+    assert.match(html(Attention, { list, alerts: changed, onOpenAlert: () => {}, onOpenSource: () => {} }), /178 open alerts need a person, 1 with a possible change/)
+    assert.ok(html(Attention, { list: { ...list, sources: sources.slice(0, 10) }, alerts, onOpenAlert: () => {}, onOpenSource: () => {} }).includes('<details open=""'))
+  })
+
   test('an alert lists every check with who made it', () => {
     const shown = detail(alertOf(check('CHECK_FAILED'), check('UNCHANGED')))
     for (const text of ['Raised 2026-12-26 09:00 UTC', 'Checked again', 'Test Reviewer', 'changes no tax rule and no rate']) assert.ok(shown.includes(text), text)
@@ -178,6 +196,17 @@ describe('source watch', () => {
     assert.match(automaticText({ automatic: true, trialEveryMinutes: 3 }), /trial: the system also looks at every source about every 3 minutes\. It records a check only when it finds something new/)
     const row = html(SourcesTable, { sources: [{ ...SOURCE, nextCheckAt: '2026-12-26T09:03:00.000000Z' }], selected: null, onSelect: () => {} })
     assert.ok(row.includes('2026-12-26 09:03 UTC'))
+  })
+
+  test('where the system reads the official pages the screen says so and takes no upload', () => {
+    const official = automaticText({ automatic: true, official: true })
+    assert.match(official, /reads the real official pages.*only raises alerts.*never changes a tax rule.*only a person closes/)
+    assert.doesNotMatch(official, /test website|trial/)
+    assert.match(html(Unreachable, { list: { unreachableSince: AT, official: true, sources: [] } }), /reach any official website since/)
+    const form = (over) => html(CheckForm, { source: SOURCE, onChecked: () => {}, ...over })
+    assert.match(form({}), /Sample pages and PDFs only.*type="file"/)
+    assert.match(form({ official: true }), /cannot upload a page.*not there/)
+    assert.doesNotMatch(form({ official: true }), /type="file"|I will upload it|Sample/)
   })
 
   test('pausing and resuming ask for a reason and name the version read', () => {

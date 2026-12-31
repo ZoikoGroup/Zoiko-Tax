@@ -83,9 +83,12 @@ type WatchView struct {
 	Automatic bool
 	// TrialEvery is how often a trial looks at every source, zero for no trial.
 	TrialEvery time.Duration
-	// UnreachableSince is when the test website stopped answering this cell, zero
-	// while it answers. Until it answers again the cell checks no source.
+	// UnreachableSince is since when this cell has reached no website, zero while it
+	// does. Until it does again it checks no source.
 	UnreachableSince time.Time
+	// Official reports whether the cell reads the official pages themselves, and
+	// not the samples of a test website.
+	Official bool
 }
 
 // Sources lists the watched sources with their states, in the list's order.
@@ -99,7 +102,7 @@ func (s *SourceWatchService) Sources(ctx context.Context) (WatchView, error) {
 		return out, nil
 	}
 	if out.Automatic = s.auto.covers(sc.Tenant()); out.Automatic {
-		out.TrialEvery, out.UnreachableSince = s.auto.TrialEvery, s.outage.began()
+		out.TrialEvery, out.UnreachableSince, out.Official = s.auto.TrialEvery, s.outage.began(), s.auto.Official
 	}
 	histories, err := s.histories(ctx, s.list.Sources...)
 	if err != nil {
@@ -154,13 +157,18 @@ const (
 	FoundFailure Found = "COULD_NOT_READ"
 )
 
-// WatchPageLimit is the largest page or PDF a check takes, in bytes: 2 MB,
+// WatchPageLimit is the largest page or PDF a check takes, in bytes: 2.5 MB,
 // whoever read it.
 const WatchPageLimit = sourcewatch.MaxBytes
 
 // sampleMark is written on the sample pages made for testing. Until Legal agrees
-// that copies of official pages may be kept, a check takes no other page.
+// that copies of official pages may be kept, a person may upload no other page. The
+// one exception is a cell set to read the official pages (AutomaticWatch.Official),
+// which keeps what it read, for the tenants it reads for. Its other tenants go on
+// with samples.
 const sampleMark = "SAMPLE. Written by Zoiko for testing."
+
+func isSample(page []byte) bool { return bytes.Contains(page, []byte(sampleMark)) }
 
 // CheckInput is one look at a source.
 type CheckInput struct {
@@ -185,8 +193,8 @@ func (in CheckInput) capture() (sourcewatch.Capture, error) {
 		case len(in.Page) == 0:
 			return sourcewatch.Capture{}, errs.Invalid("page", errs.ReasonInvalidValue, "The page is empty. Nothing was recorded.")
 		case len(in.Page) > WatchPageLimit:
-			return sourcewatch.Capture{}, errs.Invalid("page", errs.ReasonInvalidValue, "The page is larger than 2 MB. Nothing was recorded.")
-		case !bytes.Contains(in.Page, []byte(sampleMark)):
+			return sourcewatch.Capture{}, errs.Invalid("page", errs.ReasonInvalidValue, "The page is larger than 2.5 MB. Nothing was recorded.")
+		case !isSample(in.Page):
 			return sourcewatch.Capture{}, errs.Invalid("page", errs.ReasonInvalidValue,
 				"Only the sample pages written for testing are accepted. Copies of official pages may not be kept until Legal agrees. Nothing was recorded.")
 		}
@@ -225,6 +233,10 @@ func (s *SourceWatchService) RecordCheck(ctx context.Context, in CheckInput) (Ch
 	src, err := s.source(in.Source)
 	if err != nil {
 		return CheckView{}, false, err
+	}
+	if in.Found == FoundPage && s.auto.Official && s.auto.covers(sc.Tenant()) {
+		return CheckView{}, false, errs.Invalid("page", errs.ReasonInvalidValue,
+			"The system reads the official pages itself here, so no page is uploaded: a sample page must not mix with them. Nothing was recorded.")
 	}
 	latest, err := in.capture()
 	if err != nil {
@@ -292,6 +304,9 @@ func (s *SourceWatchService) check(ctx context.Context, c *watch.Check, latest s
 	_, saved, hasCopy, err := s.store.Copy(ctx, c.Pack, c.Source)
 	if err != nil {
 		return false, err
+	}
+	if hasCopy && latest.Problem == "" && latest.Status == http.StatusOK && isSample(saved) != isSample(latest.Body) {
+		latest.Problem = "one of the saved copy and this page is a sample written for testing and the other is not, so they were not compared"
 	}
 	format := sourcewatch.Format(src.Format)
 	var got sourcewatch.Result
@@ -526,7 +541,7 @@ type AlertView struct {
 	CopyReplaced bool
 }
 
-// Alerts lists the pack's alerts, newest first, open or closed.
+// Alerts lists the pack's alerts, the open ones first, each kind newest first.
 func (s *SourceWatchService) Alerts(ctx context.Context, limit int) ([]AlertView, error) {
 	if _, err := requireRoleOrSystem(ctx, regChangeReaders...); err != nil {
 		return nil, err

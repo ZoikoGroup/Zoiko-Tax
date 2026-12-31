@@ -1,17 +1,17 @@
 // Package sourcewatch compares a saved copy of an official source page with a
 // later capture of it, and says whether a person has to look.
 //
-// A source is a web page or a PDF. The words of a page are compared. A PDF is
-// compared as a file: when it differs at all, a person has to open it.
+// A source is a web page or a PDF. What a page shows a person is compared: its
+// words, and what changes their meaning, such as a strike or a cell of a table. A
+// PDF is compared as a file: when it differs at all, a person has to open it.
 //
 // It has been tested on sample pages and files written by us. It fetches nothing, stores
 // nothing and reads no clock: whoever calls it supplies both pages. It changes no
 // rule: the most a result can do is ask for a review.
 //
 // The comparison fails closed. UNCHANGED means the two pages are the same bytes
-// and were both read in full. LAYOUT_ONLY is allowed for a short list of
-// differences that cannot change what a web page says, and never for a PDF.
-// Everything else needs review.
+// and were both read in full. LAYOUT_ONLY means that both pages were read in full
+// and show the same, and is never said of a PDF. Everything else needs review.
 package sourcewatch
 
 import (
@@ -50,7 +50,7 @@ const (
 	FirstCopy Outcome = "FIRST_COPY"
 	// Unchanged is a page identical to the saved one, byte for byte.
 	Unchanged Outcome = "UNCHANGED"
-	// LayoutOnly is a page whose bytes differ and whose content does not.
+	// LayoutOnly is a page whose bytes differ and which shows the same.
 	LayoutOnly Outcome = "LAYOUT_ONLY"
 	// PossibleChange is a page whose meaning may have changed.
 	PossibleChange Outcome = "POSSIBLE_CHANGE"
@@ -96,6 +96,10 @@ func Compare(saved []byte, latest Capture, format Format, mustContain string) Re
 	if !ok {
 		return bad
 	}
+	if bytes.Equal(saved, latest.Body) {
+		// The page just read is the saved one too: reading it again finds the same.
+		return Result{Outcome: Unchanged, Reason: "the page is identical"}
+	}
 	before, err := format.read(saved)
 	if err != nil {
 		return failed("the saved page cannot be read: " + err.Error())
@@ -103,18 +107,20 @@ func Compare(saved []byte, latest Capture, format Format, mustContain string) Re
 	if !strings.Contains(before.visible, mustContain) {
 		return failed("the saved page does not show the expected text")
 	}
-	if bytes.Equal(saved, latest.Body) {
-		return Result{Outcome: Unchanged, Reason: "the page is identical"}
-	}
 	if format != HTML {
 		return Result{Outcome: PossibleChange,
 			Reason: "the PDF differs from the saved one. Only the files were compared, not the words, so a person must open it and read it"}
 	}
+	if slices.Equal(before.tokens, after.tokens) && slices.Equal(before.rules, after.rules) {
+		return Result{Outcome: LayoutOnly, Reason: "the page shows the same. Only what a reader does not see differs"}
+	}
+	reason := "the content differs"
 	if slices.Equal(before.tokens, after.tokens) {
-		return Result{Outcome: LayoutOnly, Reason: "only spacing, comments or plain wrappers differ"}
+		reason = "the words are the same, but the page's own styles now hide, strike out or write other text"
+		before.tokens, after.tokens = before.rules, after.rules
 	}
 	was, is := differing(before.tokens, after.tokens)
-	return Result{Outcome: PossibleChange, Reason: "the content differs", Old: was, New: is}
+	return Result{Outcome: PossibleChange, Reason: reason, Old: was, New: is}
 }
 
 // First looks at a page with nothing saved to compare it with. The page has to
@@ -146,8 +152,8 @@ func readLatest(latest Capture, format Format, mustContain string) (page, Result
 	switch {
 	case err != nil:
 		return page{}, failed("the latest page cannot be read: " + err.Error()), false
-	case p.asksForPassword:
-		return page{}, failed("the latest page asks for a password"), false
+	case p.refusal != "":
+		return page{}, failed("the latest page " + p.refusal), false
 	case !strings.Contains(p.visible, mustContain):
 		return page{}, failed("the latest page does not show the expected text"), false
 	}

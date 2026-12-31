@@ -758,7 +758,7 @@ func TestAPageOfTheLargestSizeIsTaken(t *testing.T) {
 	page := samplePage(t, "ny-186-e.sample.html")
 	head, tail, _ := strings.Cut(string(page), "</body>")
 	big := []byte(head + strings.Repeat("x", app.WatchPageLimit-len(page)) + "</body>" + tail)
-	if len(big) != 2<<20 {
+	if len(big) != 5<<19 {
 		t.Fatalf("%d bytes", len(big))
 	}
 	if v := newWatchBench(t).look(app.FoundPage, big); v.Outcome != watch.FirstCopy {

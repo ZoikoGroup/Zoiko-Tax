@@ -1,0 +1,60 @@
+source,address,reason
+us-ny-tax-186-e,https://www.nysenate.gov/legislation/laws/TAX/186-E,The website refuses the system (error 403).
+us-hi-tax-facts-37-1,https://files.hawaii.gov/tax/legal/taxfacts/tf2025-37-1.pdf,The website refuses the system (error 403).
+us-il-ilcs-35-630-3,https://lig.ilga.gov/legislation/ilcs/documents/003506300K3.htm,"From where the system ran, the website dropped the connection before it answered. So did ilga.gov."
+us-in-bulletin-51t,https://www.in.gov/dor/files/sib51t.pdf,"From where the system ran, the website dropped the connection before it answered."
+us-ks-notice-15-02,https://www.ksrevenue.gov/taxnotices/notice15-02.pdf,"From where the system ran, the website dropped the connection before it answered."
+us-ma-tir-09-11,https://www.mass.gov/technical-information-release/tir-09-11-change-in-rate-scope-and-computation-of-salesuse-taxes,The website refuses the system (error 403).
+us-nh-rsa-82-a-3,https://gc.nh.gov/rsa/html/V/82-A/82-A-3.htm,The website refuses the system (error 403).
+us-nh-rsa-82-a-4,https://www.gc.nh.gov/rsa/html/V/82-A/82-A-4.htm,The website refuses the system (error 403).
+us-ny-tax-1105,https://www.nysenate.gov/legislation/laws/TAX/1105,The website refuses the system (error 403).
+us-ny-tax-1109,https://www.nysenate.gov/legislation/laws/TAX/1109,The website refuses the system (error 403).
+us-oh-rc-5739-01,https://codes.ohio.gov/ohio-revised-code/section-5739.01,"From where the system ran, the website dropped the connection before it answered."
+us-oh-rc-5739-02,https://codes.ohio.gov/ohio-revised-code/section-5739.02,"From where the system ran, the website dropped the connection before it answered."
+us-pa-code-61-60-20,https://www.pacodeandbulletin.gov/secure/pacode/data/061/chapter60/s60.20.html,The website's robots.txt says that programs may not read this page.
+us-ri-laws-44-13-4,https://webserver.rilegislature.gov/Statutes/TITLE44/44-13/44-13-4.htm,"From where the system ran, the website dropped the connection before it answered."
+us-ut-code-59-12-103,https://le.utah.gov/xcode/Title59/Chapter12/C59-12-S103_2026050620260701.pdf,"From where the system ran, the website dropped the connection before it answered. The address also names one dated version of the section, so a later version would be at another address."
+us-wv-tsd-300,https://tax.wv.gov/Documents/TSD/tsd300.pdf,"The PDF is locked (encrypted), so its text cannot be read safely."
+us-wv-code-11-15-8,https://code.wvlegislature.gov/11-15-8/,"The website sends the system to a page of the FBI instead of the law, which is a refusal."
+us-wi-stat-77-52,https://docs.legis.wisconsin.gov/statutes/statutes/77/iii/52/2/ag/9,"From where the system ran, the name of the website could not be looked up."
+ae-fta-vat,https://tax.gov.ae/en/taxes/Vat.aspx,"From where the system ran, the website did not answer. The Ministry of Finance has a page on the same tax, https://mof.gov.ae/en/public-finance/tax/value-added-tax-vat/, but its certificate is not trusted."
+ch-vat-rates-development,https://www.estv.admin.ch/estv/en/home/value-added-tax/vat-rates-switzerland/mwst-steuersaetze-entwicklung.html,"The page is gone (error 404). The website has a page on the same subject, https://www.estv.admin.ch/en/development-swiss-vat-rates, but its text shows no rates."
+ca-bc-pst-telecom,https://www2.gov.bc.ca/gov/content/taxes/sales-taxes/pst/publications/telecommunication-services,"From where the system ran, the website did not answer."
+ca-bc-pst-small-business-guide,https://www2.gov.bc.ca/gov/content/taxes/sales-taxes/pst/publications/small-business-guide,"From where the system ran, the website did not answer."
+ca-qc-qst-basic-rules,https://www.revenuquebec.ca/en/businesses/consumption-taxes/gsthst-and-qst/basic-rules-for-applying-the-gsthst-and-qst/,The website refuses the system (error 403).
+us-ak-dor-programs,https://tax.alaska.gov/programs/programs/index.aspx?10002,The website refuses the system (error 403).
+us-ak-sales-tax-information,https://www.commerce.alaska.gov/web/dcra/OfficeoftheStateAssessor/AlaskaSalesTaxInformation,The website refuses the system (error 403).
+us-ca-tax-matrix,https://www.cdtfa.ca.gov/taxes-and-fees/tax-matrix.htm,The page is gone (error 404). No page with the same tax matrix that the system can read was found.
+us-ca-los-angeles-cut-faq,https://finance.lacity.gov/communications-users-tax-cut-information-faq,The website refuses the system (error 403).
+us-ca-los-angeles-cut-ordinance,https://finance.lacity.gov/sites/g/files/wph1721/files/2021-04/CUTOrdinance.pdf,The website refuses the system (error 403).
+us-ca-los-angeles-cut-2008,https://finance.lacity.gov/communications-users-tax-cut-information-effective-march-15-2008,The website refuses the system (error 403).
+us-co-telecom-topics,https://tax.colorado.gov/sales-use-tax-topics-telecommunications,The website refuses the system (error 403).
+us-co-sales-tax-rate-changes,https://tax.colorado.gov/sales-tax-rate-changes,The website refuses the system (error 403).
+us-ga-lr-sut-2015-19,https://dor.georgia.gov/document/sut-lr/lr-sut-2015-19/download,"The PDF is locked (encrypted), so its text cannot be read safely."
+us-ga-lr-sut-2013-09-16-01,https://dor.georgia.gov/document/sut-lr/lr-sut-2013-16/download,"The PDF is locked (encrypted), so its text cannot be read safely."
+us-hi-hrs-237-13,https://data.capitol.hawaii.gov/hrscurrent/Vol04_Ch0201-0257/HRS0237/HRS_0237-0013.htm,"From where the system ran, the website did not answer."
+us-il-ilcs-35-630-4,https://lig.ilga.gov/legislation/ilcs/documents/003506300K4.htm,"From where the system ran, the website did not answer."
+us-il-ilcs-35-120-2-10,https://witnessslips.ilga.gov/legislation/ilcs/documents/003501200K2-10.htm,"From where the system ran, the website did not answer."
+us-il-chicago-telecom-tax,https://www.chicago.gov/city/en/depts/fin/supp_info/revenue/tax_list/telecommunicationstax.html,The website refuses the system (error 403).
+us-in-sales-tax-history,https://www.in.gov/dor/resources/tax-rates-and-reports/rates-fees-and-penalties/corporate-sales-tax-history/,"From where the system ran, the website did not answer."
+us-la-act-11-2024,https://legis.la.gov/Legis/ViewDocument.aspx?d=1392517,"From where the system ran, the name of the website could not be looked up."
+us-la-rs-47-301-1,https://www.legis.la.gov/Legis/Law.aspx?d=453088,"From where the system ran, the name of the website could not be looked up."
+us-ma-sales-tax-telecom,https://www.mass.gov/info-details/massachusetts-sales-tax-on-telecommunications,"The website refuses the system (error 403). The page of the law, on malegislature.gov, did not answer."
+us-mi-use-tax,https://www.michigan.gov/en/taxes/business-taxes/sales-use-tax/use-tax-1,The website refuses the system (error 403).
+us-mo-telecom-tax-matrix,https://dor.mo.gov/taxation/business/documents/Telecommunications.pdf,The website refuses the system (error 403).
+us-mo-sales-use-tax,https://dor.mo.gov/business/sales/,The website refuses the system (error 403).
+us-ms-sales-tax-rates,https://www.dor.ms.gov/business/sales-use-tax/sales-tax-rates,The website refuses the system (error 403).
+us-mt-general-sales-tax,https://mtrevenue.gov/taxes/general-sales-tax,"The website's robots.txt is on another website, so it is not known whether programs may read this page."
+us-nh-communications-tax-faq,https://www.revenue.nh.gov/faq/communication-services.htm,The website refuses the system (error 403).
+us-nh-general-faq,https://revenue.nh.gov/resource-center/frequently-asked-questions/general-information,The website refuses the system (error 403).
+us-nj-sales-use-tax-act,https://nj.gov/treasury/taxation/pdf/amend_sales_use.pdf,"The PDF is locked (encrypted), so its text cannot be read safely."
+us-nv-nac-372,https://www.leg.state.nv.us/nac/nac-372.html,The website refuses the system (error 403).
+us-ok-statutes-title-68,https://www.oklegislature.gov/OK_Statutes/CompleteTitles/os68.pdf,The website's robots.txt says that programs may not read this page.
+us-ri-sales-use-tax,https://tax.ri.gov/tax-sections/sales-excise-taxes/sales-use-tax,The website refuses the system (error 403).
+us-sc-policy-manual-17,https://www.dor.sc.gov/sites/dor/files/Documents/Policy%20Manuals/Chapter%2017%20-%20Communications.pdf,"The PDF is locked (encrypted), so its text cannot be read safely."
+us-tn-telecom-tax,https://www.tn.gov/revenue/taxes/sales-and-use-tax/television-and-telecommunications-tax.html,"From where the system ran, the website did not answer."
+us-tn-notice-2002-rate-change,https://tn.gov/content/dam/tn/revenue/documents/notices/sales/2002tvratechg.pdf,"From where the system ran, the website did not answer."
+us-tn-support-360058139672,https://revenue.support.tn.gov/hc/en-us/articles/360058139672,The website refuses the system (error 403).
+us-tn-sales-use-tax,https://www.tn.gov/revenue/taxes/sales-and-use-tax,"From where the system ran, the website did not answer."
+us-wi-pub-201,https://www.revenue.wi.gov/DOR%20Publications/pb201.pdf,"From where the system ran, the website did not answer."
+us-wi-stat-77-52-2-ag-2,https://docs.legis.wisconsin.gov/statutes/statutes/77/iii/52/2/ag/2,"From where the system ran, the name of the website could not be looked up."

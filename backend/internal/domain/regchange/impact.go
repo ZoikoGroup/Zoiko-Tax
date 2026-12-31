@@ -115,6 +115,7 @@ type ContentComponent struct {
 type ContentSnapshot struct {
 	BundleID     string
 	BundleDigest string
+	PackID       string // the pack the bundle is a release of, empty when it names none
 	At           time.Time
 	Components   []ContentComponent
 }
