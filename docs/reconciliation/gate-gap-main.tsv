@@ -1,0 +1,55 @@
+commit	date	subject	suite	register	quarantine	defects	reconcile
+4c69cc5	2026-11-04	Merge pull request #82 from ZoikoGroup/srividya	PASS	PASS	PASS	PASS	n/a
+b9f70cc	2026-11-04	Delete .github/workflows directory	FAIL	PASS	PASS	PASS	n/a
+4e5723d	2026-11-04	Add GitHub Actions workflow for deployment	FAIL	PASS	PASS	PASS	n/a
+786457a	2026-11-04	Update deploy workflow to trigger on push to main	FAIL	PASS	PASS	PASS	n/a
+b0e5b7c	2026-11-06	Refine deploy workflow for SSH and timeout settings	FAIL	PASS	PASS	PASS	n/a
+5bf649d	2026-11-06	Add CI workflow for pull request checks	FAIL	PASS	PASS	PASS	n/a
+8d7d7cf	2026-11-06	Merge pull request #83 from ZoikoGroup/sanchit-dev	FAIL	PASS	PASS	PASS	n/a
+e846b76	2026-11-06	Merge pull request #84 from ZoikoGroup/srividya	FAIL	PASS	PASS	PASS	n/a
+2e46a24	2026-11-06	Merge pull request #85 from ZoikoGroup/kaushal	FAIL	PASS	PASS	PASS	n/a
+22335da	2026-11-07	Merge pull request #86 from ZoikoGroup/kaushal	FAIL	PASS	PASS	PASS	n/a
+0d2c919	2026-11-10	Merge pull request #87 from ZoikoGroup/srividya	FAIL	PASS	PASS	PASS	n/a
+ddb98a8	2026-11-10	Merge pull request #88 from ZoikoGroup/kaushal	FAIL	PASS	PASS	PASS	n/a
+7dd5564	2026-11-10	Merge pull request #89 from ZoikoGroup/sanchit-dev	FAIL	FAIL	PASS	PASS	n/a
+4af9596	2026-11-11	Merge pull request #90 from ZoikoGroup/sanchit-dev	FAIL	FAIL	PASS	PASS	n/a
+caa7222	2026-11-11	Merge pull request #91 from ZoikoGroup/srividya	FAIL	FAIL	PASS	PASS	n/a
+354cdbb	2026-11-12	Merge pull request #92 from ZoikoGroup/sanchit-dev	FAIL	FAIL	PASS	PASS	n/a
+4e329d2	2026-11-12	Merge pull request #93 from ZoikoGroup/srividya	FAIL	FAIL	PASS	PASS	n/a
+d910ad5	2026-11-12	Merge pull request #94 from ZoikoGroup/kaushal	FAIL	FAIL	PASS	PASS	n/a
+f7c462e	2026-11-13	Merge pull request #95 from ZoikoGroup/srividya	FAIL	FAIL	PASS	PASS	n/a
+80c17b1	2026-11-13	Merge pull request #96 from ZoikoGroup/kaushal	FAIL	FAIL	PASS	PASS	n/a
+d8b210b	2026-11-16	Merge pull request #97 from ZoikoGroup/kaushal	FAIL	FAIL	PASS	PASS	n/a
+f95c7a0	2026-11-16	Merge pull request #98 from ZoikoGroup/srividya	FAIL	FAIL	PASS	PASS	n/a
+85175f4	2026-11-17	Merge pull request #99 from ZoikoGroup/sanchit-dev	FAIL	FAIL	PASS	PASS	n/a
+e3752ae	2026-11-17	Merge pull request #100 from ZoikoGroup/srividya	FAIL	FAIL	PASS	PASS	n/a
+092cf1b	2026-11-17	Merge pull request #101 from ZoikoGroup/kaushal	FAIL	FAIL	PASS	PASS	n/a
+404b012	2026-11-17	Merge pull request #102 from ZoikoGroup/sanchit-dev	FAIL	FAIL	PASS	PASS	n/a
+ef8ba79	2026-11-18	Merge pull request #103 from ZoikoGroup/srividya	FAIL	FAIL	PASS	PASS	n/a
+0e87175	2026-11-18	Merge pull request #104 from ZoikoGroup/kaushal	FAIL	FAIL	PASS	PASS	n/a
+f405f05	2026-11-19	Merge pull request #105 from ZoikoGroup/sanchit-dev	FAIL	FAIL	PASS	PASS	n/a
+477ad94	2026-11-20	Merge pull request #106 from ZoikoGroup/kaushal	FAIL	FAIL	PASS	PASS	n/a
+929c380	2026-11-21	Merge pull request #108 from ZoikoGroup/kaushal	FAIL	FAIL	PASS	PASS	n/a
+615d999	2026-11-21	Merge pull request #107 from ZoikoGroup/srividya	FAIL	FAIL	PASS	PASS	n/a
+6236689	2026-11-24	Merge pull request #109 from ZoikoGroup/sanchit-dev	FAIL	FAIL	PASS	PASS	n/a
+9eb43d9	2026-11-25	Merge pull request #110 from ZoikoGroup/sanchit-dev	FAIL	FAIL	PASS	PASS	n/a
+5c2cecb	2026-11-27	Merge pull request #111 from ZoikoGroup/srividya	FAIL	FAIL	PASS	PASS	n/a
+f0bc6e5	2026-11-30	Merge pull request #112 from ZoikoGroup/kaushal	FAIL	FAIL	PASS	PASS	n/a
+59a6fb7	2026-11-30	Merge pull request #113 from ZoikoGroup/srividya	FAIL	FAIL	PASS	PASS	n/a
+4ab36ad	2026-12-01	Merge pull request #114 from ZoikoGroup/sanchit-dev	PASS	PASS	PASS	PASS	PASS
+bf15bcf	2026-12-01	Merge pull request #115 from ZoikoGroup/kaushal	PASS	PASS	PASS	PASS	PASS
+8dbf84f	2026-12-01	Merge pull request #116 from ZoikoGroup/srividya	PASS	PASS	PASS	PASS	PASS
+4d31bea	2026-12-03	Merge pull request #117 from ZoikoGroup/srividya	PASS	PASS	PASS	PASS	PASS
+f287112	2026-12-04	Merge pull request #118 from ZoikoGroup/sanchit-dev	PASS	PASS	PASS	PASS	PASS
+5738cd6	2026-12-07	Merge pull request #119 from ZoikoGroup/kaushal	PASS	PASS	PASS	PASS	PASS
+40a7ad1	2026-12-14	Merge pull request #122 from ZoikoGroup/sanchit-dev	PASS	PASS	PASS	PASS	PASS
+e093967	2026-12-15	Merge pull request #121 from ZoikoGroup/srividya	PASS	PASS	PASS	PASS	PASS
+de2f657	2026-12-16	Merge pull request #120 from ZoikoGroup/kaushal	PASS	PASS	PASS	PASS	PASS
+6e1e5cc	2026-12-16	Merge pull request #123 from ZoikoGroup/kaushal	PASS	PASS	PASS	PASS	PASS
+eb62e13	2026-12-18	Merge pull request #124 from ZoikoGroup/kaushal	PASS	PASS	PASS	PASS	PASS
+953d2b0	2026-12-21	Merge pull request #125 from ZoikoGroup/srividya	PASS	PASS	PASS	PASS	PASS
+360a77f	2026-12-21	Merge pull request #126 from ZoikoGroup/kaushal	PASS	PASS	PASS	PASS	PASS
+7d331ff	2026-12-21	Update deploy.yml with debugging steps and comments	PASS	PASS	PASS	PASS	PASS
+6e74c67	2026-12-21	Add temporary host probing and debugging steps	PASS	PASS	PASS	PASS	PASS
+81d2a71	2026-12-22	Merge pull request #127 from ZoikoGroup/sanchit-dev	PASS	PASS	PASS	PASS	PASS
+ed6d7a8	2026-12-23	Merge pull request #128 from ZoikoGroup/kaushal	PASS	PASS	PASS	PASS	PASS

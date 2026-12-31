@@ -1,0 +1,14 @@
+commit	date	subject	sensitive_files	areas
+8d7d7cf	2026-11-06	Merge pull request #83 from ZoikoGroup/sanchit-dev	3	migrations 
+7dd5564	2026-11-10	Merge pull request #89 from ZoikoGroup/sanchit-dev	4	fiscal_record migrations 
+354cdbb	2026-11-12	Merge pull request #92 from ZoikoGroup/sanchit-dev	1	migrations 
+85175f4	2026-11-17	Merge pull request #99 from ZoikoGroup/sanchit-dev	2	migrations 
+404b012	2026-11-17	Merge pull request #102 from ZoikoGroup/sanchit-dev	7	migrations 
+f405f05	2026-11-19	Merge pull request #105 from ZoikoGroup/sanchit-dev	7	migrations 
+477ad94	2026-11-20	Merge pull request #106 from ZoikoGroup/kaushal	3	migrations 
+6236689	2026-11-24	Merge pull request #109 from ZoikoGroup/sanchit-dev	9	migrations 
+9eb43d9	2026-11-25	Merge pull request #110 from ZoikoGroup/sanchit-dev	4	content/packs content/sources 
+f0bc6e5	2026-11-30	Merge pull request #112 from ZoikoGroup/kaushal	3	migrations 
+4ab36ad	2026-12-01	Merge pull request #114 from ZoikoGroup/sanchit-dev	1	fiscal_record 
+f287112	2026-12-04	Merge pull request #118 from ZoikoGroup/sanchit-dev	12	authority migrations refund remittance 
+81d2a71	2026-12-22	Merge pull request #127 from ZoikoGroup/sanchit-dev	5	migrations 
