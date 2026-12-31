@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { crosswalkOffers, parseEntries, refusalText, ruleChangeOffers } from '../src/pages/content/model.ts'
+import { crosswalkOffers, parseEntries, refusalText, ruleChangeOffers, ruleOf } from '../src/pages/content/model.ts'
 
 const MAKER = 'u-maker'
 const CHECKER = 'u-checker'
@@ -43,6 +43,16 @@ describe('rule change offers', () => {
   })
   test('an approved change admits nothing more here: release is elsewhere', () => {
     assert.deepEqual(ruleChangeOffers(change({ status: 'APPROVED_FOR_RELEASE' }), ['ANALYST'], THIRD), [])
+  })
+})
+
+describe('the rule a change is about', () => {
+  test('a rate change names the rule whose rate changes, never a new rule', () => {
+    const newRate = { componentId: 'us-ny.excise-186e-mobile', rate: '0.031' }
+    assert.equal(ruleOf({ changeType: 'RATE_CHANGE', newRate }), 'us-ny.excise-186e-mobile')
+    assert.equal(ruleOf({ changeType: 'RATE_CHANGE' }), 'not named')
+    assert.equal(ruleOf({ changeType: 'NEW_LEVY' }), 'new rule')
+    assert.equal(ruleOf({ changeType: 'BASE_CHANGE', ruleId: 'ZTAX-RULE-X' }), 'ZTAX-RULE-X')
   })
 })
 

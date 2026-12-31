@@ -199,17 +199,22 @@ type Config struct {
 	WatchList string
 
 	// Automatic source watch, off by default and refused outside development.
-	// WatchAutoSite is the test website on this machine it reads; it reads no
-	// other. WatchAutoTenants are the slugs of the tenants whose sources it
-	// checks, and WatchAutoInterval how often it looks for one that is due.
+	// WatchAutoSite is the test website on this machine it reads. With
+	// WatchAutoOfficial it reads the official pages on the watch list instead. That
+	// alone is enough on a developer's own machine only: a hosted server does not
+	// start with it unless WatchAutoOfficialHosted allows it there too, which
+	// changes nothing else. WatchAutoTenants are the slugs of the tenants whose
+	// sources it checks, and WatchAutoInterval how often it looks for one that is due.
 	// WatchAutoTrialEvery, when set, is how often a trial looks at every source,
 	// due or not, so that it does not take days. Such a look is recorded only when
 	// it finds something new.
-	WatchAuto           bool
-	WatchAutoSite       string
-	WatchAutoTenants    []string
-	WatchAutoInterval   time.Duration
-	WatchAutoTrialEvery time.Duration
+	WatchAuto               bool
+	WatchAutoSite           string
+	WatchAutoOfficial       bool
+	WatchAutoOfficialHosted bool
+	WatchAutoTenants        []string
+	WatchAutoInterval       time.Duration
+	WatchAutoTrialEvery     time.Duration
 
 	// Email. SMTPAddr is the submission server as host:port: port 465 speaks
 	// TLS from the first byte, any other port must offer STARTTLS, and mail
@@ -297,6 +302,8 @@ var known = map[string]struct {
 	"ZTAX_WATCH_LIST":                   {def: ""},
 	"ZTAX_WATCH_AUTO":                   {def: "false"},
 	"ZTAX_WATCH_AUTO_SITE":              {def: ""},
+	"ZTAX_WATCH_AUTO_OFFICIAL":          {def: "false"},
+	"ZTAX_WATCH_AUTO_OFFICIAL_HOSTED":   {def: "false"},
 	"ZTAX_WATCH_AUTO_TENANTS":           {def: ""},
 	"ZTAX_WATCH_AUTO_INTERVAL":          {def: "1m"},
 	"ZTAX_WATCH_AUTO_TRIAL_EVERY":       {def: ""},
@@ -459,10 +466,12 @@ func Load() (Config, error) {
 		MarketCatalogue: get("ZTAX_MARKET_CATALOGUE"),
 		WatchList:       get("ZTAX_WATCH_LIST"),
 
-		WatchAuto:         boolean("ZTAX_WATCH_AUTO"),
-		WatchAutoSite:     get("ZTAX_WATCH_AUTO_SITE"),
-		WatchAutoTenants:  list("ZTAX_WATCH_AUTO_TENANTS"),
-		WatchAutoInterval: duration("ZTAX_WATCH_AUTO_INTERVAL"),
+		WatchAuto:               boolean("ZTAX_WATCH_AUTO"),
+		WatchAutoSite:           get("ZTAX_WATCH_AUTO_SITE"),
+		WatchAutoOfficial:       boolean("ZTAX_WATCH_AUTO_OFFICIAL"),
+		WatchAutoOfficialHosted: boolean("ZTAX_WATCH_AUTO_OFFICIAL_HOSTED"),
+		WatchAutoTenants:        list("ZTAX_WATCH_AUTO_TENANTS"),
+		WatchAutoInterval:       duration("ZTAX_WATCH_AUTO_INTERVAL"),
 
 		SMTPAddr:        get("ZTAX_SMTP_ADDR"),
 		SMTPUsername:    get("ZTAX_SMTP_USERNAME"),
@@ -530,8 +539,9 @@ func Load() (Config, error) {
 			"ZTAX_WEBHOOK_ALLOW_PRIVATE: refused in environment %q; webhook egress never reaches private addresses", c.Environment))
 	}
 
-	// The automatic source watch reads a test website only. Reading official
-	// ones is a decision nobody has made, so no other environment may turn it on.
+	// The automatic source watch is for development deployments, the hosted one
+	// included. It reads a test website, or the official ones when that is asked for
+	// by name.
 	if get("ZTAX_WATCH_AUTO_TRIAL_EVERY") != "" {
 		if c.WatchAutoTrialEvery = duration("ZTAX_WATCH_AUTO_TRIAL_EVERY"); c.WatchAutoTrialEvery > 0 && c.WatchAutoTrialEvery < time.Minute {
 			problems = append(problems, "ZTAX_WATCH_AUTO_TRIAL_EVERY: must be at least 1m")
@@ -540,11 +550,34 @@ func Load() (Config, error) {
 	if c.WatchAuto {
 		if c.Environment != "development" {
 			problems = append(problems, fmt.Sprintf(
-				"ZTAX_WATCH_AUTO: refused in environment %q; it reads a test website only", c.Environment))
+				"ZTAX_WATCH_AUTO: refused in environment %q; it is for development deployments", c.Environment))
 		}
-		if c.WatchList == "" || c.WatchAutoSite == "" || len(c.WatchAutoTenants) == 0 {
-			problems = append(problems, "ZTAX_WATCH_AUTO needs ZTAX_WATCH_LIST, ZTAX_WATCH_AUTO_SITE and ZTAX_WATCH_AUTO_TENANTS")
+		if c.WatchList == "" || (c.WatchAutoSite == "" && !c.WatchAutoOfficial) || len(c.WatchAutoTenants) == 0 {
+			problems = append(problems,
+				"ZTAX_WATCH_AUTO needs ZTAX_WATCH_LIST, ZTAX_WATCH_AUTO_TENANTS and either ZTAX_WATCH_AUTO_SITE or ZTAX_WATCH_AUTO_OFFICIAL")
 		}
+	}
+	if c.WatchAutoOfficial {
+		if !c.WatchAuto {
+			problems = append(problems, "ZTAX_WATCH_AUTO_OFFICIAL needs ZTAX_WATCH_AUTO")
+		}
+		if c.WatchAutoSite != "" {
+			problems = append(problems, "ZTAX_WATCH_AUTO_OFFICIAL and ZTAX_WATCH_AUTO_SITE are exclusive; sample and official pages do not mix")
+		}
+		if get("ZTAX_WATCH_AUTO_TRIAL_EVERY") != "" {
+			problems = append(problems, "ZTAX_WATCH_AUTO_OFFICIAL: refused with ZTAX_WATCH_AUTO_TRIAL_EVERY; an official website is read no more often than the watch list says")
+		}
+		// "development" is not enough to know a laptop by: the shared VM runs as
+		// development too. Its people open it at a public address.
+		u, err := url.Parse(c.PublicURL)
+		laptop := err == nil && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1")
+		if !laptop && !c.WatchAutoOfficialHosted {
+			problems = append(problems,
+				"ZTAX_WATCH_AUTO_OFFICIAL: refused unless ZTAX_PUBLIC_URL is on localhost, or ZTAX_WATCH_AUTO_OFFICIAL_HOSTED allows it on a hosted server")
+		}
+	}
+	if c.WatchAutoOfficialHosted && !c.WatchAutoOfficial {
+		problems = append(problems, "ZTAX_WATCH_AUTO_OFFICIAL_HOSTED needs ZTAX_WATCH_AUTO_OFFICIAL; it only says where that may run")
 	}
 
 	// One person holding ADMIN and a fiscal role is the separation of duties
@@ -680,6 +713,7 @@ func (c Config) LogAttrs() []any {
 		"market.catalogue", c.MarketCatalogue,
 		"watch.list", c.WatchList,
 		"watch.auto", c.WatchAuto,
+		"watch.auto_official", c.WatchAutoOfficial,
 		"smtp.addr", c.SMTPAddr,
 		"smtp.password_ref", c.SMTPPasswordRef,
 		"mail.from", c.MailFrom,

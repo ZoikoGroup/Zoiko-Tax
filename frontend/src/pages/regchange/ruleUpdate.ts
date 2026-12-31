@@ -49,9 +49,17 @@ export function fractionOf(percent: string): string | null {
   return part === '' ? whole : `${whole}.${part}`
 }
 
-/** What the rules the app runs say about one rule change. */
-export function runningText(i: RuleUpdateItem): { text: string; bad: boolean } {
+/** What the rules the app runs say about one rule change. `reported` is the day the reported change takes effect. */
+export function runningText(i: RuleUpdateItem, reported: string): { text: string; bad: boolean } {
   switch (i.runningCheck) {
+    case 'CHECK_BY_HAND':
+      return { text: 'The app cannot tell when a rule was added or retired, so it never shows this as live. Check by hand.', bad: false }
+    case 'OTHER_DATE':
+      return { text: `This rule change starts on ${i.effectiveFrom}, but the reported change takes effect on ${reported}. While the two dates differ, this is not shown as live.`, bad: true }
+    case 'OTHER_PACK':
+      return { text: 'This rule change names another rule pack than the one the app runs, so it is not shown as live. Open the rule change to see its pack.', bad: true }
+    case 'PACK_UNKNOWN':
+      return { text: 'The app cannot tell which rule pack it runs, so this is not shown as live.', bad: true }
     case 'MATCHES':
       return i.state === 'LIVE' ? { text: `The app is running this rate. It applies from ${i.effectiveFrom}.`, bad: false }
         : { text: 'The app already runs this rate, but this rule change is not approved. Find out why.', bad: true }

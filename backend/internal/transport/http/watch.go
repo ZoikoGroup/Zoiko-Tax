@@ -119,6 +119,9 @@ func (rt *Router) handleListWatchedSources(w http.ResponseWriter, r *http.Reques
 		m := saturate32(int(v.TrialEvery / time.Minute))
 		out.TrialEveryMinutes = &m
 	}
+	if v.Official {
+		out.Official = &v.Official
+	}
 	for i, s := range v.Sources {
 		out.Sources[i] = toWatchedSource(s)
 	}

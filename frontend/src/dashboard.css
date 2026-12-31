@@ -711,6 +711,12 @@
   color: #c86a3b;
 }
 
+.ztax-table-action-btn:disabled,
+.ztax-table-action-btn:disabled:hover {
+  color: #9ca3af;
+  cursor: not-allowed;
+}
+
 /* Row 3: Gauges Grid */
 .ztax-gauges-grid {
   display: grid;
@@ -1029,6 +1035,13 @@
 }
 .ztax-form .ztax-btn-quiet {
   height: 36px;
+}
+.ztax-btn-quiet:disabled,
+.ztax-btn-quiet:disabled:hover {
+  background: #f3f4f6;
+  border-color: #e5e7eb;
+  color: #9ca3af;
+  cursor: not-allowed;
 }
 
 .ztax-kv {

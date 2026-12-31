@@ -4,8 +4,8 @@ import {
   leftToPrepare, percentOf, runningText, stepAt, UPDATE_STEPS, updateMeaning, type RuleUpdate, type RuleUpdateItem,
 } from './ruleUpdate'
 
-const Item = ({ item: i, names, onOpen }: { item: RuleUpdateItem; names: Names; onOpen: (id: string) => void }) => {
-  const running = runningText(i)
+const Item = ({ item: i, reported, names, onOpen }: { item: RuleUpdateItem; reported: string; names: Names; onOpen: (id: string) => void }) => {
+  const running = runningText(i, reported)
   return (
     <li>
       <p>
@@ -46,11 +46,11 @@ export const RuleUpdateView = ({ update: u, names, mayPrepare, onPrepare, onOpen
         ))}
       </ol>
       <p className="ztax-note">
-        {u.runningBundleId === undefined ? 'The app runs no rules now.' : <>Rules the app is running: <span className="mono">{u.runningBundleId}</span>.</>}
+        {u.runningBundleId === undefined ? 'The app runs no rules now.' : <>Rules the app is running: <span className="mono">{u.runningBundleId}</span>{u.runningPackId === undefined ? null : <>, of pack <span className="mono">{u.runningPackId}</span></>}.</>}
         {' '}Live is read from these rules. Nobody can set it.
       </p>
       {u.ruleChanges.length === 0 ? null : (
-        <ul>{u.ruleChanges.map((i) => <Item key={i.ruleChangeId} item={i} names={names} onOpen={onOpen} />)}</ul>
+        <ul>{u.ruleChanges.map((i) => <Item key={i.ruleChangeId} item={i} reported={u.reportedEffectiveFrom} names={names} onOpen={onOpen} />)}</ul>
       )}
       {u.missingRules.length === 0 ? null : (
         <p className="ztax-error-note">No rule change gives a new rate for: <span className="mono">{u.missingRules.join(', ')}</span>. Until one does, this is not shown as live.</p>

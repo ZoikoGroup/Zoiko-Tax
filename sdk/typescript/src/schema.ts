@@ -5783,8 +5783,11 @@ export interface paths {
          *     text, is `CHECK_FAILED`.
          *
          *     Only the sample pages and PDFs written for testing are accepted, up to
-         *     2 MB (2,097,152 bytes); any other is `400` and nothing is recorded,
+         *     2.5 MB (2,621,440 bytes); any other is `400` and nothing is recorded,
          *     because copies of official pages may not be kept until Legal agrees.
+         *     Where the cell reads the official pages itself for this tenant (`official`
+         *     in the list), every uploaded page is `400`, so that a sample never mixes
+         *     with them.
          *
          *     **Idempotent on the `Idempotency-Key`**: the same key and request return
          *     the check with `200`; the same key with a different request is
@@ -5836,8 +5839,9 @@ export interface paths {
          * The alerts raised by source checks
          * @description `OPERATOR`, `ANALYST` or `AUDITOR`.
          *
-         *     The watch list's alerts, newest first, open or closed, each with the
-         *     checks it rests on. A source has at most one open alert.
+         *     The watch list's alerts, the open ones first and then the closed ones,
+         *     each kind newest first, with the checks each rests on. A source has at
+         *     most one open alert.
          */
         get: operations["listSourceAlerts"];
         put?: never;
@@ -12410,7 +12414,9 @@ export interface components {
          * RuleUpdateState
          * @description `WAITING`: no proposal, or it was sent back. `PREPARED`: proposed, in
          *     review. `APPROVED`: approved for release by a different person. `LIVE`:
-         *     approved, and the rules this cell runs hold it.
+         *     approved, it starts on the day the reported change takes effect, and the
+         *     rules this cell runs are of its pack and hold it. An update that adds or
+         *     retires a rule is never `LIVE`: a person checks it.
          * @enum {string}
          */
         RuleUpdateState: "WAITING" | "PREPARED" | "APPROVED" | "LIVE";
@@ -12420,10 +12426,14 @@ export interface components {
          *     `MATCHES`: they hold that rate, starting on that day. `DIFFERS`: they hold
          *     another rate or another start. `ABSENT`: they hold no such rule that day.
          *     `NOT_COMPARABLE`: the proposal states no `newRate`. `UNAVAILABLE`: the
-         *     cell runs no rules.
+         *     cell runs no rules. The rest are not compared. `CHECK_BY_HAND`: the
+         *     recommendation adds or retires a rule. `OTHER_DATE`: the proposal starts on
+         *     another day than `reportedEffectiveFrom`. `OTHER_PACK`: the proposal is for
+         *     another pack than `runningPackId`. `PACK_UNKNOWN`: the rules this cell runs
+         *     do not say which pack they are.
          * @enum {string}
          */
-        RunningRuleCheck: "MATCHES" | "DIFFERS" | "ABSENT" | "NOT_COMPARABLE" | "UNAVAILABLE";
+        RunningRuleCheck: "MATCHES" | "DIFFERS" | "ABSENT" | "NOT_COMPARABLE" | "UNAVAILABLE" | "CHECK_BY_HAND" | "OTHER_DATE" | "OTHER_PACK" | "PACK_UNKNOWN";
         /**
          * RuleUpdateItem
          * @description One proposal of a rule update.
@@ -12452,8 +12462,12 @@ export interface components {
          */
         RuleUpdate: {
             state: components["schemas"]["RuleUpdateState"];
+            /** @description The day the reported regulatory change takes effect. */
+            reportedEffectiveFrom: components["schemas"]["CivilDate"];
             /** @description The rule bundle this cell runs. Absent when it runs none. */
             runningBundleId?: string;
+            /** @description The rule pack that bundle is a release of. Absent when the cell cannot tell. */
+            runningPackId?: components["schemas"]["RulePackId"];
             ruleChanges: components["schemas"]["RuleUpdateItem"][];
             /** @description The rules the recommendation names that no rule change states a new rate for. While there is one, the update is not live. */
             missingRules: components["schemas"]["ImpactText"][];
@@ -13599,8 +13613,10 @@ export interface components {
             approved: boolean;
             note?: components["schemas"]["SourceWatchText"];
             asOf: components["schemas"]["Timestamp"];
-            /** @description Whether the cell checks these sources itself. It reads a test website, never an official one. */
+            /** @description Whether the cell checks these sources itself. It reads a test website unless `official` is true. */
             automatic: boolean;
+            /** @description True when the cell reads the official pages themselves for this tenant, which is off unless it is allowed by name. Absent when it does not. */
+            official?: boolean;
             /**
              * Format: int32
              * @description During a trial, how often in minutes the cell looks at every source, due or not. A look is recorded only when it finds something the last check did not.

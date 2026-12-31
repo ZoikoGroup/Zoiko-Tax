@@ -141,7 +141,7 @@ tags:
   - name: regulatory-changes
     description: Regulatory change intelligence (Engineering Doc 03 WF-05, WF-09; Sidebar WF-02) — the change feed with triage and disposition, deterministic tax impact assessment against the active content and the tenant's own records, and review recommendations a specialist recommends and a different person independently reviews. Advisory only — nothing here publishes content or changes a tax result.
   - name: source-watch
-    description: The source watch — the official pages behind the tax rules, how recently each was checked, the checks and the alerts they raised. A person supplies the page they found. A development cell may also be set to check on a timer, and then reads a test website only; no cell reads an official website. Nothing here changes content or a tax result.
+    description: The source watch — the official pages behind the tax rules, how recently each was checked, the checks and the alerts they raised. A person supplies the page they found. A development cell may also be set to check on a timer, and then reads a test website, or the official pages where that is allowed by name. It does so for the tenants it is set to; the others go on with sample pages. Nothing here changes content or a tax result.
   - name: erp
     description: The ERP journal bridge — sealed export batches of posted subledger journals, mapped onto the customer's chart of accounts, dispatched through the transactional outbox, with transport receipt kept apart from GL posting — and the subledger-to-GL reconciliation (R6). ZoikoTax is not the customer's general ledger and connects to no real ERP here; the ERP's answers and balances are recorded with their evidence.
   - name: ctc
@@ -15195,8 +15195,11 @@ paths:
         text, is `CHECK_FAILED`.
 
         Only the sample pages and PDFs written for testing are accepted, up to
-        2 MB (2,097,152 bytes); any other is `400` and nothing is recorded,
+        2.5 MB (2,621,440 bytes); any other is `400` and nothing is recorded,
         because copies of official pages may not be kept until Legal agrees.
+        Where the cell reads the official pages itself for this tenant (`official`
+        in the list), every uploaded page is `400`, so that a sample never mixes
+        with them.
 
         **Idempotent on the `Idempotency-Key`**: the same key and request return
         the check with `200`; the same key with a different request is
@@ -15300,8 +15303,9 @@ paths:
       description: |
         `OPERATOR`, `ANALYST` or `AUDITOR`.
 
-        The watch list's alerts, newest first, open or closed, each with the
-        checks it rests on. A source has at most one open alert.
+        The watch list's alerts, the open ones first and then the closed ones,
+        each kind newest first, with the checks each rests on. A source has at
+        most one open alert.
       parameters:
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -26486,7 +26490,9 @@ components:
       description: |
         `WAITING`: no proposal, or it was sent back. `PREPARED`: proposed, in
         review. `APPROVED`: approved for release by a different person. `LIVE`:
-        approved, and the rules this cell runs hold it.
+        approved, it starts on the day the reported change takes effect, and the
+        rules this cell runs are of its pack and hold it. An update that adds or
+        retires a rule is never `LIVE`: a person checks it.
       enum: [WAITING, PREPARED, APPROVED, LIVE]
 
     RunningRuleCheck:
@@ -26498,8 +26504,12 @@ components:
         `MATCHES`: they hold that rate, starting on that day. `DIFFERS`: they hold
         another rate or another start. `ABSENT`: they hold no such rule that day.
         `NOT_COMPARABLE`: the proposal states no `newRate`. `UNAVAILABLE`: the
-        cell runs no rules.
-      enum: [MATCHES, DIFFERS, ABSENT, NOT_COMPARABLE, UNAVAILABLE]
+        cell runs no rules. The rest are not compared. `CHECK_BY_HAND`: the
+        recommendation adds or retires a rule. `OTHER_DATE`: the proposal starts on
+        another day than `reportedEffectiveFrom`. `OTHER_PACK`: the proposal is for
+        another pack than `runningPackId`. `PACK_UNKNOWN`: the rules this cell runs
+        do not say which pack they are.
+      enum: [MATCHES, DIFFERS, ABSENT, NOT_COMPARABLE, UNAVAILABLE, CHECK_BY_HAND, OTHER_DATE, OTHER_PACK, PACK_UNKNOWN]
 
     RuleUpdateItem:
       type: object
@@ -26532,13 +26542,19 @@ components:
         `handoffRef` and from the rules this cell runs, each time it is read. It
         is not stored and cannot be set.
       additionalProperties: false
-      required: [state, ruleChanges, missingRules]
+      required: [state, reportedEffectiveFrom, ruleChanges, missingRules]
       properties:
         state: { $ref: "#/components/schemas/RuleUpdateState" }
+        reportedEffectiveFrom:
+          description: The day the reported regulatory change takes effect.
+          allOf: [{ $ref: "#/components/schemas/CivilDate" }]
         runningBundleId:
           x-ztax-privacy: { class: P0 }
           type: string
           description: The rule bundle this cell runs. Absent when it runs none.
+        runningPackId:
+          description: The rule pack that bundle is a release of. Absent when the cell cannot tell.
+          allOf: [{ $ref: "#/components/schemas/RulePackId" }]
         ruleChanges:
           type: array
           items: { $ref: "#/components/schemas/RuleUpdateItem" }
@@ -28563,7 +28579,11 @@ components:
         automatic:
           x-ztax-privacy: { class: P0 }
           type: boolean
-          description: Whether the cell checks these sources itself. It reads a test website, never an official one.
+          description: Whether the cell checks these sources itself. It reads a test website unless `official` is true.
+        official:
+          x-ztax-privacy: { class: P0 }
+          type: boolean
+          description: True when the cell reads the official pages themselves for this tenant, which is off unless it is allowed by name. Absent when it does not.
         trialEveryMinutes:
           x-ztax-privacy: { class: P0 }
           type: integer

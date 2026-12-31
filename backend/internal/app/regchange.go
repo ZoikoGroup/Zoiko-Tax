@@ -108,7 +108,7 @@ func (b BundleCoverage) CoverageAt(t time.Time) (regchange.ContentSnapshot, erro
 		return regchange.ContentSnapshot{}, errs.New(errs.CategoryUnavailable, errs.ReasonNoContentBundle,
 			"The cell has no active content bundle with location-aware content, so no impact can be assessed against it. Nothing was recorded.")
 	}
-	out := regchange.ContentSnapshot{BundleID: bundle.ID(), BundleDigest: bundle.Digest(), At: t}
+	out := regchange.ContentSnapshot{BundleID: bundle.ID(), BundleDigest: bundle.Digest(), PackID: string(bundle.Pack()), At: t}
 	for _, rg := range bundle.Taxation().Coverage(t) {
 		for _, c := range rg.Components {
 			out.Components = append(out.Components, regchange.ContentComponent{

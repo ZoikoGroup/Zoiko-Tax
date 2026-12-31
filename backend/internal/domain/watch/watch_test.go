@@ -106,18 +106,46 @@ func TestEverySourceIsCitedByTheRulesItNames(t *testing.T) {
 			}
 		}
 	}
-	watched := map[string]bool{}
-	for i, s := range list(t).Sources {
-		watched[s.URL] = true
-		if got, want := slices.Sorted(slices.Values(s.Rules)), slices.Sorted(slices.Values(links[s.URL])); !slices.Equal(got, want) {
+	// Where an address the rules cite could not be read, another official one is
+	// watched for it.
+	stands := map[string][]string{}
+	sources := list(t).Sources
+	for _, row := range table(t, "replaced", "source", "cited", "watched", "reason") {
+		i := slices.IndexFunc(sources, func(s watch.Source) bool { return s.ID == row[0] })
+		if i < 0 || sources[i].URL != row[2] || row[1] == row[2] || links[row[1]] == nil || row[3] == "" {
+			t.Errorf("replaced, but not cited, not watched or with no reason: %v", row)
+		}
+		stands[row[2]] = append(stands[row[2]], row[1])
+	}
+	covered, titles := map[string]string{}, map[string]string{}
+	for i, s := range sources {
+		pages := stands[s.URL]
+		if links[s.URL] != nil {
+			pages = append(pages, s.URL)
+		}
+		var rules []string
+		for _, page := range pages {
+			if other := covered[page]; other != "" {
+				t.Errorf("%s and %s are both watched for %s", other, s.ID, page)
+			}
+			covered[page] = s.ID
+			for _, r := range links[page] {
+				if !slices.Contains(rules, r) {
+					rules = append(rules, r)
+				}
+			}
+		}
+		if got, want := slices.Sorted(slices.Values(s.Rules)), slices.Sorted(slices.Values(rules)); len(got) == 0 || !slices.Equal(got, want) {
 			t.Errorf("%s names the rules %v, and %v cite its page", s.ID, got, want)
 		}
+		if other := titles[s.Title]; other != "" {
+			t.Errorf("%s and %s have the same title", other, s.ID)
+		}
+		titles[s.Title] = s.ID
 		if i < 3 {
 			continue // written by hand before the others
 		}
-		// Nothing about the others is made up: the words are the rules' own, the
-		// site is the link's, and the expected text is a number of the document
-		// that is in the link too.
+		// The words of the citation are the rules' own, and the site is the link's.
 		u, err := url.Parse(s.URL)
 		if err != nil || s.Authority != u.Host {
 			t.Errorf("%s: the authority %q is not the site of the link", s.ID, s.Authority)
@@ -125,8 +153,11 @@ func TestEverySourceIsCitedByTheRulesItNames(t *testing.T) {
 		if !slices.ContainsFunc(s.Rules, func(r string) bool { return strings.Contains(cites[r], s.Citation) }) {
 			t.Errorf("%s: no rule says %q", s.ID, s.Citation)
 		}
-		if !strings.HasSuffix(s.Title, ": "+s.Citation) || !strings.Contains(s.Citation, s.MustContain) || len(s.MustContain) < 4 ||
-			!strings.Contains(digits(s.URL), digits(s.MustContain)) || digits(s.MustContain) == "" {
+		// The expected text is a number that the rules cite and that is in the link, or
+		// words long enough not to be on any page of the site.
+		number := strings.Contains(s.Citation, s.MustContain) && digits(s.MustContain) != "" &&
+			strings.Contains(digits(s.URL), digits(s.MustContain))
+		if !strings.Contains(s.Title, ": ") || len(s.MustContain) < 4 || !number && len(s.MustContain) < 6 {
 			t.Errorf("%s: %q, expecting %q", s.ID, s.Title, s.MustContain)
 		}
 		if s.Owner != "NOT ASSIGNED" || s.Priority != watch.P1 {
@@ -134,22 +165,40 @@ func TestEverySourceIsCitedByTheRulesItNames(t *testing.T) {
 		}
 	}
 
-	// Every other link is on the list of those left out, with the reason.
-	left, err := csv.NewReader(bytes.NewReader(goldentest.ReadFile(t, contentDir+"watch/global-telecom.left-out.csv"))).ReadAll()
+	// No link of the rules is left out.
+	for link := range links {
+		if covered[link] == "" {
+			t.Errorf("%s is cited, and not watched", link)
+		}
+	}
+}
+
+// What the system cannot read is on a list for a person, under the address that
+// is watched, with the reason.
+func TestTheManualCheckListIsOfWatchedSources(t *testing.T) {
+	sources, seen := list(t).Sources, map[string]bool{}
+	for _, row := range table(t, "manual", "source", "address", "reason") {
+		if !slices.ContainsFunc(sources, func(s watch.Source) bool { return s.ID == row[0] && s.URL == row[1] }) || seen[row[0]] || row[2] == "" {
+			t.Errorf("not watched at this address, listed twice or with no reason: %v", row)
+		}
+		seen[row[0]] = true
+	}
+	if len(seen) == 0 {
+		t.Error("the list is empty")
+	}
+}
+
+// table reads one of the tables that go with the watch list, without its header.
+func table(t *testing.T, name string, header ...string) [][]string {
+	t.Helper()
+	rows, err := csv.NewReader(bytes.NewReader(goldentest.ReadFile(t, contentDir+"watch/global-telecom."+name+".csv"))).ReadAll()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, row := range left[1:] {
-		if watched[row[0]] || links[row[0]] == nil || row[2] == "" {
-			t.Errorf("left out, and watched, not cited or with no reason: %v", row)
-		}
-		watched[row[0]] = true
+	if len(rows) == 0 || !slices.Equal(rows[0], header) {
+		t.Fatalf("the %s table does not start with %v", name, header)
 	}
-	for link := range links {
-		if !watched[link] {
-			t.Errorf("%s is cited, and neither watched nor listed as left out", link)
-		}
-	}
+	return rows[1:]
 }
 
 // digits are the digits of a text but for the zeros, which links add and drop:
@@ -179,8 +228,8 @@ func TestAListThatIsNotUnderstoodIsRefused(t *testing.T) {
 		"no format":            {"203.01\",\n      \"format\": \"HTML\",", "203.01\","},
 		"a PDF called a page":  {"tf2025-37-1.pdf\",\n      \"format\": \"PDF\"", "tf2025-37-1.pdf\",\n      \"format\": \"HTML\""},
 		"unknown format":       {"1585.html\",\n      \"format\": \"HTML\"", "1585.html\",\n      \"format\": \"DOC\""},
-		"no rules":             {`["us-ca.telecom-untaxed"]`, `[]`},
-		"unknown priority":     {"\"rules\": [\"us-ca.telecom-untaxed\"],\n      \"priority\": \"P1\"", "\"rules\": [\"us-ca.telecom-untaxed\"],\n      \"priority\": \"P9\""},
+		"no rules":             {`["us-fl.grt", "us-fl.grt-additional"]`, `[]`},
+		"unknown priority":     {"\"rules\": [\"us-fl.grt\", \"us-fl.grt-additional\"],\n      \"priority\": \"P1\"", "\"rules\": [\"us-fl.grt\", \"us-fl.grt-additional\"],\n      \"priority\": \"P9\""},
 		"more after it":        {"  ]\n}\n", "  ]\n}\n{}"},
 	} {
 		t.Run(name, func(t *testing.T) {

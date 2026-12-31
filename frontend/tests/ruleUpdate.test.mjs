@@ -11,7 +11,7 @@ const item = (p = {}) => ({
   ruleChangeId: 'rc1', status: 'PROPOSED', state: 'PREPARED', effectiveFrom: '2027-04-01', newRate: { componentId: RULE, rate: '0.031' },
   preparedBy: 'user-maker', preparedAt: '2026-12-28T10:00:00Z', runningCheck: 'DIFFERS', runningRate: '0.029', runningFrom: '2022-01-01', ...p,
 })
-const update = (p = {}) => ({ state: 'WAITING', runningBundleId: 'global-telecom-2026.11', ruleChanges: [], missingRules: [RULE], ...p })
+const update = (p = {}) => ({ state: 'WAITING', reportedEffectiveFrom: '2027-04-01', runningBundleId: 'global-telecom-2026.11', runningPackId: 'ZTAX-CP-GLOBAL-TELECOM', ruleChanges: [], missingRules: [RULE], ...p })
 const names = new Map()
 const render = (u, mayPrepare = true) => renderToStaticMarkup(createElement(RuleUpdateView, {
   update: u, names, mayPrepare, onPrepare: () => {}, onOpen: () => {}, onRefresh: () => {},
@@ -50,14 +50,27 @@ describe('the rule update panel', () => {
     assert.match(render(update({ state: 'APPROVED', missingRules: [], ruleChanges: [item({ state: 'APPROVED' })] })), /the app runs 2\.9%, in force since 2022-01-01/)
   })
   it('warns when the rules hold a rate nobody approved', () => {
-    const t = runningText(item({ runningCheck: 'MATCHES' }))
+    const t = runningText(item({ runningCheck: 'MATCHES' }), '2027-04-01')
     assert.equal(t.bad, true)
     assert.match(t.text, /not approved/)
   })
+  it('says why an approved change is not live', () => {
+    const approved = (runningCheck, p = {}) => render(update({
+      state: 'APPROVED', missingRules: [], ruleChanges: [item({ state: 'APPROVED', status: 'APPROVED_FOR_RELEASE', approvedBy: 'user-third', runningCheck })], ...p,
+    }))
+    assert.match(approved('OTHER_DATE', { reportedEffectiveFrom: '2027-05-01' }), /starts on 2027-04-01, but the reported change takes effect on 2027-05-01/)
+    assert.match(approved('CHECK_BY_HAND'), /Check by hand/)
+    assert.match(approved('OTHER_PACK'), /of pack <span class="mono">ZTAX-CP-GLOBAL-TELECOM<.*names another rule pack/)
+    assert.match(approved('PACK_UNKNOWN', { runningPackId: undefined }), /cannot tell which rule pack it runs/)
+    for (const c of ['OTHER_DATE', 'CHECK_BY_HAND', 'OTHER_PACK', 'PACK_UNKNOWN']) {
+      assert.match(approved(c), /Approved by a different person \(now\)/)
+      assert.doesNotMatch(approved(c), /The app is running this rate/)
+    }
+  })
   it('never treats an unknown answer as live', () => {
     assert.equal(updateMeaning('SOMETHING').tone, 'bad')
-    assert.equal(runningText(item({ runningCheck: 'SOMETHING' })).bad, true)
-    assert.match(runningText(item({ runningCheck: 'NOT_COMPARABLE' })).text, /cannot tell/)
+    assert.equal(runningText(item({ runningCheck: 'SOMETHING' }), '2027-04-01').bad, true)
+    assert.match(runningText(item({ runningCheck: 'NOT_COMPARABLE' }), '2027-04-01').text, /cannot tell/)
   })
 })
 

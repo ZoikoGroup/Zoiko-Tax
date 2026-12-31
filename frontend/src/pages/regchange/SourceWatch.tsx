@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 
 import { ztax } from '../../platform/client'
 import { Card, Empty, ErrorNote, errorText, Field, Loaded, newKey, Outcome, Submit, useAction, useLoad, type Load } from '../../ui/kit'
@@ -8,13 +8,14 @@ import { CheckFinding, Tag } from './finding'
 import { reasonOf } from './model'
 import { By, Who, type Names } from './people'
 import {
-  ALERT_STATUS, automaticText, checkBody, filterSources, FOUND, isFound, isNew, alertStory, NO_FILTER, NOT_APPROVED, NOT_CHECKED_NOW, outcomeMeaning, overdueText, pauseBody,
-  placesOf, SAMPLES_ONLY, stateMeaning, unreachableText, when, type Found, type SourceAlert, type SourceCheckResult, type SourceFilter, type WatchedSource, type WatchedSourceList,
+  ALERT_STATUS, ALERTS_SHOWN, automaticText, checkBody, filterSources, FOUND, isFound, isNew, alertStory, NO_FILTER, NOT_APPROVED, NOT_CHECKED_NOW, outcomeMeaning, overdueText, pauseBody,
+  NO_UPLOADS, placesOf, SAMPLES_ONLY, stateMeaning, unreachableText, when, type Found, type SourceAlert, type SourceCheckResult, type SourceFilter, type WatchedSource, type WatchedSourceList,
 } from './sources'
 
 // The source watch (ZTAX-CONT-REQ-0018, -0019): the official pages behind the tax
 // rules, when each was last read, and the alerts checks raised. A person uploads
-// the page they found, or the system reads a test website on its schedule.
+// the page they found, or the system reads a test website or the official pages on
+// its schedule, for the tenants it is set to do that for.
 
 /** Says that the list is not approved, whenever it is not. */
 export const ApprovalNote = ({ list }: { list: WatchedSourceList }) => list.pack === undefined || list.approved ? null : (
@@ -28,7 +29,17 @@ const NEW = { label: 'New', tone: 'bad', text: 'Raised in the last day.' } as co
 
 /** Says that no source is being checked, while the website does not answer. */
 export const Unreachable = ({ list }: { list: WatchedSourceList }) => list.unreachableSince === undefined ? null : (
-  <p className="ztax-error-note" role="alert"><strong>The website cannot be reached.</strong> {unreachableText(list.unreachableSince)}</p>
+  <p className="ztax-error-note" role="alert"><strong>The website cannot be reached.</strong> {unreachableText(list.unreachableSince, list.official)}</p>
+)
+
+/** A longer list than this is folded away under its count, so that the sources stay in reach. */
+const UNFOLDED = 10
+
+const Folded = ({ count, title, children }: { count: number; title: string; children: ReactNode }) => (
+  <details open={count <= UNFOLDED}>
+    <summary style={{ cursor: 'pointer' }}><strong>{title}</strong></summary>
+    <ul>{children}</ul>
+  </details>
 )
 
 /** What a person has to look at now: open alerts and overdue sources, by name. */
@@ -40,43 +51,40 @@ export const Attention = ({ list, alerts, onOpenAlert, onOpenSource }: {
 }) => {
   const alerted = list.sources.filter((s) => s.openAlertId !== undefined)
   const overdue = list.sources.filter((s) => s.overdue)
+  // Where the alerts are folded away, a change among them must not be.
+  const changes = alerted.length <= UNFOLDED ? 0 : alerted.filter((s) => alerts.find((a) => a.id === s.openAlertId)?.changeCheckId !== undefined).length
   if (list.pack === undefined) return null
   if (alerted.length + overdue.length === 0) return <p className="ztax-note" role="status">No open alert and no overdue source.</p>
   return (
     <section className="ztax-error-note" aria-label="Needs attention">
       {alerted.length === 0 ? null : (
-        <>
-          <p><strong>{alerted.length === 1 ? '1 open alert needs a person' : `${alerted.length} open alerts need a person`}</strong></p>
-          <ul>
-            {alerted.map((s) => {
-              const a = alerts.find((x) => x.id === s.openAlertId)
-              const story = a === undefined ? null : alertStory(a)
-              return (
-                <li key={s.id}>
-                  {a !== undefined && isNew(a, list.asOf) ? <><Tag meaning={NEW} /> </> : null}
-                  {s.title}
-                  {a === undefined || story === null ? null : (
-                    <>: raised by <strong>{story.raisedBy}</strong> on {when(a.openedAt)}{a.history[0]?.bySystem === true ? ', found by the system' : ''}.
-                      {story.since === null ? '' : ` ${story.since}`} {story.latest}</>
-                  )}{' '}
-                  <button type="button" className="ztax-btn-quiet" onClick={() => { if (s.openAlertId !== undefined) onOpenAlert(s.openAlertId) }}>Open the alert</button>
-                </li>
-              )
-            })}
-          </ul>
-        </>
+        <Folded count={alerted.length} title={(alerted.length === 1 ? '1 open alert needs a person' : `${alerted.length} open alerts need a person`)
+          + (changes === 0 ? '' : `, ${changes} with a possible change`)}>
+          {alerted.map((s) => {
+            const a = alerts.find((x) => x.id === s.openAlertId)
+            const story = a === undefined ? null : alertStory(a)
+            return (
+              <li key={s.id}>
+                {a !== undefined && isNew(a, list.asOf) ? <><Tag meaning={NEW} /> </> : null}
+                {s.title}
+                {a === undefined || story === null ? null : (
+                  <>: raised by <strong>{story.raisedBy}</strong> on {when(a.openedAt)}{a.history[0]?.bySystem === true ? ', found by the system' : ''}.
+                    {story.since === null ? '' : ` ${story.since}`} {story.latest}</>
+                )}{' '}
+                <button type="button" className="ztax-btn-quiet" onClick={() => { if (s.openAlertId !== undefined) onOpenAlert(s.openAlertId) }}>Open the alert</button>
+              </li>
+            )
+          })}
+        </Folded>
       )}
       {overdue.length === 0 ? null : (
-        <>
-          <p><strong>{overdue.length === 1 ? '1 source is overdue' : `${overdue.length} sources are overdue`}</strong></p>
-          <ul>
-            {overdue.map((s) => (
-              <li key={s.id}>{s.title}: {overdueText(s)}{' '}
-                <button type="button" className="ztax-btn-quiet" onClick={() => { onOpenSource(s.id) }}>Open the source</button>
-              </li>
-            ))}
-          </ul>
-        </>
+        <Folded count={overdue.length} title={overdue.length === 1 ? '1 source is overdue' : `${overdue.length} sources are overdue`}>
+          {overdue.map((s) => (
+            <li key={s.id}>{s.title}: {overdueText(s)}{' '}
+              <button type="button" className="ztax-btn-quiet" onClick={() => { onOpenSource(s.id) }}>Open the source</button>
+            </li>
+          ))}
+        </Folded>
       )}
     </section>
   )
@@ -161,8 +169,8 @@ export const CheckAnswer = ({ result }: { result: SourceCheckResult }) => (
   </div>
 )
 
-const CheckForm = ({ source, onChecked }: { source: WatchedSource; onChecked: () => void }) => {
-  const [found, setFound] = useState<Found>('PAGE')
+export const CheckForm = ({ source, official = false, onChecked }: { source: WatchedSource; official?: boolean; onChecked: () => void }) => {
+  const [found, setFound] = useState<Found>(official ? 'NOT_THERE' : 'PAGE')
   const [page, setPage] = useState<Uint8Array | null>(null)
   const [picked, setPicked] = useState(0)
   const [invalid, setInvalid] = useState<string | null>(null)
@@ -198,16 +206,16 @@ const CheckForm = ({ source, onChecked }: { source: WatchedSource; onChecked: ()
 
   return (
     <>
-      <p className="ztax-note"><strong>{SAMPLES_ONLY}</strong></p>
+      <p className="ztax-note"><strong>{official ? NO_UPLOADS : SAMPLES_ONLY}</strong></p>
       <form className="ztax-form" onSubmit={submit}>
         <Field label="What did you find?">
           <select value={found} onChange={(e) => { if (isFound(e.target.value)) { changed(); setFound(e.target.value) } }}>
-            {FOUND.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+            {FOUND.filter((f) => !official || f.value !== 'PAGE').map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
           </select>
         </Field>
         {found === 'PAGE' ? (
           <Field label={source.format === 'PDF' ? 'Sample PDF' : 'Sample page'}
-            help={`${source.format === 'PDF' ? 'A .pdf' : 'An .html'} file written for testing, up to 2 MB.`}>
+            help={`${source.format === 'PDF' ? 'A .pdf' : 'An .html'} file written for testing, up to 2.5 MB.`}>
             <input key={picked} type="file" accept={source.format === 'PDF' ? '.pdf,application/pdf' : '.html,.htm,text/html'} onChange={(e) => { void pick(e.target.files?.[0]) }} />
           </Field>
         ) : null}
@@ -253,8 +261,9 @@ export const PauseForm = ({ source: s, onDone }: { source: WatchedSource; onDone
   )
 }
 
-const SourceDetail = ({ source: s, roles, names, onChecked, onClose }: {
+const SourceDetail = ({ source: s, official, roles, names, onChecked, onClose }: {
   source: WatchedSource
+  official: boolean
   roles: readonly string[]
   names: Names
   onChecked: () => void
@@ -281,7 +290,7 @@ const SourceDetail = ({ source: s, roles, names, onChecked, onClose }: {
         <dt>Time limit</dt><dd>Every {s.everyDays} {s.everyDays === 1 ? 'day' : 'days'}, then {s.graceDays} more before it is stale</dd>
       </dl>
       <h4>Check this source</h4>
-      {hasRole(roles, 'OPERATOR', 'ANALYST') ? <CheckForm source={s} onChecked={onChecked} />
+      {hasRole(roles, 'OPERATOR', 'ANALYST') ? <CheckForm source={s} official={official} onChecked={onChecked} />
         : <p className="ztax-note">Recording a check needs the Operator or Analyst role.</p>}
       <h4>{s.state === 'SUSPENDED' ? 'Resume this source' : 'Pause this source'}</h4>
       {/* A new form each time it is paused or resumed, so a reason is never sent for the opposite. */}
@@ -340,12 +349,14 @@ export const SourceWatch = ({ roles, names, onOpenChange }: {
   onOpenChange: (changeId: string) => void
 }) => {
   const sources = useLoad((signal) => ztax.listWatchedSources(signal), [])
-  const alerts = useLoad((signal) => ztax.listSourceAlerts({ limit: 100 }, signal), [])
+  const alerts = useLoad((signal) => ztax.listSourceAlerts({ limit: ALERTS_SHOWN }, signal), [])
   const [selected, setSelected] = useState<string | null>(null)
   const [opened, setOpened] = useState<string | null>(null)
   const shown = useKept(sources.load)
   const shownAlerts = useKept(alerts.load)
   const refresh = () => { sources.reload(); alerts.reload() }
+  // It opens below the table of alerts, which may be long.
+  const openAlert = (id: string) => { setOpened(id); scrollTo('alert-detail') }
   const automatic = shown.status === 'ready' && shown.data.automatic
   const { reload: readSources } = sources
   const { reload: readAlerts } = alerts
@@ -368,7 +379,7 @@ export const SourceWatch = ({ roles, names, onOpenChange }: {
             {list.pack === undefined ? null : <p className="ztax-note" role="note" aria-label="Automatic checks">{automaticText(list)}</p>}
             <Unreachable list={list} />
             <Attention list={list} alerts={shownAlerts.status === 'ready' ? shownAlerts.data.alerts : []}
-              onOpenAlert={(id) => { setOpened(id); scrollTo('source-alerts') }} onOpenSource={(id) => { setSelected(id); scrollTo('source-detail') }} />
+              onOpenAlert={openAlert} onOpenSource={(id) => { setSelected(id); scrollTo('source-detail') }} />
             <Tiles tiles={[
               { label: 'Watched sources', count: list.sources.length },
               { label: 'Overdue', count: list.sources.filter((s) => s.overdue).length, tone: 'bad' },
@@ -381,9 +392,8 @@ export const SourceWatch = ({ roles, names, onOpenChange }: {
             </Card>
             <div id="source-detail" />
             {source === undefined ? null : (
-              <SourceDetail key={source.id} source={source} roles={roles} names={names} onChecked={refresh} onClose={() => { setSelected(null) }} />
+              <SourceDetail key={source.id} source={source} official={list.official === true} roles={roles} names={names} onChecked={refresh} onClose={() => { setSelected(null) }} />
             )}
-            <div id="source-alerts" />
             <Card title="Alerts">
               <NotRefreshed load={shownAlerts.status === 'ready' ? alerts.load : { status: 'loading' }} onRetry={refresh} />
               <Loaded load={shownAlerts}>
@@ -403,12 +413,13 @@ export const SourceWatch = ({ roles, names, onOpenChange }: {
                                 <td>{a.history[0]?.check === undefined ? '—' : <Tag meaning={outcomeMeaning(a.history[0].check.outcome)} />}</td>
                                 <td>{a.history.filter((e) => e.check !== undefined).length}</td>
                                 <td><Tag meaning={ALERT_STATUS[a.status]} /></td>
-                                <td><button type="button" className="ztax-table-action-btn" aria-pressed={a.id === opened} onClick={() => { setOpened(a.id) }}>Open</button></td>
+                                <td><button type="button" className="ztax-table-action-btn" aria-pressed={a.id === opened} onClick={() => { openAlert(a.id) }}>Open</button></td>
                               </tr>
                             ))}
                           </tbody>
                         </table>
                       </div>
+                      <div id="alert-detail" />
                       {alert === undefined ? null : (
                         <AlertDetail key={alert.id} alert={alert} source={sourceOf(alert.sourceId)} title={sourceOf(alert.sourceId)?.title ?? alert.sourceId}
                           roles={roles} names={names} onReload={refresh} onOpenChange={onOpenChange} onClose={() => { setOpened(null) }} />

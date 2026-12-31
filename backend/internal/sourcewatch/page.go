@@ -2,25 +2,34 @@ package sourcewatch
 
 import (
 	"errors"
-	"html"
+	"net/url"
+	"path"
+	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/net/html"
+	"golang.org/x/text/encoding/charmap"
 )
 
-// This is a strict reader for a small, well-formed subset of HTML. It does not
-// repair anything. A browser guesses at what a broken page meant; a watcher that
-// guesses can report "no change" for a page it half read, so here every doubt is
-// an error. In particular every element that has an end tag in this subset must
-// be closed, which is what makes a cut-off page unreadable.
+// A page is read as a browser reads it, with the HTML parser of the Go project,
+// and then only what it shows is kept: its words, and the few marks that change
+// what words say, such as a strike or the cell of a table. Scripts, styles, icons,
+// hidden fields and the names a page gives its parts are not kept.
+//
+// A browser never says that a page is broken, so the doubt is raised here: a page
+// has to reach its own </html>. Some official pages show more after it, such as a
+// footer or a second version of a section. A browser shows that too, so it is read
+// and compared like the rest.
 
-// MaxBytes is the largest page or file that is read: 2 MB.
-const MaxBytes = 2 << 20
+// MaxBytes is the largest page or file that is read: 2.5 MB. The largest
+// official file on the watch list, a chapter of the Minnesota statutes, has 2.37.
+const MaxBytes = 5 << 19
 
-// token is one piece of a page's content: a tag or a run of text. The flag keeps
-// text that spells a tag apart from the tag.
+// token is one piece of a page's content: a mark or a run of text. The flag keeps
+// text that spells a mark apart from the mark.
 type token struct {
 	markup bool
 	text   string
@@ -30,31 +39,34 @@ type page struct {
 	// tokens is the content compared. Two pages with equal tokens say the same. A
 	// PDF has none: its file is compared.
 	tokens []token
+	// rules is what the page's own style sheets hide, strike out or write.
+	rules []token
 	// visible is the text shown, spacing collapsed.
-	visible         string
-	asksForPassword bool
-}
-
-type attribute struct{ name, value string }
-
-type element struct {
-	name string
-	// dropped marks a plain wrapper, which leaves no token.
-	dropped bool
+	visible string
+	// refusal says why the page is not the source although it could be read: it
+	// asks for a sign-in, or for proof that a person is asking.
+	refusal string
 }
 
 var (
-	// voidElements have no end tag.
-	voidElements = set("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr")
-	// rawElements hold text that is not markup.
-	rawElements = set("script", "style", "textarea", "title")
-	// blockElements start on their own line, so spacing next to them is layout.
-	blockElements = set("address", "article", "aside", "blockquote", "body", "br", "caption", "col", "colgroup", "dd", "div",
-		"dl", "dt", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hr", "html", "li", "link", "main",
-		"meta", "nav", "ol", "p", "pre", "script", "section", "style", "table", "tbody", "td", "tfoot", "th", "thead",
-		"title", "tr", "ul")
-	// wrappers with no attribute only group what they hold.
-	wrappers = set("article", "div", "main", "section", "span")
+	// notShown elements show none of the text they hold in a browser that runs
+	// scripts.
+	notShown = set("audio", "canvas", "datalist", "iframe", "noembed", "noframes", "noscript", "rp", "script", "style",
+		"template", "title", "video")
+	// blockElements stand apart from the text next to them, so spacing there is
+	// layout.
+	blockElements = set("address", "article", "aside", "audio", "blockquote", "body", "br", "button", "canvas", "caption",
+		"center", "col", "colgroup", "dd", "details", "dialog", "dir", "div", "dl", "dt", "embed", "fieldset", "figcaption",
+		"figure", "footer", "form", "frameset", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hgroup", "hr", "html",
+		"iframe", "img", "input", "legend", "li", "main", "menu", "nav", "object", "ol", "optgroup", "option", "p", "pre",
+		"search", "section", "select", "summary", "table", "tbody", "td", "textarea", "tfoot", "th", "thead", "tr", "ul", "video")
+	// marks are the elements that change what the words in them say.
+	marks = set("del", "ins", "q", "s", "strike", "sub", "sup", "u")
+	// tellingClass finds the class names that say a style strikes or hides.
+	tellingClass = regexp.MustCompile(`stri(c?k)|struck|line-?through|repeal|delet|remov|supersed|obsolete|expired|hidden|hide|invisible|d-none`)
+
+	documents = set(".csv", ".doc", ".docx", ".ods", ".odt", ".pdf", ".ppt", ".pptx", ".rtf", ".txt", ".xls", ".xlsx", ".zip")
+	pictures  = set(".bmp", ".gif", ".jpeg", ".jpg", ".png", ".tif", ".tiff", ".webp")
 )
 
 func set(names ...string) map[string]bool {
@@ -67,96 +79,133 @@ func set(names ...string) map[string]bool {
 
 var errCutOff = errors.New("it ends before the page does")
 
+func readPage(body []byte) (page, error) {
+	src, err := pageText(body)
+	if err != nil {
+		return page{}, err
+	}
+	root, err := parseWhole(src)
+	if err != nil {
+		return page{}, err
+	}
+	p := show(root)
+	if p.visible == "" {
+		return page{}, errors.New("it shows no text")
+	}
+	return p, nil
+}
+
+// declaredCharset finds the character set a page says it is written in. A browser
+// looks for it in the same first part of the page.
+var declaredCharset = regexp.MustCompile(`(?i)<meta\s[^>]*charset\s*=\s*["']?\s*([a-z0-9_-]+)`)
+
+// pageText is the page's source as text. A page is UTF-8, or says that it is in
+// the older Western set, which browsers read as Windows-1252 whichever of its
+// names is given. Any other page is not guessed at.
+func pageText(body []byte) (string, error) {
+	notText := errors.New("it is not text, or is written in a character set this check does not read")
+	switch {
+	case len(body) == 0:
+		return "", errors.New("it is empty")
+	case len(body) > MaxBytes:
+		return "", errors.New("it is too large")
+	case slices.Contains(body, 0):
+		return "", notText
+	case utf8.Valid(body):
+		return strings.TrimPrefix(string(body), "\ufeff"), nil
+	}
+	if m := declaredCharset.FindSubmatch(body[:min(1024, len(body))]); m != nil {
+		switch asciiLower(string(m[1])) {
+		case "windows-1252", "cp1252", "iso-8859-1", "iso8859-1", "latin1", "us-ascii", "ascii":
+			if text, err := charmap.Windows1252.NewDecoder().Bytes(body); err == nil {
+				return string(text), nil
+			}
+		}
+	}
+	return "", notText
+}
+
+var endTag = regexp.MustCompile(`(?i)</html[\t\n\f\r ]*>`)
+
+// parseWhole parses a page that reaches its own </html>, with all that follows it.
+// A page without one was cut off, as far as anyone can tell. The letters may also
+// stand in a script or a comment, where they end nothing: to know, the page up to
+// there is parsed with a comment behind it, which is found again only if it was not
+// swallowed too.
+//
+// A page cut after an </html> that is not its last is not found out here. It shows
+// less than the whole one, so it differs from it.
+func parseWhole(src string) (*html.Node, error) {
+	const (
+		mark = "the end of the page"
+		// most bounds the work on a page made to be slow.
+		most = 8
+	)
+	for _, at := range endTag.FindAllStringIndex(src, most) {
+		root, err := parse(src[:at[1]], "<!--"+mark+"-->")
+		if err != nil {
+			return nil, err
+		}
+		for n := range root.Descendants() {
+			if n.Type != html.CommentNode || n.Data != mark {
+				continue
+			}
+			if strings.TrimSpace(src[at[1]:]) == "" {
+				return root, nil
+			}
+			return parse(src)
+		}
+	}
+	return nil, errCutOff
+}
+
+// show is what a parsed page shows.
+func show(root *html.Node) page {
+	s := survey{opened: map[string]bool{}}
+	s.look(root)
+	r := &reader{afterBlock: true, opened: s.opened}
+	for _, t := range s.titles {
+		r.mark("<title>")
+		r.out.tokens = append(r.out.tokens, token{text: t})
+	}
+	r.read(root, state{})
+	r.boundary(true)
+	r.out.rules = s.rules
+	r.out.visible = strings.TrimSpace(collapse(r.visible.String()))
+	r.out.refusal = s.refusal(r.out.visible)
+	return r.out
+}
+
+// state is what an element passes on to what is in it.
+type state struct {
+	// unseen is true where a style keeps the place of the text and hides it.
+	unseen bool
+	// drawing is true in an SVG picture outside the text it writes.
+	drawing bool
+}
+
 type reader struct {
-	out     page
-	stack   []element
-	text    strings.Builder
+	out    page
+	opened map[string]bool
+	// text is the pieces of the current run of text. A page may be one long piece,
+	// so none is copied before it has to be.
+	text    []string
 	visible strings.Builder
 	// afterBlock is true when the last boundary was a block, so that spacing at
 	// the start of the next text is layout.
-	afterBlock           bool
-	sawRoot, sawBody     bool
-	insideHead, keptText int
+	afterBlock bool
+	// kept is how many elements around the text keep its spacing.
+	kept int
 }
 
-func readPage(body []byte) (page, error) {
-	switch {
-	case len(body) == 0:
-		return page{}, errors.New("it is empty")
-	case len(body) > MaxBytes:
-		return page{}, errors.New("it is too large")
-	case !utf8.Valid(body) || slices.Contains(body, 0):
-		return page{}, errors.New("it is not text")
-	}
-	r := &reader{afterBlock: true}
-	src := strings.TrimPrefix(string(body), "\ufeff")
-	for src != "" {
-		var err error
-		if src, err = r.next(src); err != nil {
-			return page{}, err
-		}
-	}
-	if !r.sawRoot || !r.sawBody || len(r.stack) != 0 {
-		return page{}, errCutOff
-	}
-	r.out.visible = strings.Join(strings.Fields(r.visible.String()), " ")
-	if r.out.visible == "" {
-		return page{}, errors.New("it shows no text")
-	}
-	return r.out, nil
-}
+func (r *reader) addText(s string) { r.text = append(r.text, s) }
 
-// next reads one run of text, comment or tag from the front of src.
-func (r *reader) next(src string) (string, error) {
-	if src[0] != '<' {
-		end := strings.IndexByte(src, '<')
-		if end < 0 {
-			end = len(src)
-		}
-		return src[end:], r.addText(html.UnescapeString(src[:end]))
-	}
-	switch {
-	case strings.HasPrefix(src, "<!--"):
-		rest := src[len("<!--"):]
-		end := strings.Index(rest, "-->")
-		// A browser ends these comments earlier than "-->", and would show what
-		// this reader hid.
-		if end < 0 || strings.HasPrefix(rest, ">") || strings.HasPrefix(rest, "->") || strings.Contains(rest[:end], "--!>") {
-			return "", errors.New("a comment is not closed properly")
-		}
-		return rest[end+len("-->"):], nil
-	case strings.HasPrefix(asciiLower(src[:min(len(src), 9)]), "<!doctype"):
-		end := strings.IndexByte(src, '>')
-		if end < 0 || r.sawRoot {
-			return "", errors.New("a document type is out of place")
-		}
-		return src[end+1:], nil
-	case strings.HasPrefix(src, "</"):
-		return r.endTag(src[len("</"):])
-	default:
-		return r.startTag(src[len("<"):])
-	}
-}
-
-func (r *reader) addText(s string) error {
-	if len(r.stack) == 0 {
-		if strings.TrimSpace(s) != "" {
-			return errors.New("there is text outside the page")
-		}
-		return nil
-	}
-	r.text.WriteString(s)
-	if r.insideHead == 0 {
-		r.visible.WriteString(s)
-	}
-	return nil
-}
-
-// boundary ends the current run of text at a tag.
+// boundary ends the current run of text.
 func (r *reader) boundary(block bool) {
-	s := r.text.String()
-	r.text.Reset()
-	if r.keptText == 0 {
+	s := strings.Join(r.text, "")
+	r.text = r.text[:0]
+	r.visible.WriteString(s)
+	if r.kept == 0 {
 		s = collapse(s)
 		if r.afterBlock {
 			s = strings.TrimPrefix(s, " ")
@@ -174,198 +223,246 @@ func (r *reader) boundary(block bool) {
 	}
 }
 
-func (r *reader) startTag(src string) (string, error) {
-	name, src := tagName(src)
-	if name == "" {
-		return "", errors.New("a \"<\" does not start a tag")
+func (r *reader) mark(text string) {
+	r.out.tokens = append(r.out.tokens, token{markup: true, text: text})
+}
+
+func (r *reader) children(n *html.Node, in state) {
+	for c := range n.ChildNodes() {
+		r.read(c, in)
 	}
-	attrs, selfClosed, src, err := attributes(src)
-	if err != nil {
-		return "", err
-	}
-	void := voidElements[name]
-	if selfClosed && !void {
-		return "", errors.New("<" + shown(name) + "/> closes an element that needs an end tag")
-	}
-	if len(r.stack) == 0 {
-		if r.sawRoot || name != "html" {
-			return "", errors.New("it is not a single HTML page")
+}
+
+func (r *reader) read(n *html.Node, in state) {
+	switch n.Type {
+	case html.TextNode:
+		if !in.unseen && !in.drawing {
+			r.addText(n.Data)
 		}
-		r.sawRoot = true
+		return
+	case html.ElementNode:
+	default:
+		r.children(n, in)
+		return
 	}
-	switch name {
-	case "body":
-		r.sawBody = true
+
+	inline := declarations(value(n, "style"))
+	if hidden(n, inline) {
+		// Text folded away behind a button or link of the page is there to be
+		// opened and read. The mark tells it from text that is always shown.
+		if !r.opened[value(n, "id")] && !strings.EqualFold(value(n, "hidden"), "until-found") {
+			return
+		}
+		r.boundary(true)
+		r.mark("<" + n.Data + " folded away>")
+	}
+	switch lastOf(inline, "visibility") {
+	case "hidden", "collapse":
+		in.unseen = true
+	case "visible":
+		in.unseen = false
+	}
+	switch n.Namespace {
+	case "svg":
+		r.readDrawing(n, in)
+		return
+	case "math":
+		// Where a number stands says what it is: a half is not twelve.
+		r.boundary(false)
+		r.mark("<" + n.Data + ">")
+		r.children(n, in)
+		r.boundary(false)
+		r.mark("</" + n.Data + ">")
+		return
+	}
+
+	block := blockElements[n.Data]
+	if block {
+		r.boundary(true)
+	}
+	if !in.unseen {
+		for _, m := range shownBy(n) {
+			r.boundary(block)
+			r.mark(m)
+		}
+		if text := written(n); text != "" {
+			r.addText(text)
+			r.boundary(true)
+		}
+	}
+	if notShown[n.Data] {
+		return
+	}
+	label := emphasis(n, inline)
+	if label != "" {
+		r.boundary(block)
+		r.mark("<" + label + ">")
+	}
+	if n.Data == "pre" {
+		r.kept++
+	}
+	r.children(n, in)
+	if block {
+		r.boundary(true)
+	}
+	if n.Data == "pre" {
+		r.kept--
+	}
+	if label != "" {
+		r.boundary(block)
+		r.mark("</" + n.Data + ">")
+	}
+}
+
+// readDrawing reads an inline SVG picture. An icon is lines and shapes and says
+// nothing; a chart may write words and numbers, and those are shown.
+func (r *reader) readDrawing(n *html.Node, in state) {
+	switch n.Data {
+	case "title", "desc", "metadata", "script", "style":
+		return
+	case "text", "foreignObject":
+		in.drawing = false
+		r.boundary(true)
+		r.children(n, in)
+		r.boundary(true)
+		return
+	case "svg":
+		in.drawing = true
+	}
+	r.children(n, in)
+}
+
+// hidden reports whether an element and all that is in it is left out of what the
+// page shows, as far as the element itself says so.
+func hidden(n *html.Node, inline []declaration) bool {
+	return has(n, "hidden") || has(n, "popover") || lastOf(inline, "display") == "none" || n.Data == "dialog" && !has(n, "open")
+}
+
+// emphasis is the mark of an element that changes what its words say, or nothing.
+func emphasis(n *html.Node, inline []declaration) string {
+	label := n.Data
+	for _, class := range strings.Fields(value(n, "class")) {
+		if tellingClass.MatchString(asciiLower(class)) {
+			label += " ." + class
+		}
+	}
+	if style := telling(inline); style != "" {
+		label += " " + style
+	}
+	if label == n.Data && !marks[n.Data] {
+		return ""
+	}
+	return label
+}
+
+// shownBy is the marks of what an element shows besides text: the cells of a
+// table, the numbers of a list, a choice made, and which file it shows or links to.
+func shownBy(n *html.Node) []string {
+	with := func(names ...string) string {
+		label := n.Data
+		for _, name := range names {
+			if has(n, name) {
+				label += " " + name + "=" + strings.TrimSpace(value(n, name))
+			}
+		}
+		return "<" + label + ">"
+	}
+	file := func(attribute string, kinds map[string]bool) []string {
+		if name := fileName(value(n, attribute), kinds); name != "" {
+			return []string{"<" + n.Data + " " + name + ">"}
+		}
+		return nil
+	}
+	switch n.Data {
+	case "tr":
+		return []string{"<tr>"}
+	case "td", "th":
+		return []string{strings.Replace(with("colspan", "rowspan"), "<th", "<td", 1)}
+	case "ol":
+		return []string{with("start", "reversed", "type")}
+	case "li":
+		if n.Parent != nil && n.Parent.Data == "ol" {
+			return []string{with("value", "type")}
+		}
+	case "option":
+		if has(n, "selected") {
+			return []string{"<selected>"}
+		}
 	case "input":
-		if strings.EqualFold(value(attrs, "type"), "password") {
-			r.out.asksForPassword = true
+		if kind := asciiLower(value(n, "type")); (kind == "checkbox" || kind == "radio") && has(n, "checked") {
+			return []string{"<checked>"}
+		}
+	case "a", "area":
+		return file("href", documents)
+	case "iframe", "embed":
+		return file("src", documents)
+	case "object":
+		return file("data", documents)
+	case "img":
+		if name := fileName(value(n, "src"), pictures); name != "" && !icon(n, name) {
+			return []string{strings.TrimSpace("<img "+name+" "+collapse(value(n, "alt"))) + ">"}
 		}
 	}
-
-	plain := wrappers[name] && len(attrs) == 0
-	// A plain span is inside a line: it is as if it were not there.
-	if plain && name == "span" {
-		r.stack = append(r.stack, element{name: name, dropped: true})
-		return src, nil
-	}
-	r.boundary(blockElements[name])
-	if !plain {
-		r.out.tokens = append(r.out.tokens, token{markup: true, text: openTag(name, attrs)})
-	}
-	if void {
-		return src, nil
-	}
-	r.stack = append(r.stack, element{name: name, dropped: plain})
-	switch name {
-	case "head":
-		r.insideHead++
-	case "pre":
-		r.keptText++
-	}
-	if !rawElements[name] {
-		return src, nil
-	}
-	end := endTagOf(src, name)
-	if end < 0 {
-		return "", errCutOff
-	}
-	if content := strings.TrimSpace(src[:end]); content != "" {
-		r.out.tokens = append(r.out.tokens, token{text: content})
-	}
-	return src[end:], nil
+	return nil
 }
 
-func (r *reader) endTag(src string) (string, error) {
-	name, src := tagName(src)
-	src = strings.TrimLeftFunc(src, unicode.IsSpace)
-	if name == "" || !strings.HasPrefix(src, ">") {
-		return "", errors.New("an end tag is broken")
+// fileName is the name of the file an address leads to, if it is of one of these
+// kinds. The rest of the address is left out: that is where values made for one
+// visit stand.
+func fileName(address string, kinds map[string]bool) string {
+	u, err := url.Parse(strings.TrimSpace(address))
+	if err != nil {
+		return ""
 	}
-	if len(r.stack) == 0 || r.stack[len(r.stack)-1].name != name {
-		return "", errors.New("</" + shown(name) + "> does not match what is open")
-	}
-	closed := r.stack[len(r.stack)-1]
-	if !closed.dropped || name != "span" {
-		r.boundary(blockElements[name])
-		if !closed.dropped {
-			r.out.tokens = append(r.out.tokens, token{markup: true, text: "</" + name + ">"})
-		}
-	}
-	r.stack = r.stack[:len(r.stack)-1]
-	switch name {
-	case "head":
-		r.insideHead--
-	case "pre":
-		r.keptText--
-	}
-	return src[1:], nil
-}
-
-// endTagOf is where the end tag of a raw element starts, or -1. It reads no
-// further than that tag, so a page of many raw elements is still read once.
-func endTagOf(src, name string) int {
-	for from := 0; ; {
-		i := strings.Index(src[from:], "</")
-		if i < 0 {
-			return -1
-		}
-		at := from + i
-		from = at + len("</")
-		if asciiLower(src[from:min(len(src), from+len(name))]) == name {
-			return at
-		}
-	}
-}
-
-// shown is a tag name as a reason names it. The page chose the name, and a
-// reason too long to record would lose the failed check with it.
-func shown(name string) string {
-	const most = 40
-	if len(name) <= most {
+	file, _, _ := strings.Cut(u.Path, ";")
+	if name := path.Base(file); kinds[asciiLower(path.Ext(name))] {
 		return name
 	}
-	return name[:most] + "..."
+	return ""
 }
 
-func tagName(src string) (string, string) {
-	i := 0
-	for i < len(src) && (isLetter(src[i]) || i > 0 && (src[i] == '-' || src[i] >= '0' && src[i] <= '9')) {
-		i++
+// icon reports whether a picture is decoration: it is described as nothing, named
+// an icon, or no larger than one.
+func icon(n *html.Node, name string) bool {
+	small := func(size string) bool {
+		size = strings.TrimSuffix(strings.TrimSpace(size), "px")
+		return len(size) == 1 || len(size) == 2 && size <= "32"
 	}
-	return asciiLower(src[:i]), src[i:]
+	return has(n, "alt") && strings.TrimSpace(value(n, "alt")) == "" || strings.Contains(asciiLower(name), "icon") ||
+		small(value(n, "width")) || small(value(n, "height"))
 }
 
-// attributes reads to the end of a start tag, returning them sorted by name.
-func attributes(src string) ([]attribute, bool, string, error) {
-	var attrs []attribute
-	for {
-		rest := strings.TrimLeftFunc(src, unicode.IsSpace)
-		spaced := len(rest) < len(src)
-		src = rest
-		switch {
-		case src == "":
-			return nil, false, "", errCutOff
-		case strings.HasPrefix(src, ">"), strings.HasPrefix(src, "/>"):
-			slices.SortFunc(attrs, func(a, b attribute) int { return strings.Compare(a.name, b.name) })
-			for i := 1; i < len(attrs); i++ {
-				if attrs[i].name == attrs[i-1].name {
-					return nil, false, "", errors.New("a tag names an attribute twice")
-				}
-			}
-			rest, selfClosed := strings.CutPrefix(src, "/")
-			return attrs, selfClosed, rest[1:], nil
-		case !spaced:
-			return nil, false, "", errors.New("a tag is broken")
+// written is the text an element shows that stands in its attributes.
+func written(n *html.Node) string {
+	switch n.Data {
+	case "optgroup", "option":
+		return value(n, "label")
+	case "input":
+		switch asciiLower(value(n, "type")) {
+		case "hidden", "password", "checkbox", "radio", "image", "file", "color", "range":
+			return ""
 		}
-		end := strings.IndexFunc(src, func(c rune) bool { return unicode.IsSpace(c) || strings.ContainsRune("/>=\"'<", c) })
-		if end <= 0 {
-			return nil, false, "", errors.New("a tag is broken")
+	case "textarea":
+		if n.FirstChild != nil {
+			return ""
 		}
-		a := attribute{name: asciiLower(src[:end])}
-		src = src[end:]
-		if after := strings.TrimLeftFunc(src, unicode.IsSpace); strings.HasPrefix(after, "=") {
-			v, remaining, err := attributeValue(strings.TrimLeftFunc(after[1:], unicode.IsSpace))
-			if err != nil {
-				return nil, false, "", err
-			}
-			a.value, src = html.UnescapeString(v), remaining
-		}
-		attrs = append(attrs, a)
+	default:
+		return ""
 	}
+	if v := value(n, "value"); v != "" {
+		return v
+	}
+	return value(n, "placeholder")
 }
 
-func attributeValue(src string) (string, string, error) {
-	if src == "" {
-		return "", "", errCutOff
-	}
-	if q := src[0]; q == '"' || q == '\'' {
-		end := strings.IndexByte(src[1:], q)
-		if end < 0 {
-			return "", "", errCutOff
-		}
-		return src[1 : end+1], src[end+2:], nil
-	}
-	end := strings.IndexFunc(src, func(c rune) bool { return unicode.IsSpace(c) || c == '>' })
-	if end <= 0 || strings.ContainsAny(src[:end], "\"'<=`") {
-		return "", "", errors.New("an attribute value is broken")
-	}
-	return src[:end], src[end:], nil
+func has(n *html.Node, name string) bool {
+	return slices.ContainsFunc(n.Attr, func(a html.Attribute) bool { return a.Namespace == "" && a.Key == name })
 }
 
-func openTag(name string, attrs []attribute) string {
-	var b strings.Builder
-	b.WriteString("<" + name)
-	for _, a := range attrs {
-		b.WriteString(" " + a.name + "=" + strconv.Quote(a.value))
-	}
-	b.WriteString(">")
-	return b.String()
-}
-
-func value(attrs []attribute, name string) string {
-	for _, a := range attrs {
-		if a.name == name {
-			return a.value
+func value(n *html.Node, name string) string {
+	for _, a := range n.Attr {
+		if a.Namespace == "" && a.Key == name {
+			return a.Val
 		}
 	}
 	return ""
@@ -373,29 +470,38 @@ func value(attrs []attribute, name string) string {
 
 // collapse turns each run of spacing into one space, keeping one at either end.
 func collapse(s string) string {
-	var b strings.Builder
-	spacing := false
-	for _, c := range s {
-		if unicode.IsSpace(c) {
+	var (
+		b       strings.Builder
+		from    int
+		spacing bool
+	)
+	// What stands between two runs is copied in one piece, and text with nothing to
+	// change is not copied at all.
+	for i, c := range s {
+		if !unicode.IsSpace(c) {
+			spacing = false
+			continue
+		}
+		if !spacing && c == ' ' {
+			// The first space of a run stays where it is.
 			spacing = true
 			continue
 		}
-		if spacing {
+		b.WriteString(s[from:i])
+		if !spacing {
 			b.WriteByte(' ')
-			spacing = false
+			spacing = true
 		}
-		b.WriteRune(c)
+		from = i + utf8.RuneLen(c)
 	}
-	if spacing {
-		b.WriteByte(' ')
+	if from == 0 {
+		return s
 	}
+	b.WriteString(s[from:])
 	return b.String()
 }
 
-func isLetter(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
-
-// asciiLower lowers ASCII only, so that positions in the result are positions
-// in the input.
+// asciiLower lowers ASCII only, as HTML compares names.
 func asciiLower(s string) string {
 	b := []byte(s)
 	for i, c := range b {
