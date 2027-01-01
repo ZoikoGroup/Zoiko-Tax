@@ -205,6 +205,7 @@ def test_verdict_and_reason_lists_are_fixed() -> None:
         "GUARD_ONTOLOGY_EXPIRED",
         "GUARD_ONTOLOGY_NOT_CONFIGURED",
         "GUARD_INPUT_INJECTION",
+        "GUARD_INPUT_INVALID",
         "GUARD_OUTPUT_DISCLOSURE",
         "GUARD_CODE_SHAPE",
         "GUARD_OUTPUT_SCHEMA",

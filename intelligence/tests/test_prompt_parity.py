@@ -1,6 +1,6 @@
 """The system prompt the Groq demo runtime sends hashes to the route's profile.
 
-For each of the five live-demo routes, and each wire kind the route can
+For each of the six live-demo routes, and each wire kind the route can
 receive WITH a prompt registry in force:
 
 * the four explain routes accept every kind and send one prompt, whose hash is

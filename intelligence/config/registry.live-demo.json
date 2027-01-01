@@ -94,6 +94,25 @@
         "provider_profile": "provider:groq-demo",
         "prompt_profile": "prompt:explain-decision-rules-v1"
       }
+    },
+    {
+      "use_case_id": "summarise-page-change",
+      "owner": "lane-l",
+      "description": "Say in plain words what changed between the old and new text of one section of an official page. Advisory only: a person reads both texts and decides; the summary changes no tax rule and no label. Made-up pages only for now. PROVISIONAL: the name must match what the backend sends.",
+      "max_risk_tier": "T1",
+      "max_authority": "A1",
+      "permitted_regions": [
+        "local"
+      ],
+      "permitted_data_classes": [
+        "P0"
+      ],
+      "suspended": false,
+      "route": {
+        "model_profile": "model:groq-live-demo",
+        "provider_profile": "provider:groq-demo",
+        "prompt_profile": "prompt:summarise-page-change-v1"
+      }
     }
   ],
   "killed": [],

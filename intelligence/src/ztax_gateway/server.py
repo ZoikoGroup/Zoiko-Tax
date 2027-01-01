@@ -37,6 +37,7 @@ from typing import Any, Final, NoReturn
 
 import grpc
 
+from .change_summary_reply import CHANGE_SUMMARY_USE_CASE, shape_change_summary_fields
 from .evidence_sink import EvidenceSink, LoggingEvidenceSink
 from .explanation_reply import applies_to as explanation_applies_to
 from .explanation_reply import shape_explanation_fields
@@ -800,23 +801,30 @@ class Gateway:
                 timing.input_tokens = token_count(result.input_tokens)
                 timing.output_tokens = token_count(result.output_tokens)
             # An explanation carries the Gateway's own status, run through the guard on the
-            # rows the core sent; every other reply keeps the runtime's fields as they are.
-            fields = (
-                shape_explanation_fields(result.fields, call.input, call.governance.use_case)
-                if explanation_applies_to(call)
-                else dict(result.fields or {})
-            )
+            # rows the core sent, and a page-change summary carries it after its safety
+            # checker; every other reply keeps the runtime's fields as they are.
+            if call.governance.use_case == CHANGE_SUMMARY_USE_CASE:
+                fields = shape_change_summary_fields(result.fields, call.input)
+            elif explanation_applies_to(call):
+                fields = shape_explanation_fields(
+                    result.fields, call.input, call.governance.use_case
+                )
+            else:
+                fields = dict(result.fields or {})
             if explanation_applies_to(call):
                 self._observe_explanation(fields)
+            # A summary reply carries only the checked fields: the model's free text,
+            # payload and code never pass, because nothing checks them.
+            unchecked = call.governance.use_case != CHANGE_SUMMARY_USE_CASE
             return Reply(
                 model_profile=route.model_profile,
                 provider_profile=route.provider_profile,
                 prompt_profile=route.prompt_profile,
                 ai_train_version=self._train,
-                text=result.text,
-                payload=result.payload,
+                text=result.text if unchecked else "",
+                payload=result.payload if unchecked else "",
                 fields=fields,
-                proposed_code=result.proposed_code,
+                proposed_code=result.proposed_code if unchecked else "",
                 confidence=result.confidence,
             )
         except _EXPECTED_RUNTIME_FAILURES:

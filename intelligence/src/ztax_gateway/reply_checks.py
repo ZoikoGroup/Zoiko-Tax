@@ -62,6 +62,10 @@ from .ai_security_controls import (
     OutputSchema,
     OutputSchemaValidator,
 )
+from .change_summary_reply import (
+    CHANGE_SUMMARY_USE_CASE,
+    parse_page_change,
+)
 from .invocation_check_event import CheckReason
 from .runtime import Result, RuntimeUnavailableError
 from .screening import ScreeningVerdict, scan_output_for_disclosure, screen_untrusted_input
@@ -119,23 +123,36 @@ _CODE_MAX_LEN = 200
 
 
 def check_input(call: Call) -> None:
-    """Screen the caller's description text before the runtime is called.
+    """Screen the caller's text before the runtime is called.
 
-    Decodes ``call.input`` as JSON and extracts the ``"description"`` or
+    Decodes ``call.input`` as JSON and screens the ``"description"`` or
     ``"text"`` field (whichever is present).  If the JSON cannot be parsed or
-    neither field is present the check is skipped — a corrupt envelope is not
+    neither field is present the screen is skipped — a corrupt envelope is not
     an injection.
 
-    Raises :class:`ReplyCheckError` with reason ``GUARD_INPUT_INJECTION`` if
+    A page-change summary call is different: it must be an ``EXTRACTION`` call
+    in its agreed format
+    (:func:`~ztax_gateway.change_summary_reply.parse_page_change`), and its old
+    and new texts are screened.
+
+    Raises :class:`ReplyCheckError` with reason ``GUARD_INPUT_INVALID`` for a
+    page-change call in the wrong format, and ``GUARD_INPUT_INJECTION`` if
     :func:`~ztax_gateway.screening.screen_untrusted_input` returns a BLOCK
     verdict.  Never logs the screened text.
     """
-    text = _extract_input_text(call.input)
-    if text is None:
-        return  # no usable text field — skip gracefully
-    result = screen_untrusted_input(text)
-    if result.verdict is ScreeningVerdict.BLOCK:
-        raise ReplyCheckError(CheckReason.GUARD_INPUT_INJECTION)
+    texts: tuple[str | None, ...]
+    if call.governance.use_case == CHANGE_SUMMARY_USE_CASE:
+        change = parse_page_change(call.input)
+        if change is None or call.kind is not Kind.EXTRACTION:
+            raise ReplyCheckError(CheckReason.GUARD_INPUT_INVALID)
+        texts = (change.old_text, change.new_text)
+    else:
+        texts = (_extract_input_text(call.input),)
+    for text in texts:
+        if text is None:
+            continue
+        if screen_untrusted_input(text).verdict is ScreeningVerdict.BLOCK:
+            raise ReplyCheckError(CheckReason.GUARD_INPUT_INJECTION)
 
 
 def _extract_input_text(raw: bytes) -> str | None:

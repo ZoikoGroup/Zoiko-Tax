@@ -150,6 +150,9 @@ _PROFILE_EXPLAIN = "prompt:explain-report-figure-v1"
 # placeholders, so it has its own prompt profile.
 _PROFILE_DECISION_RULES = "prompt:explain-decision-rules-v1"
 _DECISION_RULES_USE_CASE = "explain-decision-rules"
+# The page-change summary has its own prompt and reply shape, and takes one kind only.
+_PROFILE_PAGE_CHANGE = "prompt:summarise-page-change-v1"
+_PAGE_CHANGE_USE_CASE = "summarise-page-change"
 
 # Loaded lazily and cached: the shipped profile file.  The path is taken from
 # the ZTAX_GATEWAY_PROMPT_PROFILES environment variable when it is set and
@@ -201,7 +204,7 @@ def _safe_finish_reason(doc: object) -> str:
 
 def _max_tokens_for(call: Call) -> int:
     """The max_tokens ceiling that was sent for *call*."""
-    if call.governance.use_case in _REPORT_EXPLANATION_USE_CASES:
+    if call.governance.use_case in (*_REPORT_EXPLANATION_USE_CASES, _PAGE_CHANGE_USE_CASE):
         return _REPORT_EXPLANATION_MAX_TOKENS
     return _MAX_TOKENS
 
@@ -313,7 +316,11 @@ def system_prompt_for(use_case_id: str, kind: Kind) -> str:
     explain prompts. EXTRACTION and SUGGESTION prompts stay in _SYSTEM_PROMPTS.
     """
     profiles = _shipped_profiles()
-    if use_case_id in _REPORT_EXPLANATION_USE_CASES:
+    if use_case_id == _PAGE_CHANGE_USE_CASE:
+        profile = profiles.get(_PROFILE_PAGE_CHANGE)
+        if profile is not None:
+            return profile.system_prompt
+    elif use_case_id in _REPORT_EXPLANATION_USE_CASES:
         profile = profiles.get(
             _PROFILE_DECISION_RULES
             if use_case_id == _DECISION_RULES_USE_CASE
@@ -337,6 +344,8 @@ def permitted_kinds(use_case_id: str) -> tuple[Kind, ...]:
     """
     if use_case_id in _REPORT_EXPLANATION_USE_CASES:
         return tuple(Kind)
+    if use_case_id == _PAGE_CHANGE_USE_CASE:
+        return (Kind.EXTRACTION,)
     return (_PINNED_KIND,)
 
 
@@ -358,7 +367,7 @@ def build_request(
         if system_prompt is not None
         else system_prompt_for(call.governance.use_case, call.kind)
     )
-    if call.governance.use_case in _REPORT_EXPLANATION_USE_CASES:
+    if call.governance.use_case in (*_REPORT_EXPLANATION_USE_CASES, _PAGE_CHANGE_USE_CASE):
         max_tokens = _REPORT_EXPLANATION_MAX_TOKENS
     else:
         max_tokens = _MAX_TOKENS
@@ -431,6 +440,31 @@ def _parse_report_explanation(content: str) -> dict[str, str]:
     }
 
 
+def _parse_page_change_summary(content: str) -> dict[str, str]:
+    """Parse a page-change summary reply into ``Result.fields``.
+
+    Raises ValueError for a reply that is not the required JSON shape, as
+    :func:`_parse_report_explanation` does. The text is not checked here.
+    """
+    text = content.strip()
+    if text.startswith("```"):
+        text = text.strip("`")
+        if text.startswith("json"):
+            text = text[4:]
+        text = text.strip()
+    doc = json.loads(text)
+    if not isinstance(doc, dict):
+        raise ValueError("page-change reply is not a JSON object")
+    summary, abstain, reason = doc.get("summary"), doc.get("abstain"), doc.get("reason", "")
+    if not isinstance(summary, str):
+        raise ValueError("page-change reply has no string 'summary'")
+    if not isinstance(abstain, bool):
+        raise ValueError("page-change reply has no boolean 'abstain'")
+    if not isinstance(reason, str):
+        raise ValueError("page-change reply has a non-string 'reason'")
+    return {"summary": summary, "abstain": "true" if abstain else "false", "reason": reason}
+
+
 def _result_from_content(call: Call, content: str) -> Result:
     """Map one model response string to a Result for *call*.
 
@@ -438,6 +472,8 @@ def _result_from_content(call: Call, content: str) -> Result:
     RuntimeUnavailableError on an empty reply before calling this function.
     """
     text = content.strip()
+    if call.governance.use_case == _PAGE_CHANGE_USE_CASE:
+        return Result(fields=_parse_page_change_summary(content), confidence=_FIXED_CONFIDENCE)
     if call.governance.use_case in _REPORT_EXPLANATION_USE_CASES:
         return Result(fields=_parse_report_explanation(content), confidence=_FIXED_CONFIDENCE)
     if call.kind == Kind.CLASSIFICATION_PROPOSAL:

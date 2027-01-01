@@ -35,9 +35,11 @@ Usage in tests — inject the canned table::
 
 from __future__ import annotations
 
+import difflib
 import json
 from dataclasses import replace
 
+from .change_summary_reply import CHANGE_SUMMARY_USE_CASE, parse_page_change
 from .runtime import (
     Result,
     Route,
@@ -147,6 +149,17 @@ BASE_STACK_CANNED: dict[tuple[str, Kind], Result] = {
         },
         confidence="0.9000",
     ),
+    # The page-change summary. The sentence below stands only when the two texts cannot be
+    # read; otherwise the words that changed are quoted (see _citing_the_row_sent), so the
+    # base stack's answer depends on the pages it was given.
+    (CHANGE_SUMMARY_USE_CASE, Kind.EXTRACTION): Result(
+        fields={
+            "summary": "[fake] No model was called. The wording of this section changed.",
+            "abstain": "false",
+            "reason": "",
+        },
+        confidence="0.9000",
+    ),
     ("explain-shadow-variance", Kind.EXTRACTION): Result(
         fields={
             "explanation": (
@@ -237,6 +250,31 @@ def _decision_sentence(raw: bytes) -> str:
     return "The rules for this decision are shown in the exact result."
 
 
+# The most of the changed words the fake quotes, well inside the summary limit.
+_FAKE_QUOTE_CHARS = 200
+
+
+def _fake_change_sentence(raw: bytes) -> str | None:
+    """One sentence quoting the words that changed, or ``None`` if there is nothing to quote."""
+    change = parse_page_change(raw)
+    if change is None:
+        return None
+    old, new = change.old_text.split(), change.new_text.split()
+    added: list[str] = []
+    removed: list[str] = []
+    matcher = difflib.SequenceMatcher(None, old, new, autojunk=False)
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag != "equal":
+            removed.extend(old[i1:i2])
+            added.extend(new[j1:j2])
+    if added:
+        return f"[fake] No model was called. New wording: {' '.join(added)[:_FAKE_QUOTE_CHARS]}"
+    if removed:
+        gone = " ".join(removed)[:_FAKE_QUOTE_CHARS]
+        return f"[fake] No model was called. Removed wording: {gone}"
+    return None
+
+
 def _citing_the_row_sent(canned: Result, use_case: str, call: Call) -> Result:
     """``canned`` with its citation changed to the row the request carried.
 
@@ -245,6 +283,13 @@ def _citing_the_row_sent(canned: Result, use_case: str, call: Call) -> Result:
     in the text would fail the guard's number check. Any other answer, including one a test
     supplied, is returned as it is.
     """
+    if use_case == CHANGE_SUMMARY_USE_CASE and canned is BASE_STACK_CANNED.get(
+        (use_case, call.kind)
+    ):
+        sentence = _fake_change_sentence(call.input)
+        if sentence is None:
+            return canned
+        return replace(canned, fields={**(canned.fields or {}), "summary": sentence})
     if (
         call.kind is not Kind.EXTRACTION
         or use_case not in _ROW_EXPLAINERS

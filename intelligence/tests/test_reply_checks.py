@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import logging
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -58,6 +59,8 @@ class _FakeCall:
     def __init__(self, input_bytes: bytes, kind: Kind) -> None:
         self.input = input_bytes
         self.kind = kind
+        # check_input reads the use case to apply its own input format, when it has one.
+        self.governance = SimpleNamespace(use_case="classification-review")
 
 
 # ---------------------------------------------------------------------------
