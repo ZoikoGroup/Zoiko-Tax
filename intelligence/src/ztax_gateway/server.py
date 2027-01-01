@@ -820,7 +820,8 @@ class Gateway:
             # payload and code never pass, because nothing checks them.
             unchecked = call.governance.use_case != CHANGE_SUMMARY_USE_CASE
             proposed_code = result.proposed_code if unchecked else ""
-            if proposed_code == NO_CODE_ANSWER:
+            # A model may add a capital letter or a full stop to the same answer.
+            if proposed_code.lower().rstrip(".") == NO_CODE_ANSWER:
                 proposed_code = ""
             return Reply(
                 model_profile=route.model_profile,

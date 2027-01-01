@@ -387,6 +387,9 @@ class TestLogSafety:
     ("answered", "sent"),
     [
         ("ontology:none", ""),
+        ("ontology:None", ""),
+        ("Ontology:NONE", ""),
+        ("ontology:none.", ""),
         ("ontology:telecom/voice/mobile", "ontology:telecom/voice/mobile"),
         ("ontology:none-of-these", "ontology:none-of-these"),
     ],
