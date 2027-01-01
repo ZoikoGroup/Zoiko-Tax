@@ -376,3 +376,22 @@ class TestLogSafety:
         for record in caplog.records:
             assert injection not in record.getMessage()
             assert injection not in str(record.args)
+
+
+# ---------------------------------------------------------------------------
+# Tests: "no code fits" is never passed on as a suggestion
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("answered", "sent"),
+    [
+        ("ontology:none", ""),
+        ("ontology:telecom/voice/mobile", "ontology:telecom/voice/mobile"),
+        ("ontology:none-of-these", "ontology:none-of-these"),
+    ],
+)
+def test_only_the_no_code_answer_is_emptied(answered: str, sent: str) -> None:
+    gateway = _make_gateway(_ClassificationRuntime(proposed_code=answered))
+    reply = json.loads(gateway.invoke(_call_bytes()))
+    assert reply.get("proposed_code", "") == sent

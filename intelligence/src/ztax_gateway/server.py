@@ -116,6 +116,9 @@ DETAIL_EVIDENCE_WRITE_FAILED = "evidence write failed"
 # Detail of the BLOCK record written when a runtime raises an error the Gateway has no
 # name for. Fixed text: the record never carries the exception's text or class name.
 RECORD_DETAIL_UNEXPECTED_ERROR = "runtime raised an unexpected error"
+# What the classification prompt tells a model to answer when no approved code fits. It is
+# not an ontology node, so it is sent on as "no code" and never as a suggestion.
+NO_CODE_ANSWER = "ontology:none"
 
 # Most runtime calls that may be in flight at once when a runtime timeout is set.
 # A call that times out leaves its worker running until the runtime returns, so
@@ -816,6 +819,9 @@ class Gateway:
             # A summary reply carries only the checked fields: the model's free text,
             # payload and code never pass, because nothing checks them.
             unchecked = call.governance.use_case != CHANGE_SUMMARY_USE_CASE
+            proposed_code = result.proposed_code if unchecked else ""
+            if proposed_code == NO_CODE_ANSWER:
+                proposed_code = ""
             return Reply(
                 model_profile=route.model_profile,
                 provider_profile=route.provider_profile,
@@ -824,7 +830,7 @@ class Gateway:
                 text=result.text if unchecked else "",
                 payload=result.payload if unchecked else "",
                 fields=fields,
-                proposed_code=result.proposed_code if unchecked else "",
+                proposed_code=proposed_code,
                 confidence=result.confidence,
             )
         except _EXPECTED_RUNTIME_FAILURES:
