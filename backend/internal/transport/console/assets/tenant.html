@@ -1,0 +1,43 @@
+{{template "top" .}}{{with .Data}}
+<p class="back"><a href="/">All tenants</a></p>
+<div class="title"><h1>{{.Tenant.DisplayName}}</h1>{{template "status" .Tenant.Status}}</div>
+<dl class="card facts">
+  <div><dt>Handle</dt><dd><code>{{.Tenant.Slug}}</code></dd></div>
+  <div><dt>Region</dt><dd>{{.Tenant.ResidencyRegion}}</dd></div>
+  <div><dt>Home cell</dt><dd>{{.Tenant.HomeCell}}</dd></div>
+  <div><dt>Created</dt><dd>{{when .Tenant.CreatedAt}}</dd></div>
+  <div><dt>ID</dt><dd><code>{{.Tenant.ID}}</code></dd></div>
+</dl>
+{{$path := .Tenant.Slug}}
+{{if or .CanSuspend .CanReactivate .CanClose}}<div class="actions">
+{{if .CanSuspend}}<form class="card" method="post" action="/tenants/{{$path}}/status">
+  <h2>Suspend</h2>
+  <p class="hint">Blocks sign-in and signed-in users from their next request. Work already queued still runs. You can reactivate later.</p>
+  <input type="hidden" name="to" value="SUSPENDED">
+  <label>Reason <input name="reason" maxlength="500" required></label>
+  <button class="secondary">Suspend tenant</button>
+</form>{{end}}
+{{if .CanReactivate}}<form class="card" method="post" action="/tenants/{{$path}}/status">
+  <h2>Reactivate</h2>
+  <p class="hint">Lets the tenant's users sign in again.</p>
+  <input type="hidden" name="to" value="ACTIVE">
+  <label>Reason <input name="reason" maxlength="500" required></label>
+  <button>Reactivate tenant</button>
+</form>{{end}}
+{{if .CanClose}}<form class="card" method="post" action="/tenants/{{$path}}/status">
+  <h2>Close</h2>
+  <p class="hint">Permanent. Ends all access and cannot be undone. No data is deleted.</p>
+  <input type="hidden" name="to" value="CLOSED">
+  <label>Reason <input name="reason" maxlength="500" required></label>
+  <label>Type <code>{{$path}}</code> to confirm <input name="confirm" autocomplete="off" required></label>
+  <button class="danger">Close tenant</button>
+</form>{{end}}
+</div>{{end}}
+<h2>History</h2>
+<div class="card table"><table>
+  <thead><tr><th>When</th><th>What</th><th>Who</th><th>Reason</th></tr></thead>
+  <tbody>{{range .History}}
+  <tr><td>{{when .When}}</td><td>{{.What}}</td><td>{{.Operator}}{{if .Channel}} <small>({{.Channel}})</small>{{end}}</td><td>{{.Reason}}</td></tr>{{end}}
+  </tbody>
+</table></div>
+{{end}}{{template "bottom" .}}

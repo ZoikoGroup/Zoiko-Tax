@@ -1,0 +1,63 @@
+/* Colours match the product's web app (frontend/src/shell.css). */
+:root {
+  --ink: #1d1838; --ink-2: #55506b; --line: #e6e2f0; --page: #f6f5fa; --surface: #fff;
+  --rail: #241a4a; --rail-ink: #ece8fb; --accent: #a94f1d; --accent-dark: #8a3f15;
+  --ok: #1a6b43; --warn: #7a5a10; --bad: #8c2f2f;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--page); color: var(--ink);
+  font: 16px/1.5 "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 24px;
+  padding: 14px 24px; background: var(--rail); color: var(--rail-ink); }
+.brand { color: #fff; font-weight: 700; text-decoration: none; }
+.brand span { margin-left: 8px; font-weight: 400; color: var(--rail-ink); }
+.who { display: flex; align-items: center; gap: 16px; }
+main { flex: 1; width: 100%; max-width: 1040px; margin: 0 auto; padding: 32px 24px; }
+footer { padding: 16px 24px; text-align: center; color: var(--ink-2); font-size: 14px; }
+h1 { margin: 0; font-size: 26px; line-height: 1.25; overflow-wrap: anywhere; }
+h2 { margin: 24px 0 12px; font-size: 18px; }
+a { color: var(--accent); }
+code { font-family: "Roboto Mono", ui-monospace, Consolas, monospace; font-size: 0.9em; overflow-wrap: anywhere; }
+small, .hint { color: var(--ink-2); font-size: 14px; }
+.hint { margin: 4px 0 16px; }
+.title { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 20px; }
+.title .button { margin-left: auto; }
+.back { margin: 0 0 12px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+.narrow { max-width: 480px; margin: 0 auto; }
+.table { padding: 0; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 12px 20px; text-align: left; vertical-align: top; }
+th { color: var(--ink-2); font-size: 14px; font-weight: 600; white-space: nowrap; }
+tbody tr { border-top: 1px solid var(--line); }
+td { overflow-wrap: anywhere; min-width: 135px; }
+label { display: block; margin-bottom: 16px; font-weight: 600; }
+label small { display: block; margin-top: 4px; font-weight: 400; }
+input { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; font: inherit; color: inherit;
+  background: #fff; border: 1px solid #8a85a0; border-radius: 6px; }
+button, .button { display: inline-block; padding: 10px 18px; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
+  color: #fff; background: var(--accent); border: 1px solid var(--accent); border-radius: 6px; }
+button:hover, .button:hover { background: var(--accent-dark); }
+button.secondary { color: var(--ink); background: #fff; border-color: #8a85a0; }
+button.secondary:hover { background: var(--page); }
+button.danger { background: var(--bad); border-color: var(--bad); }
+button.quiet { padding: 6px 12px; color: #fff; background: transparent; border-color: #8f83c4; }
+:focus-visible { outline: 3px solid #6b57c9; outline-offset: 2px; }
+header :focus-visible { outline-color: #fff; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 16px; }
+.filters a { padding: 4px 0; color: var(--ink-2); text-decoration: none; border-bottom: 2px solid transparent; }
+.filters a[aria-current] { color: var(--ink); font-weight: 600; border-color: var(--accent); }
+.search { display: flex; gap: 8px; max-width: 420px; margin-bottom: 20px; }
+.search input { margin: 0; min-width: 0; }
+.status { padding: 2px 10px; font-size: 14px; font-weight: 600; text-transform: capitalize; border-radius: 6px; color: var(--ink-2); background: #eceaf2; }
+.status.active { color: var(--ok); background: #e4f3ea; }
+.status.suspended { color: var(--warn); background: #fbf1d8; }
+.facts { display: flex; flex-wrap: wrap; gap: 16px 40px; margin: 0 0 24px; }
+dt { color: var(--ink-2); font-size: 14px; }
+dd { margin: 0; }
+.actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+.actions h2 { margin-top: 0; }
+.notice, .problem { margin: 0 0 20px; padding: 12px 16px; border: 1px solid; border-radius: 6px; background: #fff; }
+.notice { color: var(--ok); }
+.problem { color: var(--bad); }
+.empty { color: var(--ink-2); }

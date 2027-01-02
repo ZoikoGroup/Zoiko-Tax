@@ -70,7 +70,34 @@ type TenantRepository interface {
 	ByID(ctx context.Context, tenantID id.TenantID) (identity.Tenant, error)
 	BySlug(ctx context.Context, slug string) (identity.Tenant, error)
 	List(ctx context.Context, limit int) ([]identity.Tenant, error)
-	SetStatus(ctx context.Context, tenantID id.TenantID, status identity.TenantStatus, reason string, actor *id.UserID, at time.Time) error
+	// History returns the operator acts on a tenant, newest first: its
+	// provisioning and each status change.
+	History(ctx context.Context, tenantID id.TenantID, limit int) ([]AuditRecord, error)
+	// SetStatus moves a tenant from one status to another and records why. It
+	// is a conflict when the tenant is no longer in the from status, so two
+	// operators acting at once cannot reopen a tenant one of them closed.
+	SetStatus(ctx context.Context, tenantID id.TenantID, from, to identity.TenantStatus, reason string, actor *id.UserID, at time.Time) error
+}
+
+// StaffRepository reads and writes staff accounts, which belong to no tenant.
+type StaffRepository interface {
+	Create(ctx context.Context, u identity.StaffUser) error
+	ByUsername(ctx context.Context, username string) (identity.StaffUser, error)
+	List(ctx context.Context, limit int) ([]identity.StaffUser, error)
+	SetStatus(ctx context.Context, username string, status identity.UserStatus) error
+	SetVerifier(ctx context.Context, username string, v identity.Verifier) error
+	AppendEvent(ctx context.Context, e StaffEvent) error
+}
+
+// StaffEvent is one thing that happened to a staff account. Operator and
+// Reason are empty for a sign-in.
+type StaffEvent struct {
+	ID         id.AuditID
+	Username   string
+	Action     string
+	Operator   string
+	Reason     string
+	RecordedAt time.Time
 }
 
 // UserRepository reads and writes users within the context's tenant.

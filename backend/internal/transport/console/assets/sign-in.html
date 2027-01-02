@@ -1,0 +1,11 @@
+{{template "top" .}}
+<section class="card narrow">
+  <h1>Staff sign in</h1>
+  <p class="hint">For Zoiko staff. Tenant accounts do not work here.</p>
+  <form method="post" action="/sign-in">
+    <label>Username <input name="username" value="{{.Data}}" autocomplete="username" required autofocus></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+    <button>Sign in</button>
+  </form>
+</section>
+{{template "bottom" .}}

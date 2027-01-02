@@ -1,0 +1,21 @@
+{{template "top" .}}
+<p class="back"><a href="/">All tenants</a></p>
+<section class="card narrow">
+  <h1>New tenant</h1>
+  <p class="hint">The tenant will live in region {{.Region}}, cell {{.Cell}}.</p>
+  {{with .Data}}
+  <form method="post" action="/new">
+    <label>Name <input name="name" value="{{.Name}}" maxlength="200" required autofocus></label>
+    <label>Handle <input name="tenant" value="{{.Slug}}" minlength="2" maxlength="63" pattern="[a-z0-9][a-z0-9\-]*" title="Lowercase letters, digits and hyphens" required>
+      <small>What its users type to sign in. Lowercase letters, digits and hyphens.</small></label>
+    <h2>First administrator</h2>
+    <label>Email <input name="adminEmail" type="email" value="{{.AdminEmail}}" autocomplete="off" required></label>
+    <label>Name (optional) <input name="adminName" value="{{.AdminName}}" maxlength="200" autocomplete="off"></label>
+    <label>Temporary password <input name="password" type="password" minlength="12" autocomplete="new-password" required>
+      <small>At least 12 characters. Pass it on safely, and ask them to change it.</small></label>
+    <label>Reason <input name="reason" value="{{.Reason}}" maxlength="500" required>
+      <small>Recorded in the tenant's audit trail, where its administrators can read it.</small></label>
+    <button>Create tenant</button>
+  </form>{{end}}
+</section>
+{{template "bottom" .}}

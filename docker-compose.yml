@@ -66,6 +66,52 @@ services:
     command: ["up"]
     restart: "no"
 
+  # The operator's tenant tool. Not part of the running stack: the profile
+  # keeps `docker compose up` from starting it. See backend/README.md.
+  #   docker compose run --rm --no-deps -T ztax-admin tenant list
+  ztax-admin:
+    profiles: ["tools"]
+    build:
+      context: ./backend
+      target: ztax-admin
+    environment: &tenant-tool-env
+      ZTAX_CELL: ${ZTAX_CELL:?set ZTAX_CELL in .env; copy .env.example}
+      ZTAX_REGION: ${ZTAX_REGION:?set ZTAX_REGION in .env; copy .env.example}
+      ZTAX_ENVIRONMENT: development
+      ZTAX_TRAIN_APP: 0.0.0-dev
+      ZTAX_TRAIN_CONTENT: 0.0.0-dev
+      ZTAX_TRAIN_AI: 0.0.0-dev
+      ZTAX_TRAIN_ADAPTER: 0.0.0-dev
+      ZTAX_TRAIN_INFRA: 0.0.0-dev
+      ZTAX_TRAIN_SCHEMA: 0.0.0-dev
+      ZTAX_TRAIN_MIGRATION: 0.0.0-dev
+      ZTAX_DATABASE_URL_REF: local://postgres
+      ZTAX_LOCAL_SECRET_POSTGRES: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
+    restart: "no"
+
+  # The tenant console: web pages for staff, at http://localhost:13100. Its
+  # own profile, so `docker compose up` does not start it; naming it does.
+  # Loopback only: staff sign-in here has no MFA, and the binary refuses to
+  # run outside development. See backend/README.md.
+  ztax-console:
+    profiles: ["console"]
+    build:
+      context: ./backend
+      target: ztax-console
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${CONSOLE_PORT:-13100}:8080"
+    environment:
+      <<: *tenant-tool-env
+      ZTAX_SECURE_COOKIES: "false"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
   ztax-core:
     build:
       context: ./backend

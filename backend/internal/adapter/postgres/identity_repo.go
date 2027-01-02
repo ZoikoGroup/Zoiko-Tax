@@ -33,10 +33,15 @@ const (
 	sqlTenantBySlug = `SELECT ` + sqlTenantColumns + ` FROM ztax.tenant WHERE slug = $1`
 	sqlTenantList   = `SELECT ` + sqlTenantColumns + ` FROM ztax.tenant ORDER BY created_at DESC LIMIT $1`
 
+	sqlTenantHistory = `SELECT ` + sqlAuditColumns + `
+		FROM ztax.admin_audit
+		WHERE tenant_id = $1 AND subject_type = 'tenant' AND action IN ('TENANT_PROVISIONED', 'TENANT_STATUS_CHANGED')
+		ORDER BY recorded_at DESC, audit_id DESC LIMIT $2`
+
 	// The status change and its event are one statement pair inside one
 	// transaction: the materialised column and the append-only history cannot
 	// disagree, because nothing commits unless both land.
-	sqlTenantSetStatus   = `UPDATE ztax.tenant SET status = $2 WHERE tenant_id = $1`
+	sqlTenantSetStatus   = `UPDATE ztax.tenant SET status = $2 WHERE tenant_id = $1 AND status = $3`
 	sqlTenantStatusEvent = `
 		INSERT INTO ztax.tenant_status_event (tenant_id, seq, status, reason, actor_user_id, recorded_at)
 		VALUES ($1, (SELECT COALESCE(MAX(seq), 0) + 1 FROM ztax.tenant_status_event WHERE tenant_id = $1), $2, $3, $4, $5)`
@@ -94,20 +99,39 @@ func (r *TenantRepo) List(ctx context.Context, limit int) ([]identity.Tenant, er
 	return out, mapError(rows.Err(), "list tenants")
 }
 
-// SetStatus changes a tenant's status and records why.
-func (r *TenantRepo) SetStatus(ctx context.Context, tenantID id.TenantID, status identity.TenantStatus, reason string, actor *id.UserID, at time.Time) error {
+// SetStatus changes a tenant's status and records why. The update names the
+// status it expects to replace, so a concurrent change is a conflict.
+func (r *TenantRepo) SetStatus(ctx context.Context, tenantID id.TenantID, from, to identity.TenantStatus, reason string, actor *id.UserID, at time.Time) error {
 	ctx = tenantScope(ctx, tenantID)
 	db := r.s.db(ctx)
-	if _, err := db.Exec(ctx, sqlTenantSetStatus, tenantID.UUID(), string(status)); err != nil {
+	tag, err := db.Exec(ctx, sqlTenantSetStatus, tenantID.UUID(), string(to), string(from))
+	if err != nil {
 		return mapError(err, "set tenant status")
+	}
+	if tag.RowsAffected() == 0 {
+		return errs.New(errs.CategoryConflict, errs.ReasonStateTransitionInvalid,
+			"The tenant's status changed since it was read. Read it again and retry.")
 	}
 	var actorUUID *uuid.UUID
 	if actor != nil {
 		u := actor.UUID()
 		actorUUID = &u
 	}
-	_, err := db.Exec(ctx, sqlTenantStatusEvent, tenantID.UUID(), string(status), reason, actorUUID, at)
+	_, err = db.Exec(ctx, sqlTenantStatusEvent, tenantID.UUID(), string(to), reason, actorUUID, at)
 	return mapError(err, "record tenant status event")
+}
+
+// History returns the operator acts on a tenant, newest first. It names the
+// actions rather than reading the subject's whole trail, because refused
+// sign-ins to a suspended tenant are recorded against it too and would crowd
+// these out.
+func (r *TenantRepo) History(ctx context.Context, tenantID id.TenantID, limit int) ([]port.AuditRecord, error) {
+	ctx = tenantScope(ctx, tenantID)
+	rows, err := r.s.db(ctx).Query(ctx, sqlTenantHistory, tenantID.UUID(), capLimit(limit))
+	if err != nil {
+		return nil, mapError(err, "list tenant history")
+	}
+	return collectAudit(rows)
 }
 
 type scanner interface{ Scan(dest ...any) error }

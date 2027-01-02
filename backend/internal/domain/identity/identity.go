@@ -58,6 +58,19 @@ type Tenant struct {
 // CanAuthenticate reports whether sign-in is permitted for this tenant.
 func (t Tenant) CanAuthenticate() bool { return t.Status == TenantActive }
 
+// CanBecome reports whether an operator may move a tenant from this status to
+// another. CLOSED is terminal.
+func (s TenantStatus) CanBecome(to TenantStatus) bool {
+	switch s {
+	case TenantActive:
+		return to == TenantSuspended || to == TenantClosed
+	case TenantSuspended:
+		return to == TenantActive || to == TenantClosed
+	default:
+		return false
+	}
+}
+
 // ErrInvalidSlug is returned for a handle that does not meet the grammar.
 var ErrInvalidSlug = errors.New("identity: invalid tenant slug")
 
