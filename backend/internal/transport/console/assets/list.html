@@ -1,0 +1,24 @@
+{{template "top" .}}{{with .Data}}
+<div class="title"><h1>Tenants</h1><a class="button" href="/new">New tenant</a></div>
+<nav class="filters" aria-label="Filter by status">
+  <a href="/"{{if eq .Status ""}} aria-current="page"{{end}}>All {{.Total}}</a>
+  <a href="/?status=ACTIVE"{{if eq .Status "ACTIVE"}} aria-current="page"{{end}}>Active {{index .Counts "ACTIVE"}}</a>
+  <a href="/?status=SUSPENDED"{{if eq .Status "SUSPENDED"}} aria-current="page"{{end}}>Suspended {{index .Counts "SUSPENDED"}}</a>
+  <a href="/?status=CLOSED"{{if eq .Status "CLOSED"}} aria-current="page"{{end}}>Closed {{index .Counts "CLOSED"}}</a>
+</nav>
+<form class="search" method="get" action="/">
+  {{if .Status}}<input type="hidden" name="status" value="{{.Status}}">{{end}}
+  <input name="q" value="{{.Query}}" placeholder="Name or handle" aria-label="Search by name or handle">
+  <button class="secondary">Search</button>
+</form>
+{{if .Truncated}}<p class="hint">Showing the newest {{.Total}} tenants. Older ones are not listed or counted here.</p>{{end}}
+{{if .Tenants}}
+<div class="card table"><table>
+  <thead><tr><th>Name</th><th>Handle</th><th>Status</th><th>Region</th><th>Created</th></tr></thead>
+  <tbody>{{range .Tenants}}
+  <tr><td><a href="/tenants/{{.Slug}}">{{.DisplayName}}</a></td><td><code>{{.Slug}}</code></td>
+  <td>{{template "status" .Status}}</td><td>{{.ResidencyRegion}}</td><td>{{when .CreatedAt}}</td></tr>{{end}}
+  </tbody>
+</table></div>
+{{else}}<p class="card empty">No tenants match.</p>{{end}}
+{{end}}{{template "bottom" .}}

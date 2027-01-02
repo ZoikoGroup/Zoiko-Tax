@@ -26,6 +26,8 @@ import (
 //   - the cell-wide scope, which a caller takes by name with CellScope — the
 //     outbox relay, the webhook dispatcher, the batch claim, the session
 //     lookup by token digest — because their work is the whole cell's;
+//   - the staff scope, which only the staff repository takes and which sees
+//     only the staff tables (migration 000050);
 //   - nothing, which the policies turn into no rows at all.
 //
 // The settings are transaction-local inside a transaction, and set per
@@ -41,7 +43,8 @@ type scopeKey struct{}
 // dataScope is what the session settings are set to.
 type dataScope struct {
 	tenant string
-	cell   bool
+	// scope is ztax.scope: "cell", "staff", or empty for one tenant.
+	scope string
 }
 
 // CellScope marks ctx for work across every tenant in the cell. It is for
@@ -49,7 +52,13 @@ type dataScope struct {
 // statement under it sees every tenant's rows, so a repository method that
 // takes it filters by whatever it was asked for, not by tenant.
 func CellScope(ctx context.Context) context.Context {
-	return context.WithValue(ctx, scopeKey{}, dataScope{cell: true})
+	return context.WithValue(ctx, scopeKey{}, dataScope{scope: "cell"})
+}
+
+// staffScope marks ctx for the staff tables. No tenant's rows are visible
+// under it, and staff rows are visible under nothing else.
+func staffScope(ctx context.Context) context.Context {
+	return context.WithValue(ctx, scopeKey{}, dataScope{scope: "staff"})
 }
 
 // tenantScope marks ctx for one tenant named explicitly, for a lookup made
@@ -71,11 +80,7 @@ func scopeOf(ctx context.Context) dataScope {
 }
 
 func (s dataScope) args(local bool) []any {
-	scope := ""
-	if s.cell {
-		scope = "cell"
-	}
-	return []any{s.tenant, scope, local}
+	return []any{s.tenant, s.scope, local}
 }
 
 // txScope is the transaction's querier: it brings the transaction-local

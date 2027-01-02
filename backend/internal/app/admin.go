@@ -399,6 +399,9 @@ type ProvisionTenantInput struct {
 	AdminEmail  string
 	AdminName   string
 	AdminPasswordProvider
+	// By is the operator act behind this tenant, recorded in its audit trail.
+	// The startup bootstrap leaves it nil: configuration did it, not a person.
+	By *OperatorAct
 }
 
 // AdminPasswordProvider supplies the first administrator's password. It is an
@@ -417,7 +420,8 @@ func (p StaticPassword) AdminPassword() string { return string(p) }
 
 // ProvisionTenant creates a tenant and its first administrator.
 //
-// This is the bootstrap path and it is deliberately not reachable over HTTP.
+// The startup bootstrap and ztax-admin call it, and it is deliberately not
+// reachable over HTTP.
 // Tenant creation is an operator act with a residency decision attached
 // (ADR-0009 §2.6), and an endpoint that creates tenants is an endpoint that
 // creates residency obligations from an unauthenticated request.
@@ -429,6 +433,11 @@ func (s *AdminService) ProvisionTenant(ctx context.Context, in ProvisionTenantIn
 	if err := identity.ValidateEmail(in.AdminEmail); err != nil {
 		return identity.Tenant{}, identity.User{}, errs.Invalid("adminEmail", errs.ReasonInvalidValue,
 			"That is not a valid email address.")
+	}
+	if in.By != nil {
+		if err := in.By.validate(); err != nil {
+			return identity.Tenant{}, identity.User{}, err
+		}
 	}
 	password := in.AdminPassword()
 	if err := identity.ValidatePassword(password); err != nil {
@@ -517,12 +526,16 @@ func (s *AdminService) ProvisionTenant(ctx context.Context, in ProvisionTenantIn
 	if err != nil {
 		return identity.Tenant{}, identity.User{}, errs.Wrap(err, errs.CategoryInternal, errs.ReasonInternal, "The tenant could not be created.")
 	}
-	detail, err := canonical.Encode(canonical.Object(
+	fields := []canonical.Field{
 		canonical.F("slug", canonical.String(tenant.Slug)),
 		canonical.F("residencyRegion", canonical.String(tenant.ResidencyRegion)),
 		canonical.F("homeCell", canonical.String(tenant.HomeCell)),
 		canonical.F("firstAdmin", canonical.String(admin.ID.String())),
-	))
+	}
+	if in.By != nil {
+		fields = append(fields, in.By.fields()...)
+	}
+	detail, err := canonical.Encode(canonical.Object(fields...))
 	if err != nil {
 		return identity.Tenant{}, identity.User{}, errs.Wrap(err, errs.CategoryInternal, errs.ReasonInternal, "The tenant could not be created.")
 	}

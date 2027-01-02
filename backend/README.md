@@ -58,6 +58,8 @@ cmd/
   ztax-core/            regional cell binary — the transactional core (ADR-0009)
   ztax-outbox-relay/    outbox publisher; separate lifecycle from request handling
   ztax-migrate/         migration runner; runs under a DDL role the app never holds
+  ztax-admin/           operator's command line: tenants, and staff accounts for the console
+  ztax-console/         staff web pages for managing tenants; development only
 internal/
   domain/               pure business types and rules. No I/O, no transport, no SQL
     fiscal/             decimal context, Money, Rate — the shared kernel
@@ -146,6 +148,47 @@ These, the database credentials and the host ports all live in [`.env`](../.env.
 Open <http://localhost:3000> (`WEB_PORT`) and sign in. The cell is on <http://localhost:8080> (`CORE_PORT`). The administrator also holds `ANALYST` (`ZTAX_BOOTSTRAP_ADMIN_EXTRA_ROLES`), so one local user sees the dashboard as well as administration.
 
 **These credentials are development-only and the mechanism says so.** The password is resolved through `internal/platform/secrets`, which refuses `local://` references outside `development` — so the pattern ADR-0017 §2.4 forbids in a cell cannot be the thing that ships. `ZTAX_SECURE_COOKIES=false` is refused outside `development` for the same reason, and `ZTAX_AUTHORITATIVE=true` is refused outside `production`, because no authoritative fiscal output is permitted before A4.
+
+### Managing tenants
+
+Tenants are managed with the `ztax-admin` command line or the tenant console, never through `ztax-core`'s API (ADR-0009 §2.6). Both handle tenant metadata only and read no fiscal data. From the repository root, with the stack up:
+
+```bash
+docker build --target ztax-admin -t zoikotax-local-cell-ztax-admin ./backend
+alias ztax-admin='docker compose run --rm --no-deps -T ztax-admin'
+
+ztax-admin tenant list
+ztax-admin tenant create --tenant globex --name "Globex Telecom" \
+  --admin-email admin@globex.example --admin-name "Globex Administrator" \
+  --operator jsmith --reason "Contract 1042" < password.txt
+ztax-admin tenant suspend    --tenant globex --operator jsmith --reason "Unpaid invoice"
+ztax-admin tenant reactivate --tenant globex --operator jsmith --reason "Invoice settled"
+ztax-admin tenant close      --tenant globex --operator jsmith --reason "Contract ended" --confirm globex
+```
+
+- `create` reads the first administrator's password from standard input, so it never appears in a process listing or shell history. The administrator should change it at first sign-in.
+- Suspending takes effect on each user's next request. Reactivating lets sessions that have not expired continue.
+- Closing is permanent. It ends access and deletes nothing; retention still applies to the tenant's records.
+- Suspending or closing stops sign-in and API requests. It does not stop work already queued for the tenant, such as batches and webhook deliveries.
+- Every change is recorded in the tenant's audit trail with the operator, the reason and the channel (`cli` or `console`). From the command line the operator name is what was typed, not a verified identity: what controls access to the tool is access to the cell's database credential. The tenant's administrators can read the audit trail, so write reasons accordingly.
+
+#### The tenant console
+
+The console offers the same five acts as web pages, at <http://localhost:13100> (`CONSOLE_PORT`). Staff sign in with their own accounts, which are separate from every tenant's users and are made only from the command line:
+
+```bash
+docker build --target ztax-migrate -t zoikotax-local-cell-ztax-migrate ./backend
+docker build --target ztax-console -t zoikotax-local-cell-ztax-console ./backend
+docker compose run --rm --no-deps -T ztax-migrate up        # migration 000050 adds the staff tables
+ztax-admin staff add --username jsmith --operator jsmith --reason "Console access" < password.txt
+docker compose up -d --no-deps --no-build ztax-console
+```
+
+`ztax-admin staff list`, `password`, `disable` and `enable` manage the accounts. Disabling an account or changing its password ends its console sessions on the next request.
+
+- **Development only.** The binary refuses to start in any other environment: privileged staff access requires MFA (ZTAX-SEC-REQ-0015), and a password is not that. Putting the organisation's own sign-in in front of it is the work that lifts this.
+- Sessions end after 15 minutes idle or one hour, and when the console restarts. Five failed sign-ins lock a username for 15 minutes.
+- The staff tables are visible only under the database's `staff` scope, which `ztax-core` never takes.
 
 ### Running against the cell directly
 

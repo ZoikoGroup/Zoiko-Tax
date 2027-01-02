@@ -6604,6 +6604,74 @@
         "aiAllowed": "NONE",
         "note": "The person who suspended the source or put it back."
       }
+    },
+    "staff_user": {
+      "username": {
+        "class": "P1",
+        "purposes": [
+          "PURP-SEC"
+        ],
+        "retention": "RET-SECURITY",
+        "redaction": "NONE",
+        "aiAllowed": "NONE",
+        "note": "Identifies a member of staff; named as the operator in tenant audit trails."
+      },
+      "password_verifier": {
+        "class": "P7",
+        "purposes": [
+          "PURP-SEC"
+        ],
+        "retention": "RET-OPERATIONAL",
+        "redaction": "NO_LOG",
+        "aiAllowed": "NONE",
+        "note": "Argon2id PHC string. Not replayable, and still a credential."
+      },
+      "status": {
+        "class": "P0"
+      },
+      "created_at": {
+        "class": "P0"
+      }
+    },
+    "staff_event": {
+      "event_id": {
+        "class": "P0"
+      },
+      "username": {
+        "class": "P1",
+        "purposes": [
+          "PURP-SEC"
+        ],
+        "retention": "RET-SECURITY",
+        "redaction": "NONE",
+        "aiAllowed": "NONE"
+      },
+      "action": {
+        "class": "P0"
+      },
+      "operator": {
+        "class": "P1",
+        "purposes": [
+          "PURP-SEC"
+        ],
+        "retention": "RET-SECURITY",
+        "redaction": "NONE",
+        "aiAllowed": "NONE",
+        "note": "The name typed into ztax-admin; not a verified identity."
+      },
+      "reason": {
+        "class": "P1",
+        "purposes": [
+          "PURP-SEC"
+        ],
+        "retention": "RET-SECURITY",
+        "redaction": "REDACT",
+        "aiAllowed": "NONE",
+        "note": "Free text entered by an operator."
+      },
+      "recorded_at": {
+        "class": "P0"
+      }
     }
   }
 }

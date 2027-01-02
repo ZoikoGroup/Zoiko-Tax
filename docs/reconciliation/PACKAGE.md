@@ -104,7 +104,7 @@ Owner: Lead Engineer + QA. Per requirement: [`requirement_crosswalk.csv`](requir
 | `ZTAX-EVID-001` | 131 | 0 | 0 | 131 | 0 | 0 | 0 | 2 | 2 | 11 | 9 |
 | `ZTAX-LEG-001` | 104 | 0 | 0 | 104 | 0 | 0 | 0 | 0 | 0 | 18 | 12 |
 | `ZTAX-SRC-001` | 107 | 0 | 0 | 107 | 0 | 0 | 0 | 0 | 0 | 26 | 3 |
-| `ZTAX-SEC-001` | 136 | 0 | 0 | 135 | 1 | 0 | 0 | 4 | 4 | 11 | 3 |
+| `ZTAX-SEC-001` | 136 | 0 | 0 | 135 | 1 | 0 | 0 | 4 | 4 | 12 | 3 |
 | `ZTAX-PRIV-001` | 121 | 0 | 0 | 121 | 0 | 0 | 0 | 0 | 0 | 11 | 2 |
 | `ZTAX-AIGOV-001` | 108 | 0 | 0 | 108 | 0 | 0 | 0 | 17 | 17 | 108 | 8 |
 | `ZTAX-CLS-001` | 124 | 0 | 0 | 124 | 0 | 0 | 0 | 81 | 81 | 65 | 1 |
@@ -121,7 +121,7 @@ Owner: Lead Engineer + QA. Per requirement: [`requirement_crosswalk.csv`](requir
 | `ZTAX-REM-001` | 126 | 126 | 0 | 0 | 0 | 126 | 0 | 17 | 17 | 21 | 7 |
 | `ZTAX-SHD-001` | 116 | 116 | 0 | 0 | 0 | 116 | 0 | 16 | 16 | 1 | 1 |
 | `ZTAX-MIG-001` | 118 | 118 | 0 | 0 | 0 | 118 | 0 | 19 | 19 | 0 | 2 |
-| **Total** | 2008 | 631 | 65 | 1373 | 2 | 633 | 0 | 419 | 419 | 525 | 83 |
+| **Total** | 2008 | 631 | 65 | 1373 | 2 | 633 | 0 | 419 | 419 | 526 | 83 |
 
 Source → registry: 14 sources are held and parsed. Every requirement they state is in the registry.
 

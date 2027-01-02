@@ -70,6 +70,33 @@ EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/ztax-core"]
 
 # -----------------------------------------------------------------------------
+# ztax-admin — the operator's tenant tool (ADR-0009 §2.6)
+# -----------------------------------------------------------------------------
+# A separate image so that ztax-core's carries no way to create or close a
+# tenant from a command line. It runs as the application's database role, not
+# the DDL role, and has no default command: every use names what it does.
+FROM ${RUNTIME_IMAGE} AS ztax-admin
+
+COPY --from=build /out/ztax-admin /usr/local/bin/ztax-admin
+
+USER nonroot:nonroot
+
+ENTRYPOINT ["/usr/local/bin/ztax-admin"]
+
+# -----------------------------------------------------------------------------
+# ztax-console — the staff's tenant pages (development only; see its main.go)
+# -----------------------------------------------------------------------------
+FROM ${RUNTIME_IMAGE} AS ztax-console
+
+COPY --from=build /out/ztax-console /usr/local/bin/ztax-console
+
+USER nonroot:nonroot
+
+EXPOSE 8080
+
+ENTRYPOINT ["/usr/local/bin/ztax-console"]
+
+# -----------------------------------------------------------------------------
 # ztax-migrate — the schema runner (ADR-0008 §2.8, ADR-0009 §2.2)
 # -----------------------------------------------------------------------------
 # A separate image because it runs under a DDL role the application never holds.

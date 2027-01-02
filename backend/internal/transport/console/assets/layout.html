@@ -1,0 +1,23 @@
+{{define "top"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · ZoikoTax tenant console</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="/">ZoikoTax <span>Tenant console</span></a>
+  {{if .Staff}}<div class="who"><span>{{.Staff}}</span>
+  <form method="post" action="/sign-out"><button class="quiet">Sign out</button></form></div>{{end}}
+</header>
+<main>
+{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+{{if .Error}}<p class="problem" role="alert">{{.Error}}</p>{{end}}
+{{end}}
+{{define "bottom"}}</main>
+<footer>Cell {{.Cell}} · Region {{.Region}} · Every change is recorded with your name</footer>
+</body>
+</html>{{end}}
+{{define "status"}}<span class="status {{lower .}}">{{lower .}}</span>{{end}}
